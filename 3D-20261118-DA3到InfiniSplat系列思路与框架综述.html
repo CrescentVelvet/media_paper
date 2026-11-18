@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DA3 → InfiniSplat v2 → SplatAnything:一条"几何基座 + 属性头"链的算法思路与整体框架</title>
+<script>MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}}</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+:root{
+  --bg:#0f1419; --panel:#1a2029; --panel2:#222b36; --border:#2d3748;
+  --text:#e2e8f0; --muted:#94a3b8; --accent:#60a5fa; --accent2:#a78bfa;
+  --green:#34d399; --orange:#fb923c; --pink:#f472b6; --red:#f87171;
+  --code-bg:#0d1117;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;line-height:1.75;font-size:16px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px 60px}
+.hero{background:linear-gradient(135deg,#1e3a5f 0%,#2d1b4e 55%,#1a2029 100%);border-bottom:3px solid var(--accent);padding:52px 0 40px;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 88% 12%,rgba(96,165,250,.20),transparent 55%),radial-gradient(circle at 8% 92%,rgba(167,139,250,.16),transparent 50%)}
+.hero .inner{max-width:1080px;margin:0 auto;padding:0 24px;position:relative;z-index:1}
+.badge{display:inline-block;background:rgba(96,165,250,.15);color:var(--accent);border:1px solid rgba(96,165,250,.4);padding:5px 14px;border-radius:20px;font-size:13px;font-weight:600;margin-bottom:16px}
+h1{font-size:31px;font-weight:800;letter-spacing:-.4px;margin-bottom:10px;line-height:1.3}
+.subtitle{color:var(--muted);font-size:16.5px;margin-bottom:16px}
+.authors{color:#c2cad6;font-size:14px;margin-bottom:6px}
+.org{color:var(--accent);font-size:14px;margin-bottom:20px}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+.links a{display:inline-block;background:var(--panel);color:var(--text);border:1px solid var(--border);padding:7px 15px;border-radius:8px;font-size:14px;text-decoration:none;transition:.2s}
+.links a:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-1px)}
+.toc{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px 28px;margin:28px 0}
+.toc h3{font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px}
+.toc ol{columns:2;column-gap:40px;padding-left:20px}
+.toc li{margin-bottom:5px;break-inside:avoid}
+.toc a{color:#a9b4c0;text-decoration:none;font-size:14.5px}
+.toc a:hover{color:var(--accent)}
+.section{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:28px 32px;margin:24px 0}
+.section h2{font-size:22px;font-weight:700;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+.num{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:30px;padding:0 6px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#0f1419;border-radius:8px;font-size:15px;font-weight:800;flex-shrink:0}
+.section h3{font-size:17px;font-weight:600;color:#d4dbe6;margin:24px 0 12px;padding-left:12px;border-left:3px solid var(--accent)}
+.section h4{font-size:15px;font-weight:600;color:var(--accent2);margin:16px 0 8px}
+p{margin-bottom:12px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin:18px 0}
+.card{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:18px}
+.card h4{margin-top:0}
+.num-big{font-size:26px;font-weight:800;color:var(--accent);line-height:1.2;margin-bottom:4px}
+.callout{background:var(--panel2);border-left:4px solid var(--accent);border-radius:8px;padding:14px 18px;margin:16px 0}
+.callout.key{border-left-color:var(--accent)}
+.callout.warn{border-left-color:var(--orange)}
+.callout.tip{border-left-color:var(--green)}
+.callout.red{border-left-color:var(--red)}
+.callout b{color:var(--accent)}
+.callout.warn b{color:var(--orange)}
+.callout.tip b{color:var(--green)}
+.callout.red b{color:var(--red)}
+.equation{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px 20px;margin:14px 0;overflow-x:auto;position:relative}
+.equation .tag{float:right;color:var(--muted);font-size:13px;margin-top:4px}
+.stat-row{display:flex;gap:14px;margin:18px 0;flex-wrap:wrap}
+.stat{flex:1;min-width:120px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:16px;text-align:center}
+.stat .v{font-size:25px;font-weight:800;color:var(--accent)}
+.stat .l{font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.5}
+.tag-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.tag{background:#252f3d;border:1px solid var(--border);color:#b8c2d0;padding:3px 10px;border-radius:14px;font-size:12.5px}
+.stage-tag{display:inline-block;background:rgba(167,139,250,.14);border:1px solid rgba(167,139,250,.4);color:var(--accent2);padding:2px 10px;border-radius:6px;font-size:12.5px;font-weight:600;margin-right:6px}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+th{background:var(--panel2);color:var(--accent);text-align:left;padding:9px 11px;border-bottom:2px solid var(--border);font-weight:600}
+td{padding:8px 11px;border-bottom:1px solid var(--border);color:#c2cad6;vertical-align:top}
+tr.best{background:rgba(52,211,153,.10);font-weight:600}
+tr.best td{color:#a7f3d0}
+tr.fail{background:rgba(248,113,113,.08)}
+tr.fail td{color:#fca5a5}
+.mermaid{background:#f8fafc;border-radius:10px;padding:18px;margin:16px 0;text-align:center;overflow-x:auto}
+.figure{margin:18px 0;text-align:center}
+.figure img{max-width:100%;border-radius:10px;border:1px solid var(--border);background:#fff}
+.figure .caption{font-size:13px;color:var(--muted);margin-top:8px;text-align:left;background:var(--panel2);padding:10px 14px;border-radius:8px;border-left:3px solid var(--accent)}
+code{background:var(--code-bg);color:#c9d1d9;padding:1.5px 6px;border-radius:4px;font-family:'SF Mono',Consolas,monospace;font-size:13px}
+pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:14px;overflow-x:auto;font-size:13px;line-height:1.55}
+pre code{background:none;padding:0}
+ul,ol{padding-left:22px;margin-bottom:12px}
+li{margin-bottom:6px}
+.footer{text-align:center;color:var(--muted);font-size:13px;padding:36px 0 0;border-top:1px solid var(--border);margin-top:36px}
+.note{font-size:13.5px;color:var(--muted);background:var(--code-bg);border-radius:8px;padding:12px 16px;margin:12px 0;border-left:3px solid var(--accent2)}
+.uncertain{display:inline-block;background:rgba(251,191,36,.12);border-left:3px solid #fbbf24;color:#fcd34d;padding:2px 8px;border-radius:4px;font-size:13.5px}
+@media(max-width:820px){.grid-2,.grid-3{grid-template-columns:1fr}.toc ol{columns:1}.hero{padding:34px 0 26px}h1{font-size:23px}}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="inner">
+    <span class="badge">跨方法综述 · 编撰于 2026-11-18 · 📊 deep</span>
+    <h1>DA3 → InfiniSplat v2 → SplatAnything:一条"几何基座 + 属性头"链的算法思路与整体框架</h1>
+    <div class="subtitle">Three papers, one causal chain: geometry foundation model → frozen-geometry attribute learning → spacing-normalized prediction space</div>
+    <div class="authors">本文为库内三篇 deep 笔记的横向综述,非原论文;所有机制与数字均回溯至对应笔记及其标注的原文表号 / 源码行号</div>
+    <div class="org">涉及工作:ByteDance Seed(DA3)· 浙江大学 / Hello TransTech(InfiniSplat v2)· 浙江大学 / 腾讯混元(SplatAnything)</div>
+    <div class="links">
+      <a href="3D-20251113-Depth-Anything-3.html">📖 DA3 笔记</a>
+      <a href="3D-20261014-InfiniSplat-v2.html">📖 InfiniSplat v2 笔记</a>
+      <a href="3D-20261112-SplatAnything.html">📖 SplatAnything 笔记</a>
+      <a href="https://arxiv.org/abs/2511.10647" target="_blank">📄 2511.10647</a>
+      <a href="https://arxiv.org/abs/2610.20341" target="_blank">📄 2610.20341</a>
+      <a href="https://arxiv.org/abs/2611.08264" target="_blank">📄 2611.08264</a>
+    </div>
+    <div class="note" style="margin-top:16px">📌 读法:本文只讲两件事——<b>思路(为什么这样做)</b>与<b>框架(数据怎么流)</b>。实验细节、源码级超参、改进建议不在本文重复,分别见三篇原笔记。凡三篇口径不一致处,本文只给"各口径原值 + 出处",不替你选一个。</div>
+  </div>
+</div>
+
+<div class="wrap">
+
+<nav class="toc">
+  <h3>目录</h3>
+  <ol>
+    <li><a href="#s1">为什么把这三篇放在一起</a></li>
+    <li><a href="#s2">共同问题:几何与属性被同一个损失混着优化</a></li>
+    <li><a href="#s3">DA3 的算法思路</a></li>
+    <li><a href="#s4">DA3 的整体框架</a></li>
+    <li><a href="#s5">DA3 的三个关键机制</a></li>
+    <li><a href="#s6">InfiniSplat v2 的算法思路</a></li>
+    <li><a href="#s7">InfiniSplat v2 的整体框架</a></li>
+    <li><a href="#s8">v2 的三剂药与一个副产物</a></li>
+    <li><a href="#s9">SplatAnything 的算法思路</a></li>
+    <li><a href="#s10">GSNorm:归一化参考系为什么必须换</a></li>
+    <li><a href="#s11">SplatAnything 的整体框架</a></li>
+    <li><a href="#s12">三者纵向对照与演进主线</a></li>
+    <li><a href="#s13">口径声明与不可比清单</a></li>
+    <li><a href="#s14">对本仓三条线的可迁移点</a></li>
+  </ol>
+</nav>
+
+<section class="section" id="s1">
+<h2><span class="num">1</span>为什么把这三篇放在一起</h2>
+
+<p>三篇论文单独看都是"又一个前馈重建方法",但连起来读是一条有明确因果的链:<b>前者提供的东西,正是后者敢做某个激进设计的前提</b>。这不是事后附会,三处硬证据:</p>
+
+<ul>
+  <li>InfiniSplat v2 的"冻结几何分支"用的<strong>就是</strong> DA3 的 <code>DA3NESTED-GIANT-LARGE-1.1</code> 权重(1.40B,源码 <code>model.py:27-28</code>,git 钉死 commit <code>41736238</code>)。</li>
+  <li>SplatAnything 虽然把几何基座换成了 WorldMirror 2.0,但它的位姿尺度对齐函数 <code>da3_pose_align_factor</code>(<code>rasterization.py:8-41</code>)<strong>是从 DA3 的 Umeyama fallback 移植过来的</strong>。</li>
+  <li>SplatAnything 论文自述的系列脉络:v1(单目 NVS)→ v2(冻结 DA3 几何 + GT 位姿反投影,解决属性学习退化)→ v3(换 WorldMirror 2.0 几何 + GSNorm,解决跨场景尺度一致性)。</li>
+</ul>
+
+<div class="mermaid">
+flowchart LR
+    subgraph A["DA3 · 2025-11 · ByteDance Seed"]
+        A1["目标:从任意视角恢复视觉空间"] --> A2["手段:原版 DINOv2 +<br/>depth-ray 单目标 + 交替注意力"]
+        A2 --> A3["产出:一个'点云位置可直信'<br/>的几何基座(1.40B)"]
+    end
+    subgraph B["InfiniSplat v2 · 2026-10 · ZJU"]
+        B1["前提:几何已经足够好"] --> B2["做法:冻结几何 + 位置钉死<br/>全部学习能力给属性"]
+        B2 --> B3["产出:属性学习协议<br/>(GT 位姿反投影 + 大角度监督 + 精修器)"]
+    end
+    subgraph C["SplatAnything · 2026-11 · ZJU + 腾讯混元"]
+        C1["前提:属性协议对了,但尺度参考系选错"] --> C2["做法:归一化参考系<br/>从'径向距离'换成'高斯间距'"]
+        C2 --> C3["产出:一个模型通吃七类场景<br/>(物体到 360° 全景)"]
+    end
+    A3 -->|"作为冻结的 Φ_geo"| B1
+    B3 -->|"属性头 + 训练协议沿用一个骨架"| C1
+    A3 -.->|"Umeyama 位姿尺度对齐函数被移植"| C2
+    style A1 fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style A2 fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style A3 fill:#bfdbfe,stroke:#2563eb,color:#1e3a5f
+    style B1 fill:#ede9fe,stroke:#8b5cf6,color:#3b1e5f
+    style B2 fill:#ede9fe,stroke:#8b5cf6,color:#3b1e5f
+    style B3 fill:#ddd6fe,stroke:#7c3aed,color:#3b1e5f
+    style C1 fill:#dcfce7,stroke:#22c55e,color:#14532d
+    style C2 fill:#dcfce7,stroke:#22c55e,color:#14532d
+    style C3 fill:#bbf7d0,stroke:#16a34a,color:#14532d
+</div>
+
+<div class="callout key">
+  <b>一句话串起来:</b>DA3 把"几何"做成了可以当成常数用的东西 → v2 于是敢把位置<strong>钉死</strong>,把全部学习预算投给属性,并顺手发现 opacity 本身就是一个自监督的几何可靠性探针 → v3 发现剩下的误差不在"学什么",而在"在什么坐标系里学",于是换掉归一化参考系,让同一套属性头在跨场景类别的尺度差异下不再有监督歧义。
+</div>
+
+<div class="figure"><img src="images/2511.10647/x2.png" alt="DA3 any-view to visual space" loading="lazy"><div class="caption"><b>图 0</b>(原论文 Fig.1)三篇共同的问题设定:给定任意数量、位姿可选的视角,直接恢复可渲染/可查询的三维视觉空间。DA3 用这张图说明"深度 / SfM / MVS / SLAM 只差输入视角数一个变量";v2 与 v3 继承同一设定,只是把输出从"点云 + 位姿"推进到"可渲染高斯"。(图源:<code>images/2511.10647/x2.png</code>)</div></div>
+</section>
+
+<section class="section" id="s2">
+<h2><span class="num">2</span>共同问题:几何与属性被同一个损失混着优化</h2>
+
+<p>前馈 3DGS(DA3-GS、AnySplat、WorldMirror 一类)的默认做法是:一个几何 backbone 出深度和相机,一个 head 出高斯属性,<strong>两者一起被渲染损失驱动</strong>。v2 明确指出这条路有一个退化通路(<span class="stage-tag">§3.2 + 消融表 2</span>):</p>
+
+<div class="callout warn">
+  <b>退化通路(位置补偿属性误差):</b>渲染误差可以靠"把点挪一挪"来吸收,而不必靠"把属性学对"。于是网络学会了挪点——渲染指标短期变好,几何却退化了(深度畸变、结构漂移)。v2 的消融 w/o G(以 $10^{-6}$ 学习率微调几何 backbone)实测 ETH3D LPIPS 0.5204 → 0.4339(冻结后 −16.6%)、DTU 0.2695 → 0.2070(−23.2%),即<strong>放开几何反而更差</strong>。同样,加回 positional offset(w/ O)也变差——因为 offset 把位置补偿的旁路重新打开了。
+</div>
+
+<p>这个诊断决定了整条链的分工逻辑:一旦承认"位置更新是一条错误的梯度通道",那么正确做法就不是"更好地联合优化",而是<strong>把两个变量彻底分开优化</strong>——位置只由几何模型给、不给梯度;属性才吃渲染损失。</p>
+
+<div class="grid-3">
+  <div class="card">
+    <div class="num-big">① 几何从哪来</div>
+    <p style="font-size:14px;margin-bottom:0">DA3 回答:预训练 DINOv2 + depth-ray 单目标,不用架构特化也能拿到最好的跨视图一致性。这一层决定"位置能不能直接用"。</p>
+  </div>
+  <div class="card">
+    <div class="num-big">② 属性怎么学</div>
+    <p style="font-size:14px;margin-bottom:0">v2 回答:冻结几何、钉死位置,先解决位姿-监督一致性(用 GT 相机反投影),再解决监督视角覆盖(大角度目标视角)。</p>
+  </div>
+  <div class="card">
+    <div class="num-big">③ 在什么坐标系里学</div>
+    <p style="font-size:14px;margin-bottom:0">v3 回答:换归一化参考系(GSNorm)。同一个"尺度该多大"的问题,换成间距口径后跨场景不再漂移。</p>
+  </div>
+</div>
+
+<p>后来的 v3 又把问题推进了一层:当几何够好、属性协议也对了之后,剩下的系统性误差来自<strong>预测空间的尺度参考</strong>——同一个"高斯该多大"的问题,在不同场景类别下答案完全不同,而这恰恰是 v1/v2 继承下来的 RDNorm 只管"径向距离"、不管"相邻高斯间距"造成的。</p>
+
+<div class="callout tip">
+  <b>所以三篇不是三个平行方法,而是三个连续的"解除约束":</b><br>
+  DA3 解除「几何必须靠专门架构才能好」→ v2 解除「几何必须和属性一起优化」→ v3 解除「归一化必须用径向距离」。每一篇都让下一篇里那个看起来"过于激进"的设计变得合理。
+</div>
+</section>
+
+<section class="section" id="s3">
+<h2><span class="num">3</span>DA3 的算法思路</h2>
+
+<h3>3.1 它反对的是什么</h3>
+
+<p>统一几何模型此前的默认路线是"任务越全越好、架构越专越好":VGGT 预测 point map + pose + depth 多任务联合优化,配专门设计的 attention 算子和双 transformer;DUSt3R 系则用 point map 隐式承载几何与位姿。DA3 的出发点是一个<strong>反直觉的收敛判断</strong>:</p>
+
+<div class="callout key">
+  <b>核心洞察:</b>单目深度、SfM、MVS、SLAM 在概念上只差"输入视角数"一个变量,却各自养了专用模型。既然差异只是一个变量,那就该有一个<strong>不随变量特化的最小模型</strong>把它们全吃掉。作者的答案极端到近乎挑衅:<b>一个未经任何架构修改的 plain transformer(直接用原版 DINOv2 预训练权重)</b> + <b>depth-ray 一个预测目标</b>,就够。
+</div>
+
+<p>这个判断的支撑不是"我们试了觉得还行",而是三条互相印证的证据:</p>
+
+<ul>
+  <li><strong>表示证据</strong>(消融表 6):DUSt3R 式 <code>depth + pcd + cam</code> 与 <code>depth + cam</code> 在 5 个数据集上稳定输给最小的 <code>depth + ray</code> 组合——HiRoom Auc3 <b>48.7 vs 10.8</b>,近 4 倍差距。把 pose 当辅助监督反而<em>拖累</em>几何。</li>
+  <li><strong>架构证据</strong>(消融表 7-b):VGGT 式双 transformer 在公平参数对比下只达到 DA3 方案的 <b>79.8%</b>。作者归因直接:VGGT 有三分之二 block 未预训练,而 DA3 整个 backbone 都是 DINOv2 预训练权重。</li>
+  <li><strong>结果证据</strong>:5 数据集 20 项设置里 <b>18 项 SOTA</b>;位姿与几何分别超 VGGT 35.7% / 23.6%(全文摘要口径,三套口径并存的问题见 §13)。</li>
+</ul>
+
+<div class="callout warn">
+  <b>这条洞察的失效条件(必须写清,否则会被误用):</b>「架构特化是负资产」成立的前提是<strong>存在一个足够强、足够通用的预训练权重</strong>。DA3 能吃满 DINOv2,是因为几何任务需要的正是 ViT 的通用视觉表征;换到一个没有对应强预训练基座的领域(如纯几何-无纹理场景、或需要强 3D 归纳偏置的任务),"原版 transformer 就够"未必成立。作者本人的表述是"在强预训练权重面前,架构特化是负资产",而不是"架构设计不重要"。
+</div>
+
+<h3>3.2 第一个决定性设计:depth-ray 单目标</h3>
+
+<p>为什么 <code>depth+ray</code> 能打败 <code>depth+pose</code>?关键在于它<strong>把"相机"从预测目标降级成了可解析求解的副产品</strong>。每像素输出一条光线 $\mathbf{r}=(\mathbf{t},\mathbf{d})$,方向定义为:</p>
+
+<div class="equation">
+$$\mathbf{d} = R\,K^{-1}\mathbf{p} \qquad\text{(不归一化,保留投影尺度)}$$
+<span class="tag">(式 1)</span>
+</div>
+
+<p>不归一化这一步是整个设计的枢纽:归一化会丢掉 $K$ 的信息,而不归一化的方向向量里<strong>编码了内参</strong>。于是 ray map $M\in\mathbb{R}^{H\times W\times 6}$ 与标准相机光线之间恰好差一个单应:</p>
+
+<div class="equation">
+$$H = K R$$
+<span class="tag">(式 2)</span>
+</div>
+
+<p>——只要用 DLT 解出 $H$ 再做 RQ 分解,$K$ 和 $R$ 就同时出来了;平移则由光线原点的加权均值给出。点云更是直接:</p>
+
+<div class="equation">
+$$\mathbf{P} = \mathbf{t} + \widehat{D}\cdot\mathbf{d} \qquad\text{(逐像素,无需任何匹配)}$$
+<span class="tag">(式 3)</span>
+</div>
+
+<div class="callout tip">
+  <b>机制解释(为什么这样更不容易错):</b>pose 是一个<strong>全局低维量</strong>(9 维),把它当回归目标等于要求网络把一个高维密集场压缩成 9 个数,误差无处分摊;而 depth-ray 是<strong>逐像素密集量</strong>,误差分布在 $H\times W$ 个预测上,再由 DLT 这类闭式解去平均掉。同一份监督信号,一个是"必须精确的低维回归",一个是"可以容忍噪声的密集回归 + 解析聚合",后者显然更好训。这也是为什么 pose 作为辅助监督反而拖累几何——它把优化压力引向了错误的参数化。
+</div>
+
+<h3>3.3 第二个决定性设计:交替注意力,而不是新算子</h3>
+
+<p>跨视图信息怎么交换?VGGT 的做法是设计专门的 attention 算子。DA3 的做法是<strong>什么都不设计</strong>——沿用 transformer 原生的 full attention,只是把计算在"视图内"和"全视图"之间交替:</p>
+
+<ul>
+  <li><strong>前段</strong>:within-view 自注意力,每个视图独立算,不跨视图。</li>
+  <li><strong>后段</strong>:交替进行 local(视图内)与 global(全视图 full attention),并伴随参考视图选择的重排。</li>
+  <li>切换点由 <code>alt_start</code> 控制:small/base = 4、large = 8、giant = 13——<strong>模型越大,越晚开始跨视图</strong>,即把更多容量留给单视图表征学习。</li>
+</ul>
+
+<p>已知相机时,相机不作为额外监督,而是编码成 <strong>camera token</strong> 与 patch token 拼接,参与后续全部注意力($E_c$:9→dim/2→dim 的 MLP + 4 层 transformer,<code>cam_enc.py:44-54</code>);未知相机时用可学习 token 占位。<strong>同一个网络、同一套权重,靠"喂不喂 camera token"同时覆盖 pose-free 与 pose-conditioned</strong>——这是"单模型覆盖"在架构上的落点。</p>
+
+<h3>3.4 第三个决定性设计:teacher 把"脏 GT"洗成"高细节监督"</h3>
+
+<p>训练数据横跨 22 个数据源(合成占绝对多数,另有 LiDAR 与 COLMAP 两类)。真实深度噪声大、不完整——直接用混合 GT 训,标签质量差异会把多视图一致性学坏。DA3 的解法是标准的 teacher-student,但有一个细节值得单独讲:</p>
+
+<div class="equation">
+$$(\hat{s},\hat{t})=\arg\min_{s,t}\sum_{p} m_p\,(s\,\widetilde{D}_p + t - D_p)^2 \qquad\text{RANSAC scale-shift}$$
+<span class="tag">(式 4)</span>
+</div>
+
+<p>teacher 只在<strong>合成数据</strong>上训单目相对深度(20 个数据集),输出的是 <strong>scale-shift-invariant depth</strong> 而非 DA2 那种 disparity——因为深度在近处敏感度低,预测 exponential depth 更稳。然后 student 把 teacher 的相对深度用 RANSAC scale-shift 对齐到稀疏/噪声 GT 上,得到 $D^{T\to M}$ 作为监督。</p>
+
+<div class="callout key">
+  <b>这套分工的实质:</b>「细节与完整性来自 teacher,几何正确性由稀疏 GT 锚定」。GT 负责"不要漂",teacher 负责"要清楚"。训练前 <b>120k 步用 GT</b>,之后切 teacher 标签——先学几何正确,再学细节丰富。
+</div>
+
+<p>teacher 不是免费的午餐:消融(表 7-e)显示它在合成占优的 HiRoom 上几乎必需(Auc3 <b>39.2 → 11.2</b>,去掉 teacher 直接崩),但真实数据上收益不一。这一点必须记住——它是"蒸馏收益依数据域而变"的典型例证。</p>
+</section>
+
+<section class="section" id="s4">
+<h2><span class="num">4</span>DA3 的整体框架</h2>
+
+<p>把上面三个设计拼起来,DA3 的整体框架异常短:输入 → 一个 transformer → 双头 → 两条解析/回归路径出位姿 → 点云。</p>
+
+<div class="figure"><img src="images/2511.10647/pipeline.png" alt="DA3 pipeline" loading="lazy"><div class="caption"><b>图 1</b>(原论文 Fig.2)DA3 总体 pipeline。单一 plain transformer(原版 DINOv2,无 block 级架构修改)+ input-adaptive 跨视图自注意力 + Dual-DPT 双分支头。已知相机时,相机被编码为 camera token 与 patch token 拼接、参与全部注意力,而不是作为额外预测目标。<b>注意框的位置</b>:跨视图交互发生在 backbone 后段的 global 层,不在 head 里。(图源:<code>images/2511.10647/pipeline.png</code>)</div></div>
+
+<h3>4.1 输入 / 输出契约</h3>
+
+<table>
+  <tr><th>项</th><th>定义</th><th>形状 / 取值</th></tr>
+  <tr><td>输入</td><td>$N_v$ 张 RGB 图像 $\mathcal{I}=\{\mathbf{I}_i\}$,可选已知相机 $\{(K_i,R_i,t_i)\}$</td><td>$N_v=1$ 即单目;训练时采样 $[2,18]$</td></tr>
+  <tr><td>输出(几何)</td><td>每图深度 $\widehat{D}_i$ + 置信度;ray map $\widehat{M}_i$ + 置信度</td><td>$H{\times}W$ / $H{\times}W{\times}6$</td></tr>
+  <tr class="best"><td>输出(相机)</td><td>路 A:camera head 直接回归 9 维 $(t,q,f)$;路 B:由 ray map 解 $H=KR$ 后 DLT + RQ</td><td>两条路都可用,精度不同(见下)</td></tr>
+  <tr><td>输出(点云)</td><td>$\mathbf{P}=\mathbf{t}+\widehat{D}\cdot\mathbf{d}$</td><td>逐像素,无需匹配</td></tr>
+  <tr><td>输出(可渲染)</td><td>冻结 backbone + GS-DPT head → 像素对齐 3DGS</td><td>官方 Giant / Nested 权重<strong>内置</strong> 38 维 GS 头(SH2)</td></tr>
+</table>
+
+<div class="callout warn">
+  <b>两条位姿路径的取舍是实测的,不是设计偏好:</b>README 的开关是 <code>use_ray_pose</code>,默认 <b>False</b>(走 camera head)。在 NESTED-GIANT-LARGE-1.1 上 Auc3(HiRoom / ETH3D / DTU / 7Scenes / ScanNet++)实测 ray_head <b>84.4 / 52.6 / 93.9 / 29.5 / 89.4</b> vs cam_head <b>80.3 / 48.4 / 94.1 / 28.5 / 85.0</b>——除 DTU 外 ray head 全面更优,但更慢。默认关掉 ray pose 是<strong>速度优先</strong>的选择,不是精度优先。
+</div>
+
+<h3>4.2 数据流</h3>
+
+<div class="mermaid">
+flowchart TD
+    IN["输入:Nv 张 RGB 图像<br/>+ 可选已知位姿"] --> TOK["DINOv2 patch embed<br/>每视图一个 token 序列<br/>已知位姿 → Ec 编码 / 未知 → 可学习 token"]
+    subgraph BB["单一 plain transformer(DINOv2 预训练权重,零架构修改)"]
+        TOK --> LS["前段:within-view 自注意力<br/>alt_start 之前,视图间不交互"]
+        LS --> LG["后段:交替注意力<br/>local(视图内) / global(全视图 full attention)<br/>+ 参考视图选择重排"]
+    end
+    LG --> HEAD["Dual-DPT 双分支头<br/>共享 reassembly,融合层完全独立"]
+    HEAD --> DEP["depth 头:1 维深度(exp 激活)<br/>+ 1 维置信度(expp1 ≥ 1)"]
+    HEAD --> RAY["ray 头:6 维光线 + 1 维置信度<br/>4 级金字塔,只返回末级"]
+    DEP --> PC["点云<br/>P = t + D·d"]
+    RAY --> P1["pose 路 B:DLT 求 H = KR<br/>RQ 分解 → K, R<br/>平移 = 光线原点加权均值"]
+    LG --> P2["pose 路 A:cam_dec<br/>camera token → 9 维 (t,q,f)"]
+    PC --> OUT["输出:深度 / 相机 / 点云<br/>+ 可选 3DGS(GS-DPT 头)"]
+    P1 --> OUT
+    P2 --> OUT
+    style IN fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style TOK fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style LS fill:#bfdbfe,stroke:#2563eb,color:#1e3a5f
+    style LG fill:#bfdbfe,stroke:#2563eb,color:#1e3a5f
+    style HEAD fill:#e0e7ff,stroke:#6366f1,color:#1e1e5f
+    style DEP fill:#e0e7ff,stroke:#6366f1,color:#1e1e5f
+    style RAY fill:#e0e7ff,stroke:#6366f1,color:#1e1e5f
+    style OUT fill:#dcfce7,stroke:#22c55e,color:#14532d
+</div>
+
+<h3>4.3 规格族:一个代码库、七个配置、两个许可</h3>
+
+<table>
+  <tr><th>配置</th><th>backbone</th><th>out_layers</th><th>参数量</th><th>HF 许可</th></tr>
+  <tr><td>DA3-Small</td><td>vits(E=384, L=12, H=6)</td><td>[5,7,9,11]</td><td>0.08B</td><td>Apache 2.0</td></tr>
+  <tr><td>DA3-Base</td><td>vitb(E=768, L=12, H=12)</td><td>[5,7,9,11]</td><td>0.12B</td><td>Apache 2.0</td></tr>
+  <tr><td>DA3-Large(-1.1)</td><td>vitl(E=1024, L=24, H=16)</td><td>[11,15,19,23]</td><td>0.35B</td><td>CC BY-NC 4.0</td></tr>
+  <tr><td>DA3-Giant(-1.1)</td><td>vitg(E=1536, L=40, H=24, SwiGLU)</td><td>[19,27,33,39]</td><td>1.15B</td><td>CC BY-NC 4.0</td></tr>
+  <tr><td>DA3Metric-Large</td><td>vitl(alt_start=−1,cat_token 关)</td><td>[4,11,17,23]</td><td>0.35B</td><td>Apache 2.0</td></tr>
+  <tr><td>DA3Mono-Large</td><td>vitl(同上关)</td><td>[4,11,17,23]</td><td>0.35B</td><td>Apache 2.0</td></tr>
+  <tr class="best"><td>DA3NESTED-GIANT-LARGE(-1.1)</td><td>Nested(anyview=giant + metric=large)</td><td>—</td><td>1.40B</td><td>CC BY-NC 4.0</td></tr>
+</table>
+
+<div class="callout key">
+  <b>"单模型覆盖"的实现方式值得记住:</b>mono / metric 变体并不是另写了模型,而是<strong>把 <code>alt_start</code> / <code>qknorm_start</code> / <code>rope_start</code> 全设为 −1、<code>cat_token=False</code></strong>——backbone 就此退回原版 DINOv2 行为(无 camera token、无跨视图注意力),head 换成单头 DPT + sky 头。<b>同一份代码、同一个权重族,只是配置不同。</b>这是"配置即模型"的极端案例。
+</div>
+
+<p><strong>商用红线</strong>:性能档 Large / Giant / Nested 是 CC BY-NC 4.0,商用只能 Small / Base / Metric / Mono(Apache 2.0)。而小档性能差距相当大——表 2 中 ETH3D Auc3 Base <b>15.1</b> vs Large <b>32.2</b> vs Giant <b>48.4</b>。<strong>选型时必须先定许可再定规格</strong>,否则做到一半才发现不能用。</p>
+
+<h3>4.4 速度 / 资源账(表 8,A100 80GB,504×336,32 图场景)</h3>
+
+<table>
+  <tr><th>规格</th><th>平均每图 FPS</th><th>单卡最大图像数</th></tr>
+  <tr><td>Giant</td><td>37.6</td><td>900–1000</td></tr>
+  <tr><td>Large</td><td>78.4</td><td>—</td></tr>
+  <tr><td>Base</td><td>126.5</td><td>—</td></tr>
+  <tr><td>Small</td><td>160.5</td><td>4000–4100</td></tr>
+</table>
+
+<p>训练侧:128×H100、200k 步、8k warmup、峰值 lr $2\times10^{-4}$;消融设定 ViT-L / ≤10 视图 / 32×H100 / 约 4 天,全量 Giant 约 10 天。base resolution 504×504(可被 2,3,4,6,9,14 整除,兼容多种长宽比),随机采样 8 种分辨率;batch 动态调整使每步 token 数近似恒定。</p>
+</section>
+
+<section class="section" id="s5">
+<h2><span class="num">5</span>DA3 的三个关键机制(看图说话)</h2>
+
+<h3>5.1 Dual-DPT:共享 reassembly,不共享融合</h3>
+
+<div class="figure"><img src="images/2511.10647/x3.png" alt="Dual-DPT head" loading="lazy"><div class="caption"><b>图 2</b>(原论文 Fig.3)Dual-DPT 双分支头。两分支<b>共享 reassembly 模块</b>以更好对齐输出,<b>融合层分离</b>;depth 分支输出"深度 + 置信度",ray 分支输出"6 维光线 + 置信度"。源码对照:<code>dualdpt.py:103-124</code> 的两个 refineNet 链注释明确写 "no sharing"。(图源:<code>images/2511.10647/x3.png</code>)</div></div>
+
+<p>为什么"共享前半、分叉后半"?因为两个头要预测的量物理性质完全不同:深度是单通道正标量,光线是 6 通道方向 + 原点。共享 reassembly(把 backbone 的 4 个中间层特征对齐到统一分辨率)是为了<strong>保证两个输出在像素上严格对齐</strong>——否则"用同一像素的深度和光线算点云"这件事就不成立;而融合必须分开,因为共享融合会让两个任务的表征互相拉扯。</p>
+
+<p>源码补一个论文没写的细节:两个分支的 refinenet 链完全独立,depth 用 exp 激活直接回归<strong>深度</strong>(不是 disparity),置信度用 expp1 激活保证 ≥1;ray 分支走 4 级金字塔、每级独立 5 层 conv neck,但<strong>只返回末级</strong>。</p>
+
+<h3>5.2 teacher 监督到底改善了什么样的细节</h3>
+
+<div class="figure"><img src="images/2511.10647/x6.png" alt="teacher supervision" loading="lazy"><div class="caption"><b>图 3</b>(原论文 Fig.8)teacher 标签监督的定性收益:teacher 生成标签所训出的深度图细节更丰富、结构更精细。定量对应表 7-e(w/o Teacher)的显著下降(HiRoom Auc3 39.2 → 11.2)。(图源:<code>images/2511.10647/x6.png</code>)</div></div>
+
+<h3>5.3 几何好到什么程度——这才是它能当地基的原因</h3>
+
+<div class="figure"><img src="images/2511.10647/x5.png" alt="point cloud" loading="lazy"><div class="caption"><b>图 4</b>(原论文 Fig.6)点云可视化。DA3 直接从 depth-ray 逐像素反投影得到点云,无需特征匹配——"位置可以直信"正是 InfiniSplat v2 敢把高斯中心钉死在这个点云上的前提。(图源:<code>images/2511.10647/x5.png</code>)</div></div>
+
+<div class="callout tip">
+  <b>这一节对下游的全部意义,一句话:</b>DA3 的价值不在"某个指标 SOTA",而在它把几何做成了<strong>可以当常数用的东西</strong>。只有当一个几何基座的输出稳定到"挪它反而更差"(这一点后来被 v2 的消融 w/o G 实测确认),下游才可能设计出"冻结几何、只学属性"这种反常规架构。
+</div>
+</section>
+
+<section class="section" id="s6">
+<h2><span class="num">6</span>InfiniSplat v2 的算法思路</h2>
+
+<h3>6.1 它接手的局面</h3>
+
+<p>v1 是单图前馈 3DGS:几何引导的 support 采样 + query 条件隐式 Gaussian 解码,主打大基线单目新视角合成。v2 转向任意多视角($N=4\sim16$ 评测,训练 $N\in\{4,\dots,12\}$),并放弃了 v1 的隐式解码路线。转向的动机很清楚:多视图下,几何不再需要从单张图"猜"——有现成的几何基础模型可用。</p>
+
+<p>但直接用(即 DA3-GS 式联合优化)会踩上 §2 说的退化通路。于是 v2 的核心洞察是:</p>
+
+<div class="callout key">
+  <b>核心洞察:</b>几何基础模型的点云「<b>位置可以信、逐点可靠性不能全信</b>」。那就把两者解耦——<b>位置全程固定</b>(不预测 offset、不微调几何),把全部学习能力集中到<b>属性</b>上;再用一把 0.01 的剪枝刀把"信不过的点"静默掉。<b>几何缺陷靠 opacity 吸收,而不是靠位置修补。</b>
+</div>
+
+<p>这句话里最有信息量的部分是后半句:它承认"冻结几何"的代价是<strong>几何错误不可修</strong>,然后拿属性侧的软删除去补这个短板。这是一个诚实的设计——不是假装几何没缺陷,而是给缺陷找了一条不污染几何的出口。</p>
+
+<h3>6.2 三剂药,分别治三个独立的病</h3>
+
+<p>v2 把自己拆成三个可<strong>独立验证</strong>的问题,各给一剂药。这个拆法本身就是方法论上的贡献:</p>
+
+<table>
+  <tr><th>病症</th><th>药</th><th>机制</th><th>实测代价 / 收益</th></tr>
+  <tr><td>① 几何被渲染损失带坏<br/>(位置补偿属性误差)</td><td><b>冻结几何分支</b><br/>$\Phi_{\mathrm{geo}}$ 全程不训</td><td>堵死位置更新这条错误梯度通道,属性头只能学"在这个固定点上该长什么样"</td><td>ETH3D LPIPS −16.6%<br/>DTU LPIPS −23.2%<br/>(消融表 2 w/o G)</td></tr>
+  <tr><td>② 预测位姿误差混进学习目标<br/>(相机诱导的系统性残差)</td><td><b>Scale-aligned GT 相机反投影</b><br/>Umeyama 只取尺度</td><td>反投影与监督都用 GT 相机,只把 GT 平移缩放到预测尺度;GT 旋转不动</td><td>退回预测相机则 DTU<br/>LPIPS 恶化 36.1%<br/>(0.2070 → 0.3237)</td></tr>
+  <tr><td>③ 监督视角挤在输入附近<br/>(扁长 / 错向 Gaussian 蒙混过关)</td><td><b>大角度目标视角监督</b><br/>按光轴夹角排序分池,0.7 / 0.3 采样</td><td>同一 Gaussian 被迫在差异更大的投影方向上同时正确,形状参数才真正被钉死</td><td>遮挡区变大<br/>(由 warp mask 兜住)</td></tr>
+</table>
+
+<div class="callout warn">
+  <b>第二剂药的边界要说清:</b>v2 只做<strong>尺度对齐</strong>(只取 Umeyama 的 $s_\mathcal{C}$),不做完整 Sim(3)——GT 旋转原样不动,GT 平移只乘尺度。这不是"顺手简化",而是刻意的:GT 旋转本来就不该有误差,把它一起拟合等于引入噪声。
+</div>
+
+<h3>6.3 副产物:opacity 是一个自监督的几何可靠性探针</h3>
+
+<p>这是 v2 最有"分析味"的一段,也是它对整条链贡献最持久的一点。作者在 held-out Hypersim 上用 <strong>GT 深度</strong>给每个点打一个<strong>独立于 opacity</strong> 的几何标签:</p>
+
+<ul>
+  <li><strong>几何不一致点</strong>:在至少两个视角违反自由空间(free space)且不贴合任何观测表面(容差 $\max(0.03\,\mathrm{m},0.01d)$,排除深度边缘)——共 36,125 个。</li>
+  <li><strong>表面一致点</strong>:与至少两视角一致且无自由空间违反。</li>
+  <li>其余为 uncertain。</li>
+</ul>
+
+<div class="figure"><img src="images/2610.20341/opacity_diagnostic.png" alt="opacity diagnostic" loading="lazy"><div class="caption"><b>图 5</b>(原论文 Fig.7)opacity 分布与剪枝对几何不一致点的<b>选择性</b>打击。由 GT 深度独立定义的不一致点子集,其 learned opacity 分布显著低于表面一致点;<b>0.01 阈值(训练 / 推理同款剪枝)恰好落在两类分布之间</b>。(图源:<code>images/2610.20341/opacity_diagnostic.png</code>)</div></div>
+
+<p>实测选择性:0.01 阈值剪枝可移除 <b>51.8%</b> 的不一致点,而只伤 <b>7.5%</b> 的总点数、保住 <b>93.3%</b> 的表面一致点。</p>
+
+<div class="callout key">
+  <b>为什么这发现重要(机制解释):</b>几何不一致点(跨视图漂浮点)在任何单一输入视角里都<b>没有稳定证据</b>,重建损失会系统性惩罚"让它显眼"的渲染——于是网络<b>学会</b>压低它们的 opacity。这意味着:纯光度监督下,<b>opacity 本身就变成了一个自监督的几何可靠性探针</b>。0.01 那把剪枝刀几乎"免费"地做了离群点清理,不需要任何显式的几何一致性损失。这正好把"固定中心"策略最后一块短板(几何噪声不可修)用属性侧的软删除补上了。
+</div>
+
+<p><span class="uncertain">⚠️【待核实】该统计只在合成室内集 Hypersim 上验证,36,125 点相对总点数的比例未报;能否迁移到真实室外数据未证。</span>引用这条结论时不要外推成"opacity 在任何数据上都是可靠探针"。</p>
+</section>
+
+<section class="section" id="s7">
+<h2><span class="num">7</span>InfiniSplat v2 的整体框架</h2>
+
+<div class="figure"><img src="images/2610.20341/pipelines.png" alt="InfiniSplat v2 training pipeline" loading="lazy"><div class="caption"><b>图 6</b>(原论文 Fig.2)v2 训练 pipeline 原图。左:冻结几何分支预测深度与相机(全程无梯度);中:可训属性分支产生多层特征、经 DPT decoder 预测 Gaussian 属性;下部:scale-aligned GT 相机做反投影;右侧:渲染反馈驱动学习式 refinement。<b>看这张图要注意一件事</b>:左侧几何分支与中间属性分支是<b>两个独立的 backbone 实例</b>(同一 DA3 权重初始化),不是共享一个。(图源:<code>images/2610.20341/pipelines.png</code>)</div></div>
+
+<h3>7.1 双分支的真实结构(源码级)</h3>
+
+<table>
+  <tr><th>组件</th><th>结构</th><th>输入 → 输出</th></tr>
+  <tr><td>几何分支 $\Phi_{\mathrm{geo}}$</td><td>DA3 backbone(git 钉死 <code>41736238</code>)+ depth / camera heads</td><td>$[B,3,H,W]$ → 深度 $\widehat{D}$、相机 $\widehat{\Pi}$</td></tr>
+  <tr><td>属性分支 $\Phi_{\mathrm{attr}}$</td><td><b>同一 DA3 权重独立初始化的第二个 backbone</b>;论文称只微调最后 $K{=}10$ 个 block</td><td>图像 → 第 [19,27,33,39] 层 token,各经 Linear(1536→2048)</td></tr>
+  <tr><td>GSFeatHead(DPT 风格)</td><td>dim_in=2048, features=256,通道 [256,512,1024,1024] + 4 个 refinenet;out_conv1 降到 128;RGB 经 3 层 Conv(3→32→64→128)+GELU 的 input_merger 与 DPT 特征相加</td><td>patch token → 128 通道稠密特征图</td></tr>
+  <tr><td>GaussianHead</td><td>Conv2d(128,256,3) → ReLU → Conv2d(256,11,1)</td><td>128 通道 → 每像素 <b>11 通道</b></td></tr>
+  <tr class="best"><td>11 通道的构成</td><td>rotation(4) / scale(3) / opacity(1) / SH0 颜色残差(3)</td><td><b>没有 offset 通道</b>——中心 100% 来自深度反投影</td></tr>
+</table>
+
+<div class="callout tip">
+  <b>一个容易被忽略但很关键的实现细节:</b>11 通道里<strong>不存在位置通道</strong>——这与论文 "without predicted positional offsets" 完全一致,是"位置钉死"在代码里的硬证据。另外 scale 是 <code>exp().clamp_max(0.3)</code>(RDNorm 归一化空间的硬上限 0.3),opacity 过 sigmoid,颜色是<b>以输入 RGB 为基底、网络只预测残差的 SH0 直流项</b>:<code>((rgb−0.5)/SH_C0) + sh_residual</code>。这个颜色参数化意味着"网络不必从零学颜色",是收敛快的重要原因之一。
+</div>
+
+<h3>7.2 训练两阶段</h3>
+
+<div class="mermaid">
+flowchart TD
+    IN["输入:N 视图图像<br/>N 在 4 到 12 之间"] --> GEO
+    subgraph GEO["Phi_geo(冻结,无梯度)"]
+        GEO1["DA3 backbone<br/>depth / camera heads 全程冻结"] --> GEO2["深度 D 与相机 Pi"]
+    end
+    IN --> ATT
+    subgraph ATT["Phi_attr(可训,只微调最后 K 为 10 个 block)"]
+        ATT1["第二份 DA3 backbone<br/>层 19/27/33/39 token"] --> ATT2["GSFeatHead(DPT)<br/>128 通道特征图"]
+        ATT2 --> ATT3["GaussianHead<br/>11 通道属性"]
+    end
+    GEO2 --> ALIGN["位姿尺度对齐<br/>Umeyama 只取 s_C<br/>GT 旋转不动,GT 平移乘 s_C"]
+    ATT3 --> MERGE["voxel merging(边长 0.004)<br/>+ opacity 小于 0.01 剪枝得到 G0"]
+    ALIGN --> MERGE
+    MERGE --> S1["Stage I 训练<br/>masked L1 + LPIPS"]
+    S1 --> REF["Stage II:Refiner<br/>吃渲染反馈,多步精修"]
+    REF --> OUT["输出:高斯场景"]
+    style GEO1 fill:#e5e7eb,stroke:#9ca3af,color:#374151
+    style GEO2 fill:#e5e7eb,stroke:#9ca3af,color:#374151
+    style ATT1 fill:#ede9fe,stroke:#8b5cf6,color:#3b1e5f
+    style ATT2 fill:#ede9fe,stroke:#8b5cf6,color:#3b1e5f
+    style ATT3 fill:#ede9fe,stroke:#8b5cf6,color:#3b1e5f
+    style REF fill:#fae8ff,stroke:#d946ef,color:#4a1e5f
+    style OUT fill:#dcfce7,stroke:#22c55e,color:#14532d
+</div>
+
+<p><strong>Stage II 的 Refiner 值得单独说一句</strong>:它是一个显式吃渲染梯度的循环精修器,损失为多步目标 $\mathcal{L}_{\mathrm{II}}=\sum_{k=1}^{K_r}0.9^{K_r-k}\mathcal{L}_{\mathrm{render}}^{k}+0.1\mathcal{L}_{\mathrm{opacity}}$,步衰减 0.9(不归一化);opacity 正则项 0.1 的作用是"鼓励每步都改进而非只改最后一步",同时防 opacity 漂移。</p>
+
+<div class="callout warn">
+  <b>报数时必须带这个前提:</b>v2 的分数<b>包含 refinement</b>。前馈部分出结果后,要拿到论文报的指标需要额外 +3000 步精修。跟"纯前馈"方法比速度时不能拿它的前馈时间、比质量时不能拿它的精修后分数——<strong>这是本库最容易讲错的三处之一</strong>,详见 <code>compare_4methods/FIGURES.md</code>。
+</div>
+
+<h3>7.3 与传统静态 3DGS 的根本差别</h3>
+
+<div class="callout key">
+  <b>一句话对比:</b>经典 3DGS 是<b>优化</b>(每个场景几百到几万步梯度下降,位置也算可学参数);v2 是<b>预测</b>(位置由几何模型一次给出且不可学,只有属性在前馈中一次性回归)。这个差别决定了后处理工具链完全不同——经典 3DGS 的 densify / prune / reset opacity 那一套在 v2 上没有对应物,因为<b>点集是输入决定的,不是优化出来的</b>。
+</div>
+</section>
+
+<section class="section" id="s8">
+<h2><span class="num">8</span>v2 的三剂药与一个副产物(看图说话)</h2>
+
+<h3>8.1 从点云到高斯:它到底在加什么</h3>
+
+<div class="figure"><img src="images/2610.20341/teaser_srgb.png" alt="teaser point cloud to gaussian" loading="lazy"><div class="caption"><b>图 7</b>(原论文 Fig.1)v2 的 teaser:几何基础模型给出的点云(位置已定)→ 加属性(scale / rotation / opacity / 颜色)→ 可渲染高斯。这条路径里<b>唯一的学习对象是属性</b>,位置自始至终不动。(图源:<code>images/2610.20341/teaser_srgb.png</code>)</div></div>
+
+<h3>8.2 大角度监督为什么能治"形状蒙混"</h3>
+
+<p>这剂药的机制值得展开,因为它反直觉:Gaussian 的 scale / rotation 决定它在不同方向上的投影形状。如果监督视角都挤在输入视角附近,每个 Gaussian 只从很窄的角度被"看"——<strong>扁长、错向的 Gaussian 在近视角下也能蒙混过关</strong>,因为投影误差小。换到大角度目标视角后,同一个 Gaussian 被迫在差异更大的投影方向上同时正确,形状参数才真正被钉死。</p>
+
+<div class="callout warn">
+  <b>代价是真的:</b>大角度目标视角意味着遮挡区域变大(原本被前景挡住的地方要暴露出来)。v2 用 warp mask 把这块兜住——<b>看到"用了 mask"就要意识到这是在为监督策略付账</b>,不是在解决遮挡本身。
+</div>
+
+<h3>8.3 Refiner 与"几何不可修"的边界</h3>
+
+<p>Stage II 的 Refiner 常被误读成"它还是能修几何"。实际不是:Refiner 更新的仍是属性(scale / opacity / rotation / 颜色),位置依旧不动。源码里的参数化(<span class="stage-tag">附录 A.5</span>)写得很清楚:</p>
+
+<ul>
+  <li>scale:$s_{\mathrm{new}}=s_{\mathrm{old}}\exp(\Delta\log s)$,<strong>不裁剪</strong></li>
+  <li>opacity-logit / local rotation-vector / RGB-logit 增量分别限幅 <code>0.1tanh</code> / <code>0.25tanh</code> / <code>1.0tanh</code>;隐藏态增量 <code>0.1tanh</code></li>
+  <li>logit 输入截断 $[10^{-6}, 1-10^{-6}]$;两阶段均零阶 SH,Refiner 在 RGB-logit 空间更新后转回 SH 系数</li>
+</ul>
+
+<p>所以 Refiner 的能力上界是"在固定点上把外观调到最好",而不是"把点挪对"。<strong>这个边界必须在汇报时守住</strong>,否则会把"泛化性提升"误讲成"几何更准了"。</p>
+
+<h3>8.4 定性效果</h3>
+
+<div class="figure"><img src="images/2610.20341/qualitative_objects.png" alt="qualitative objects" loading="lazy"><div class="caption"><b>图 8</b>(原论文 Fig.3)物体级定性对比。冻结几何 + 属性学习在物体尺度上的表现。(图源:<code>images/2610.20341/qualitative_objects.png</code>)</div></div>
+
+<div class="figure"><img src="images/2610.20341/qualitative_scenes.png" alt="qualitative scenes" loading="lazy"><div class="caption"><b>图 9</b>(原论文 Fig.4)场景级定性对比。(图源:<code>images/2610.20341/qualitative_scenes.png</code>)</div></div>
+</section>
+
+<section class="section" id="s9">
+<h2><span class="num">9</span>SplatAnything 的算法思路</h2>
+
+<h3>9.1 剩下的误差不在"学什么",在"在什么坐标系里学"</h3>
+
+<p>v3 接手时,v2 已经把几何与属性分开了,属性协议也拉满了。那还剩什么?答案藏在一个很朴素的观察里:</p>
+
+<div class="callout key">
+  <b>核心洞察:</b>逐像素高斯预测需要一个"<b>尺度该多大</b>"的参考。此前所有前馈 3DGS 都继承几何基础模型的 <b>RDNorm(径向距离归一化)</b>——把"重建点到参考相机原点的平均径向距离"归一。但表面覆盖真正要求的是<b>高斯尺度与局部高斯间距相当</b>,而 RDNorm 只约束了全局径向统计量,<b>从不直接约束相邻高斯中心之间的间距</b>。于是跨场景类别的高斯间距中位数实测变化高达 <b>4.5×</b>(原文 Fig.4 图注),高斯尺度目标随之系统性漂移、监督出现歧义。
+</div>
+
+<p>这个洞察的关键性质是:<strong>问题不在网络容量、不在损失函数、不在几何质量,而在预测空间的坐标定义</strong>。这解释了为什么接下来那个"换个归一化口径"看起来很小的改动,能带来全线一致的收益。</p>
+
+<h3>9.2 为什么必须是间距,不能是径向距离</h3>
+
+<p>v3 给出的替代量是逐像素可闭式计算的<b>高斯间距</b>:</p>
+
+<div class="equation">
+$$d_i(\mathbf{u}) \approx \frac{D_i(\mathbf{u})}{\sqrt{f_{x,i}\,f_{y,i}}}$$
+<span class="tag">(式 5)</span>
+</div>
+
+<p>推导只用两件事:相邻像素在图像平面上相差 1 像素,反投影到三维后,其空间距离约等于"该像素对应的深度除以焦距的几何平均"。即像素在下式意义上覆盖的空间宽度。然后用<strong>全场景中位数</strong>做归一化因子:</p>
+
+<div class="equation">
+$$s_g = \operatorname{median}\big(\{D_i(\mathbf{u})/\sqrt{f_{x,i}f_{y,i}}\}\big)$$
+<span class="tag">(式 6)</span>
+</div>
+
+<p>再把几何/深度/相机平移一起重缩放到这个间距归一空间。用中位数有两个理由,都值得记住:</p>
+
+<ul>
+  <li><strong>对正缩放等变</strong>:场景整体放大 $s$ 倍,间距也放大 $s$ 倍,中位数同比例变化——归一化因子闭式成立。</li>
+  <li><strong>对离群点鲁棒</strong>:深度图里的天空、错误几何会产生极大值,均值会被拉偏,中位数不会。</li>
+</ul>
+
+<p>而且它<strong>只归一场景级代表间距,保留局部间距的相对变化</strong>——不抹平有意义的局部几何差异。这是"选对统计量"和"归一化过头"的分界线。</p>
+
+<div class="figure"><img src="images/2611.08264/pipeline_1.png" alt="RDNorm vs GSNorm" loading="lazy"><div class="caption"><b>图 10</b>(原论文 Fig.2)归一化空间对比。(a) RDNorm 只归一全局径向统计量,高斯间距与监督目标仍随场景 / 相机配置变化;(b) GSNorm 归一高斯间距的代表性统计量,为高斯预测提供一致的空间参考。<b>这是理解 v3 的唯一必要图</b>——原文该图为对比示意图而非实验结果。(图源:<code>images/2611.08264/pipeline_1.png</code>)</div></div>
+
+<h3>9.3 三条证据链,证明"问题在预测空间"</h3>
+
+<p>v3 的论证结构是本篇最强的部分——它不满足于"我的指标更好",而是把替代解释逐个排除:</p>
+
+<table>
+  <tr><th>证据</th><th>做法</th><th>结论</th></tr>
+  <tr class="fail"><td>① 事后校正更差</td><td>不用 GSNorm,改用"先按 RDNorm 预测、事后按间距修正 scale"</td><td>全面更差(Table 3 / 12)。<b>若歧义只是"尺度目标有个偏移",事后乘以一个因子就能修好</b>;修不好说明歧义在<b>预测空间本身</b>,必须在归一化之前解决</td></tr>
+  <tr><td>② 别的间距口径各有崩法</td><td>CDNorm / DNorm 对照</td><td>CDNorm 在 $V=1$ 崩坏(0.793 / 1.027):小基线 → 归一化因子过小 → 归一化空间中间距过大;DNorm 忽略焦距与采样,宽 FoV 时间距分布漂移</td></tr>
+  <tr class="best"><td>③ 同几何、只换归一化</td><td>vs Mirror2-GS(同用 WorldMirror 2.0 几何)</td><td>唯一差异就是 GSNorm 替换 RDNorm,Table 1 七数据集均值 DISTS <b>0.209 vs 0.259</b>(−19.5%,手算)。<b>收益主要来自归一化空间而非架构</b></td></tr>
+</table>
+
+<div class="callout tip">
+  <b>这套论证方法值得学:</b>第 ① 条尤其漂亮——它构造了一个"如果我的假设是错的,这个实验应该能修好"的对照,结果修不好,于是假设被证实。这比"我比 baseline 高 2 dB"有说服力得多。<b>做消融时优先设计这种"能否证伪自己"的实验。</b>
+</div>
+
+<h3>9.4 它改变了什么、没改变什么</h3>
+
+<div class="callout warn">
+  <b>v3 改变的是"跨场景通用性",不是"图像质量"。</b>在 ETH3D 上 LPIPS 不是 top-2,PSNR 也不是最好。它真正的主张是:<b>一个模型、不针对场景调参,覆盖物体 / 人体 / 室内 / 街景 / 航拍 / 车载环视 / 360° 全景七类场景</b>。汇报时把 v3 讲成"画质更好"是错的——这是本库最容易讲错的三处之一。
+</div>
+
+<p>另两条边界也要守住:</p>
+<ul>
+  <li><b>它不是最快的</b>。$N=4$ 时比 Mirror2-GS 慢 1.67×(411 ms vs 246 ms)。原因在源码里就能看到:<strong>几何教师与高斯学生各自持有独立 ViT-L,推理要跑两遍大 backbone</strong>(<code>inference.py:146-150</code> 分别加载两个权重)。<span class="uncertain">【推测:单遍共享 encoder 可省一半 backbone 耗时】</span></li>
+  <li><b>它不解决几何先验本身的失败</b>。几何模型在极稀疏 / 困难输入上崩了,GSNorm 跟着失效(论文 §5 自认)。</li>
+</ul>
+</section>
+
+<section class="section" id="s10">
+<h2><span class="num">10</span>GSNorm:归一化参考系为什么必须换</h2>
+
+<p>把 §9 的推导压缩成一张可以贴在黑板上的对比:</p>
+
+<table>
+  <tr><th>维度</th><th>RDNorm(继承自几何基座)</th><th>GSNorm(本文)</th></tr>
+  <tr><td>归一化对象</td><td>重建点到参考相机原点的平均径向距离</td><td>相邻高斯中心间距的中位数</td></tr>
+  <tr><td>关心的问题</td><td>"场景离相机多远"</td><td>"表面上两个高斯隔多远"</td></tr>
+  <tr><td>与高斯尺度的关系</td><td>间接——尺度目标随场景类别漂移</td><td>直接——表面覆盖要求尺度 ≈ 间距</td></tr>
+  <tr class="fail"><td>跨场景类别稳定性</td><td>间距中位数残留 <b>4.5×</b> 变化(Fig.4 图注)</td><td>间距被归一到统一量级</td></tr>
+  <tr><td>对焦距 / 采样密度</td><td>不建模</td><td>显式进公式($1/\sqrt{f_xf_y}$)</td></tr>
+  <tr><td>事后校正能否补救</td><td colspan="2" style="text-align:left">不能(Table 3 / 12:事后校正全面更差)→ 证明歧义在预测空间</td></tr>
+</table>
+
+<div class="callout warn">
+  <b>论文写"归一到 1",代码不是。</b>论文式(9)写"中位间距归一到 1",但代码里 <code>spacing_target=0.0013227513</code>(<code>gaussian_worldmirror.py:9</code> 默认值)——归一化空间本身差一个常数因子。数学上等价,且与 <code>gs_voxel_size=0.002</code>(<code>configs/inference.yaml:14</code>)等超参配套。<b>复现时整套常数必须一起搬,不能只抄"归一到 1"这句话。</b>
+</div>
+
+<div class="figure"><img src="images/2611.08264/norm_space.jpg" alt="normalization space ablation" loading="lazy"><div class="caption"><b>图 11</b>(原文 Table 12 配图)归一化空间消融:RDNorm / CDNorm / DNorm / GSNorm 在不同输入视角数下的失败模式对比——CDNorm 在 $V=1$ 崩坏(小基线 → 归一化因子过小),DNorm 在宽 FoV 下间距漂移,GSNorm 在所有视角数上稳定最优。(图源:<code>images/2611.08264/norm_space.jpg</code>)</div></div>
+
+<div class="figure"><img src="images/2611.08264/ablation.jpg" alt="GSNorm qualitative ablation" loading="lazy"><div class="caption"><b>图 12</b>(原论文 Fig.7)GSNorm 消融的定性效果:RDNorm 在小物体场景出空洞、大室外场景过平滑;<b>事后校正把空洞变成了过平滑</b>;GSNorm 更完整锐利。注意中间那列——它正是 §9.3 证据 ① 的视觉版本。(图源:<code>images/2611.08264/ablation.jpg</code>)</div></div>
+</section>
+
+<section class="section" id="s11">
+<h2><span class="num">11</span>SplatAnything 的整体框架</h2>
+
+<div class="figure"><img src="images/2611.08264/pipeline_2.jpg" alt="SplatAnything architecture" loading="lazy"><div class="caption"><b>图 13</b>(原论文 Fig.3)SplatAnything 架构:冻结几何基础模型估计多视图几何 → 几何从 RDNorm 空间转换到 GSNorm 空间 → 高斯骨干 + 轻量 GSHead 预测逐像素高斯属性。<b>与 v2 的框架差异一眼可见</b>:多了一个"换坐标系"的显式中间步,而这一步是整个方法的核心。(图源:<code>images/2611.08264/pipeline_2.jpg</code>)</div></div>
+
+<h3>11.1 四段式结构</h3>
+
+<div class="mermaid">
+flowchart TD
+    IN["输入:N 视图 RGB<br/>+ 可选相机位姿"] --> GEO["冻结 WorldMirror 2.0<br/>输出多视图几何"]
+    GEO --> ALIGN["位姿尺度对齐<br/>da3_pose_align_factor<br/>(移植 DA3 的 Umeyama fallback)"]
+    ALIGN --> GS["GSNorm 重缩放<br/>s_g = median(D / sqrt(fx·fy))<br/>深度 / 平移 / 点一起缩"]
+    GS --> BB["高斯骨干<br/>可微调 ViT-L/14 DINOv2"]
+    BB --> HEAD["轻量 GSHead(从头训)<br/>DPTDecoder 12 通道解码<br/>输出逐像素高斯属性"]
+    HEAD --> VOX["voxel merging<br/>AnySplat 式,含 opacity 合并"]
+    VOX --> OUT["输出:逐像素高斯场景"]
+    style GEO fill:#e5e7eb,stroke:#9ca3af,color:#374151
+    style ALIGN fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style GS fill:#bbf7d0,stroke:#16a34a,color:#14532d
+    style BB fill:#dcfce7,stroke:#22c55e,color:#14532d
+    style HEAD fill:#dcfce7,stroke:#22c55e,color:#14532d
+    style OUT fill:#f0fdf4,stroke:#22c55e,color:#14532d
+</div>
+
+<h3>11.2 组件规格(源码 / 论文对照)</h3>
+
+<table>
+  <tr><th>组件</th><th>规格</th><th>可训性</th></tr>
+  <tr><td>几何教师</td><td>WorldMirror 2.0</td><td><b>冻结</b>(<code>inference.py:150</code> <code>requires_grad_(False)</code>)</td></tr>
+  <tr><td>高斯骨干</td><td>ViT-L/14 DINOv2,embed 1024,深度 24,heads 16</td><td>可微调</td></tr>
+  <tr><td>GSFeatHead</td><td>DPTHead,output_dim=3;features=256,out_channels [256,512,1024,1024]</td><td>从零训练</td></tr>
+  <tr><td>GSHead</td><td>DPTDecoder,12 通道解码</td><td>从零训练</td></tr>
+  <tr class="best"><td>高斯中心</td><td>由几何反投影确定</td><td><b>固定</b>(与 v2 同策略)</td></tr>
+  <tr><td>voxel merging</td><td>AnySplat 式;合并规则 opacity $=\sum w^2/\sum w$</td><td>非本文创新</td></tr>
+</table>
+
+<div class="callout tip">
+  <b>voxel merging 的定位要说准:</b>论文自己写明"GSNorm and voxel merging address two complementary sources of scale variation"(A.4)——<b>GSNorm 管跨场景代表尺度,voxel merging 管多视角累积的密度冗余</b>。merging 机制沿用 AnySplat,不是本文创新。写对比时不要把 merging 算成 v3 的贡献。
+</div>
+
+<h3>11.3 训练与推理的账</h3>
+
+<table>
+  <tr><th>项</th><th>值</th><th>出处</th></tr>
+  <tr><td>训练</td><td>20k 步,64×H20</td><td>§3.5</td></tr>
+  <tr><td>渲染损失</td><td>仅 MSE + LPIPS</td><td>§8</td></tr>
+  <tr><td>输入分辨率</td><td>统一 resize 448×896</td><td>A.7</td></tr>
+  <tr><td>推理延迟</td><td>$N=4$:<b>411 ms</b>;$N=64$:<b>11,037 ms</b>(单张 H20,BF16,batch 1)</td><td>Table 11</td></tr>
+  <tr class="fail"><td>显存 / 参数量</td><td><b>论文未报告</b></td><td>—</td></tr>
+</table>
+
+<p><span class="uncertain">⚠️【待核实】RTX 3090(24GB)可跑性——ViT-L×2 + 756² 输入,【推测】单卡可推理但未实测。</span></p>
+
+<h3>11.4 七类场景的覆盖</h3>
+
+<div class="figure"><img src="images/2611.08264/teaser.png" alt="teaser" loading="lazy"><div class="caption"><b>图 14</b>(原论文 Fig.1)SplatAnything teaser:任意数量输入图像 + 可选相机位姿,数秒内重建 3DGS,覆盖物体 / 室内 / 街景 / 航拍,并支持外推视角。<b>这张图的主张是"通吃",不是"最强"</b>。(图源:<code>images/2611.08264/teaser.png</code>)</div></div>
+
+<div class="figure"><img src="images/2611.08264/pano.jpg" alt="panorama" loading="lazy"><div class="caption"><b>图 15</b>(原论文 Fig.13)全景重建:360° 全景转 24 个透视视角后的前馈重建,考验宽 FoV 下的间距统计稳定性。能 work 的关键细节是 <code>da3_pose_align_factor</code> 在零基线(全景 / 立方图)场景自动退化为不缩放。(图源:<code>images/2611.08264/pano.jpg</code>)</div></div>
+</section>
+
+<section class="section" id="s12">
+<h2><span class="num">12</span>三者纵向对照与演进主线</h2>
+
+<p>前十一节是分着讲的,这一节把它们压回同一张表。之所以能压进同一张表,是因为三篇恰好共享同一组决策维度——<b>几何从哪来</b>、<b>位置能不能学</b>、<b>在什么坐标系里学</b>。这三列一并排,演进关系就不需要额外解释了。</p>
+
+<h3>12.1 固定维度横向对照</h3>
+
+<table>
+  <tr><th>维度</th><th>DA3<br>2025.11</th><th>InfiniSplat v2<br>2026.10</th><th>SplatAnything<br>2026.11</th></tr>
+  <tr><td>解决什么</td><td>几何本身(深度 + 位姿)</td><td>几何 → 高斯属性的映射</td><td>属性映射的<b>参考系</b></td></tr>
+  <tr><td>输入假设</td><td>任意视角,位姿可选</td><td>任意 N 视角,位姿可选(双模式)</td><td>任意 N 视角,位姿可选</td></tr>
+  <tr><td>场景表示</td><td>depth + ray(点云,非显式基元)</td><td>3DGS(SH0)</td><td>逐像素 3DGS</td></tr>
+  <tr><td>几何来源</td><td><b>自己预测</b>(端到端)</td><td><code>DA3NESTED-GIANT-LARGE-1.1</code> 冻结</td><td>WorldMirror 2.0 冻结</td></tr>
+  <tr><td>位置可学?</td><td>—(无"基元"概念)</td><td class="fail"><b>否</b>(11 通道无 offset)</td><td class="fail"><b>否</b>(中心由反投影固定)</td></tr>
+  <tr><td>归一化空间</td><td>RDNorm(隐含在几何侧)</td><td>RDNorm(继承)</td><td class="best"><b>GSNorm</b>(本篇核心)</td></tr>
+  <tr><td>监督信号</td><td>GT + teacher 伪深度</td><td>masked L1 + LPIPS(+DSSIM),GT 深度 warp mask</td><td>渲染 MSE + LPIPS</td></tr>
+  <tr><td>训练代价</td><td>128×H100 / 200k 步(约 10 天级)</td><td>约 61 h @ 16×H20</td><td>20k 步 / 64×H20</td></tr>
+  <tr><td>推理延迟</td><td>Giant 37.6 FPS(32 图,A100,504×336)</td><td>0.56–5.6 s/场景(H20)</td><td>411 ms(N=4) / 11,037 ms(N=64)</td></tr>
+  <tr><td>开放程度</td><td>权重 + 推理代码;训练闭源</td><td>推理 + 权重;训练闭源</td><td>推理 + 权重(PRL v1.0)</td></tr>
+</table>
+
+<div class="callout">
+  <b>表里最该看的是"位置可学?"这一行。</b>DA3 那一格是"—",不是遗漏:DA3 输出的是点云,点在哪由 $t + D\cdot d$ 算出,根本不存在"这个点该不该动"的问题。可一旦下游把它转成高斯基元,这个问题立刻出现——v2 和 v3 的回答都是"No",而且都是<b>被同一类失败逼出来的</b>(§2 的退化通路、§9 的间距漂移)。
+</div>
+
+<h3>12.2 演进主线:三次"解除"</h3>
+
+<div class="grid-3">
+  <div class="card">
+    <h4>① DA3 解除的是"架构"</h4>
+    <p>此前共识是:统一几何需要专门算子(VGGT 的双 transformer + 定制 attention)或多任务联合头(pose + depth + point + conf)。DA3 证明原版 DINOv2 + <b>一个 depth-ray 目标</b>就够——预训练权重比架构特化更值钱(表 7-b:换回 VGGT 式架构只剩 79.8%)。</p>
+  </div>
+  <div class="card">
+    <h4>② v2 解除的是"联合优化"</h4>
+    <p>此前的隐含假设是:几何和外观必须在同一个渲染损失里一起爬坡。v2 证明只要几何足够好,<b>把位置钉死、只学属性</b>反而更好——同一张表里,放开位置的 w/o G 消融在 DTU 上 LPIPS 直接差 23.2%。</p>
+  </div>
+  <div class="card">
+    <h4>③ v3 解除的是"径向距离"</h4>
+    <p>被继承下来的默认做法是 RDNorm:归一到参考相机的平均径向距离。v3 证明这个统计量与真正要控的量(相邻高斯间距)不是一回事——跨场景类别残留 <b>4.5×</b> 变化,而且<b>事后校正救不回来</b>,必须在预测空间就换掉。</p>
+  </div>
+</div>
+
+<p>三次解除的方向是一致的:<b>每一步都在把"靠学习/靠优化解决"换成"靠结构约束解决"</b>。DA3 把"架构设计"换成"预训练 + 表示选择";v2 把"位置优化"换成"反投影";v3 把"尺度自适应"换成"改变归一化参考系"。这也解释了为什么三篇的消融都长得像——它们都在问同一句:把这个结构约束拿掉,性能掉多少?</p>
+
+<h3>12.3 "位置"这条暗线:三种处理,一个结论</h3>
+
+<table>
+  <tr><th>方法</th><th>位置从哪来</th><th>放开位置会怎样</th><th>自承的边界</th></tr>
+  <tr><td>DA3</td><td>光线原点 + 深度 × 不归一化光线方向,$P = t + D\cdot d$</td><td>不适用:输出本就是点云,无独立的位置参数</td><td>静态场景;大规格许可非商用</td></tr>
+  <tr><td>InfiniSplat v2</td><td>scale-aligned GT 相机反投影(Umeyama 只取 $s_C$);11 通道无 offset</td><td>w/o G 消融:ETH3D LPIPS 0.4339 → 0.5204、DTU 0.2070 → 0.2695</td><td>附录 C 自认:opacity 只能压低不可靠点的贡献,不能纠正严重几何错误</td></tr>
+  <tr><td>SplatAnything</td><td>冻结几何反投影,中心固定</td><td>固定中心 vs 可优化中心消融:"固定高斯中心收益最大且最一致"——中心可优化时模型会把基元移离几何先验以降低图像误差,导致几何漂移与外推退化</td><td>不解决几何先验本身的失败(薄结构、反光、无纹理)</td></tr>
+</table>
+
+<div class="callout warn">
+  <b>别把这条暗线读成"位置永远不该学"。</b>两篇的消融只证明了一件事:在<b>几何由强先验给出、且监督只有渲染损失</b>的设定下,给位置自由度是有害的——因为渲染损失不知道"哪个方向是几何正确的",它只会把基元挪到画面上更好看的地方。v2 自己的改进建议恰好指了中间态:只允许沿视线方向的 1 自由度深度残差,或给 offset 加置信门控。这是"零自由度锁死上限"与"全开有害"之间尚未被填的空档。
+</div>
+
+<div class="figure"><img src="images/2611.08264/main_compare.jpg" alt="multi-view qualitative comparison" loading="lazy"><div class="caption"><b>图 16</b>(SplatAnything 原文 Fig.5)多视角输入的跨方法定性对比:同一批输入视角下与 AnySplat / DA3-GS / Mirror2-GS / QuerySplat 等的对比。<b>这张图是"归一化空间"这条线的视觉证据</b>——它与 Mirror2-GS 用的是同一份 WorldMirror 2.0 几何,画面上能拉开差距的只剩归一化参考系与高斯头。(图源:<code>images/2611.08264/main_compare.jpg</code>)</div></div>
+</section>
+
+<section class="section" id="s13">
+<h2><span class="num">13</span>口径声明与不可比清单</h2>
+
+<p>本文跨越三篇论文、五个 benchmark 协议、两套指标口径。<b>把它们混着比是本文最容易犯、也最不可挽回的错误</b>。这一节把前文散落的"⚠️"集中成一张禁比清单,并给出每一条应该怎么比。</p>
+
+<h3>13.1 六条不可比</h3>
+
+<table>
+  <tr><th>#</th><th>想做的比较</th><th>为什么不行</th><th>应该怎么比</th></tr>
+  <tr class="fail"><td>1</td><td>用"DA3 超 VGGT 35.7%"当唯一数字</td><td>论文存在三套相对提升口径:abs 页摘要 <b>44.3% / 25.1%</b>;全文 HTML 摘要 <b>35.7% / 23.6%</b>;正文 §7.1 <b>25.1%(pose)/ 超 Pi3 21.5%</b>。三者设定不同</td><td>直接引表 2 / 表 3 的绝对指标(如 ETH3D Auc3 48.4),或写明"按哪个摘要口径"</td></tr>
+  <tr class="fail"><td>2</td><td>DA3 参数量"1.10B"与"1.130B"</td><td>表 2 / 表 3 的 Params 列(1.10B / 0.36B)与表 8 的 Backbone 列(1.130B / 0.300B)不一致</td><td>统一以 README / 模型卡口径为准,表格引用时标注来源表号</td></tr>
+  <tr class="fail"><td>3</td><td>把 v2 的 Ours 与 Ours* 当一个数</td><td>Ours* 多三步 learned refinement,PSNR 20.28 → 20.93(+0.65 dB),LPIPS 0.2472 → 0.2392</td><td>永远成对标注"前馈 / 含 refinement";且公开权重只能复现前馈行</td></tr>
+  <tr class="fail"><td>4</td><td>拿 v2 的 LPIPS 与 v3 的 DISTS 互相排队</td><td>v2 用六数据集(DL3DV / ETH3D / NRGBD / Mip-NeRF 360 / RE10K / DTU),v3 用七数据集(ScanNet / NRGBD / DL3DV / T&amp;T / Mip-NeRF 360 / ETH3D / DTU);且 v2 主报 pose-conditioned、v3 主报 w/o pose</td><td>只在同一 benchmark、同一 pose 设定、同一指标下比;跨论文只比"机制",不比分数</td></tr>
+  <tr class="fail"><td>5</td><td>v3"不是最快"这一点被漏掉</td><td>N=4 时 411 ms,而 Mirror2-GS 246 ms、ReSplat 199 ms。v3 的优势是跨场景尺度一致性,不是速度</td><td>写清"它改变了跨场景通用性,没有改变画质天花板,也不是最快"</td></tr>
+  <tr class="fail"><td>6</td><td>照抄 v3 论文式(9)"间距归一到 1"</td><td>代码里是 <code>spacing_target=0.0013227513</code>(<code>gaussian_worldmirror.py:9</code>),与 <code>gs_voxel_size=0.002</code> 等超参配套;数学上等价,但复现不能照抄 1</td><td>以代码常数为准,并在复现记录里写明"与论文表述差一个常数因子"</td></tr>
+</table>
+
+<h3>13.2 三个"最容易讲错"的结论,各附边界</h3>
+
+<div class="callout red">
+  <b>DA3:</b>"统一几何不需要架构特化"成立,但边界是<b>静态场景</b> + <b>强预训练权重可得</b>。消融 7-b(换回 VGGT 式架构只剩 79.8%)证明的是"在已有 DINOv2 权重的前提下,特化是负资产",不是"架构研究无意义"。另外 Large / Giant / Nested 全落在 CC BY-NC 4.0,商用只能退回 Base / Small 或谈授权——<b>性能档与可商用档不重合</b>。
+</div>
+
+<div class="callout red">
+  <b>v2:</b>"冻结几何、只学属性更好"成立,但它<b>同时是一次能力上界的自我锁定</b>。附录 C 明确写了 opacity 吸收只能压低不可靠点的贡献,不能纠正严重几何错误;薄结构、反光、无纹理区域在渲染中仍是缺洞/雾团。而且"位置钉死"意味着这一路的天花板 = 几何模型的天花板,换更强的几何先验是唯一出路。
+</div>
+
+<div class="callout red">
+  <b>v3:</b>"7 数据集 SOTA"成立但需限定:<b>仅主指标</b>(DISTS + LPIPS)。ETH3D 的 LPIPS 一列本文不在前二(0.049 / 0.037,输 ReSplat 0.027);PSNR 口径(附录 Table 10)也非最优,ReSplat 在多个设定下更高——论文以外推伪影解释。另有"高斯间距中位变化 4.5×"出自 Figure 4 图注,该图为矢量图无文本层,<b>本库无法逐点复核,按原文引用</b>。
+</div>
+
+<h3>13.3 一句话的收束</h3>
+
+<div class="callout tip">
+  <b>这三篇应该怎么被引用:</b>引 DA3 时引它的<b>表示选择</b>(depth-ray 单目标 + 原版 DINOv2);引 v2 时引它的<b>冻结策略与其代价</b>(位置锁死 → 属性学习专注,但上界被几何锁死);引 v3 时引它的<b>归一化参考系论证</b>(径向距离 ≠ 间距,事后校正无效)。<b>不要做的一件事:</b>从三篇里各挑一个最好看的数拼成一张"全面领先"的表——那不是综述,那是宣传。
+</div>
+</section>
+
+<section class="section" id="s14">
+<h2><span class="num">14</span>对本仓三条线的可迁移点</h2>
+
+<p>最后一节回到我们自己的仓库。media_code 里有三条线与本文直接相关:<code>compare_4methods/</code>(DA3-GS 归位)、<code>splatanything/</code>(路线验证)、<code>da3_human/</code>(人物数据 LoRA 主线)。下面三件事是<b>可以直接搬过去改判据</b>的,三件事是<b>看着像但不能直接搬</b>的。</p>
+
+<h3>14.1 三条可直接迁移</h3>
+
+<div class="grid-3">
+  <div class="card">
+    <h4>① GSNorm 的适用条件,不是结论</h4>
+    <p>可迁移的是<b>判据形式</b>:先量"高斯间距 / 基元尺度"的跨样本中位数离散度,再决定要不要换归一化参考系。我们做 head_gs / body_gs / scene_gs 拆分时,人脸的等效"间距"与场景差两个数量级——这正是 RDNorm 会失真的场景。<b>可迁移的是先测离散度这条动作</b>,不是 0.0013227513 这个常数。</p>
+  </div>
+  <div class="card">
+    <h4>② opacity 当几何探针</h4>
+    <p>v2 的 36,125 点 / 51.8% / 7.5% / 93.3% 那组数字给出了一个<b>零成本诊断</b>:用 GT 与预测的一致性切分点集,再看 opacity 分布能否把两类分开。我们的重影 / 幽灵问题长期只能靠 FG PSNR 判,而 FG PSNR 抓不到 mask 外的泄漏——opacity 分布可以补这个缺口。</p>
+  </div>
+  <div class="card">
+    <h4>③ 密集回归优于低维回归</h4>
+    <p>DA3 表 6:<code>depth + ray</code> 48.7 vs 仅 depth 10.8,近 4 倍。差别不在容量,在<b>输出是否保留了内参信息</b>——光线方向不归一化,$d = RK^{-1}p$ 把 K 和 R 一起编码进去。我们做位姿精炼时若只回归 6/7 维,等于主动丢掉了这个优势。</p>
+  </div>
+</div>
+
+<h3>14.2 三条看着像、其实不能直接搬</h3>
+
+<table>
+  <tr><th>看起来可搬</th><th>为什么不能</th><th>改成什么</th></tr>
+  <tr><td>"冻结几何 = 更稳"</td><td>v2 / v3 冻结的是<b>已经被验证过足够好的前馈几何</b>(DA3 Nested-Giant、WorldMirror 2.0)。我们 <code>da3_human</code> 当前阶段还在验证几何本身是否达标,冻结一个未验证的几何教师,等于把未验证的误差锁进上界</td><td>先做几何达标裁决(SH1b 的同 target 配对评测),达标记之后再谈冻结</td></tr>
+  <tr><td>"位置钉死 + 属性头"</td><td>v2 的位置来自 GT scale-aligned 相机反投影;<code>compare_4methods</code> 已定论的办法是 <b>3DGS EWA 光栅器 + 官方等价导出(不裁剪 + 全 SH)</b>,全图 22.11 dB / 人脸 20.00 dB。两者的评测口径不同,把 v2 的"位置钉死"直接套到我们的评测链上会污染对比</td><td>钉死与否作为<b>单变量消融</b>跑,评测必须共用同一套逐视角定框的区域指标</td></tr>
+  <tr><td>v3 的"七类场景通吃"</td><td>我们的人物线是<b>单一域</b>(人物 / 近景),跨场景尺度一致性不是当前瓶颈;而人物线的真问题是重影与几何两态冲突,属于几何侧而非归一化侧</td><td>GSNorm 只在<b>拆分架构下的尺度桥接</b>时引入,不作为人物线的主攻方向</td></tr>
+</table>
+
+<h3>14.3 与三条线的对应关系</h3>
+
+<table>
+  <tr><th>本仓线</th><th>与本文的关系</th><th>下一步该用它做什么</th></tr>
+  <tr><td><code>compare_4methods/</code></td><td>DA3-GS 归位台账</td><td>本文 §5.3 的"几何好到什么程度"是判 DA3-GS 天花板的依据;§12.3 的位置暗线解释了为什么 PLY 口径与官方等价导出会差 3 dB 级——<b>不是精度问题,是"位置在哪"的口径问题</b></td></tr>
+  <tr><td><code>splatanything/</code></td><td>待验证的新基座</td><td>§10 的 GSNorm 论证 + §11 的组件规格表已可直接用于填 <code>ROUTE_VALIDATION_REPORT.md</code> 的"训练改造成本"一栏;首轮仍只做 ≤100 step 成本冒烟,不当泛化结论</td></tr>
+  <tr><td><code>da3_human/</code></td><td>人物数据 LoRA 主线</td><td>§14.1 的 ③(密集回归)直接支持"几何教师冻结 + 学生 attention LoRA"的分工:教师保留 depth-ray 的密集输出,学生只改属性侧;§14.2 的 ① 提醒这条主线的前提是几何达标记</td></tr>
+</table>
+
+<div class="callout">
+  <b>本文的用法建议:</b>把它当<b>判据来源</b>,不要当结论来源。三篇的每一个"更好"都有它的设定——DA3 是静态场景 + 强预训练,v2 是几何已达标,v3 是跨场景尺度。我们的三条线里没有一条完全落在这些设定内,所以能搬的是"该测什么、测出来怎么判断",不是"应该涨多少 dB"。
+</div>
+</section>
+
+<div class="footer">📝 阅读笔记 · 生成于 2026-11-18 · 领域: 3D 重建 / 前馈高斯(几何基座 + 冻结几何属性学习 + 间距归一化)</div>
+</div>
+
+<script>mermaid.initialize({startOnLoad:true, theme:'default', flowchart:{curve:'basis', useMaxWidth:true}});</script>
+</body>
+</html>
