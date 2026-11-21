@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZipSplat 深度调研:观测锚定场景 token + 可调高斯预算的前馈 3DGS</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  MathJax = {
+    tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+    svg: { fontCache: 'global' }
+  };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+<style>
+  :root{
+    --bg:#0f1419; --panel:#1a2029; --panel2:#222b36; --border:#2d3748;
+    --text:#e2e8f0; --muted:#94a3b8; --accent:#60a5fa; --accent2:#a78bfa;
+    --green:#34d399; --orange:#fb923c; --pink:#f472b6; --red:#f87171;
+    --code-bg:#0d1117;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:'Segoe UI','PingFang SC','Microsoft YaHei',system-ui,sans-serif;
+    background:var(--bg); color:var(--text); line-height:1.7; padding:0;
+  }
+  .hero{
+    background:linear-gradient(135deg,#1e3a5f 0%,#2d1b4e 50%,#1a2029 100%);
+    padding:60px 40px 50px; border-bottom:1px solid var(--border);
+    position:relative; overflow:hidden;
+  }
+  .hero::before{
+    content:''; position:absolute; inset:0;
+    background:radial-gradient(circle at 20% 50%, rgba(96,165,250,0.15), transparent 40%),
+               radial-gradient(circle at 80% 30%, rgba(167,139,250,0.15), transparent 40%);
+  }
+  .hero-content{position:relative;max-width:1100px;margin:0 auto}
+  .hero .badge{
+    display:inline-block; background:rgba(96,165,250,0.15); color:var(--accent);
+    border:1px solid rgba(96,165,250,0.3); padding:4px 14px; border-radius:20px;
+    font-size:13px; margin-bottom:18px; letter-spacing:.5px;
+  }
+  .hero h1{font-size:34px; line-height:1.3; margin-bottom:14px; font-weight:700}
+  .hero .subtitle{color:var(--muted); font-size:16px; max-width:800px}
+  .hero .authors{color:#cbd5e1; font-size:14px; margin-top:16px}
+  .hero .links{margin-top:18px; display:flex; gap:12px; flex-wrap:wrap}
+  .hero .links a{
+    color:var(--accent); text-decoration:none; font-size:13px;
+    border:1px solid rgba(96,165,250,0.4); padding:6px 14px; border-radius:6px;
+    transition:all .2s;
+  }
+  .hero .links a:hover{background:rgba(96,165,250,0.15)}
+  .container{max-width:1100px; margin:0 auto; padding:40px}
+  .toc{
+    background:var(--panel); border:1px solid var(--border); border-radius:10px;
+    padding:24px 30px; margin-bottom:40px;
+  }
+  .toc h2{font-size:18px; margin-bottom:14px; color:var(--accent)}
+  .toc ol{margin-left:22px; columns:2; column-gap:40px}
+  .toc li{margin-bottom:6px; font-size:14px}
+  .toc a{color:var(--muted); text-decoration:none; transition:color .2s}
+  .toc a:hover{color:var(--accent)}
+  section{margin-bottom:48px; scroll-margin-top:20px}
+  h2{
+    font-size:26px; border-bottom:2px solid var(--border); padding-bottom:10px;
+    margin-bottom:22px; color:#fff; display:flex; align-items:center; gap:10px;
+  }
+  h2 .num{
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    color:#0f1419; width:36px; height:36px; border-radius:8px;
+    display:inline-flex; align-items:center; justify-content:center;
+    font-size:16px; font-weight:700;
+  }
+  h3{font-size:19px; margin:24px 0 14px; color:var(--accent2)}
+  h4{font-size:16px; margin:18px 0 10px; color:var(--green)}
+  p{margin-bottom:14px; color:#cbd5e1}
+  .lead{font-size:16px; color:#e2e8f0}
+  strong{color:#fff}
+  em{color:var(--accent); font-style:normal}
+  code{
+    background:var(--code-bg); padding:2px 7px; border-radius:4px;
+    font-family:'Cascadia Code','Fira Code',Consolas,monospace;
+    font-size:13px; color:var(--green);
+  }
+  pre{
+    background:var(--code-bg); border:1px solid var(--border); border-radius:8px;
+    padding:16px 20px; overflow-x:auto; margin:14px 0;
+    font-family:'Cascadia Code','Fira Code',Consolas,monospace; font-size:13px;
+    color:#e2e8f0; line-height:1.6;
+  }
+  .callout{
+    background:var(--panel); border-left:4px solid var(--accent); border-radius:8px;
+    padding:16px 22px; margin:18px 0;
+  }
+  .callout.warn{border-left-color:var(--orange)}
+  .callout.tip{border-left-color:var(--green)}
+  .callout.key{border-left-color:var(--accent2); background:linear-gradient(90deg,rgba(167,139,250,0.08),var(--panel))}
+  .callout h4{margin-top:0}
+  .grid{display:grid; gap:18px; margin:18px 0}
+  .grid-2{grid-template-columns:1fr 1fr}
+  .grid-3{grid-template-columns:1fr 1fr 1fr}
+  .grid-4{grid-template-columns:repeat(4,1fr)}
+  @media(max-width:760px){.grid-2,.grid-3,.grid-4{grid-template-columns:1fr}}
+  .card{
+    background:var(--panel); border:1px solid var(--border); border-radius:10px;
+    padding:20px 24px;
+  }
+  .card h4{margin-top:0}
+  .card .num-big{
+    font-size:30px; font-weight:700;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  }
+  table{
+    width:100%; border-collapse:collapse; margin:18px 0; font-size:13px;
+    background:var(--panel); border-radius:8px; overflow:hidden;
+  }
+  th,td{padding:9px 12px; text-align:center; border-bottom:1px solid var(--border)}
+  th{background:var(--panel2); color:var(--accent); font-weight:600}
+  td{color:#cbd5e1}
+  tr:hover{background:rgba(96,165,250,0.05)}
+  .best{color:var(--green); font-weight:700}
+  .fail{color:var(--red)}
+  .mermaid{
+    background:#fafafa; border-radius:10px; padding:20px; margin:18px 0;
+    text-align:center;
+  }
+  .equation{
+    background:var(--code-bg); border:1px solid var(--border); border-radius:8px;
+    padding:18px 24px; margin:16px 0; overflow-x:auto;
+  }
+  .equation .label{float:right; color:var(--muted); font-size:13px}
+  .stage-tag{
+    display:inline-block; padding:3px 12px; border-radius:6px;
+    font-size:12px; font-weight:600; margin-bottom:8px;
+  }
+  .stage-1{background:rgba(96,165,250,0.15); color:var(--accent); border:1px solid rgba(96,165,250,0.3)}
+  .stage-2{background:rgba(52,211,153,0.15); color:var(--green); border:1px solid rgba(52,211,153,0.3)}
+  .stage-3{background:rgba(167,139,250,0.15); color:var(--accent2); border:1px solid rgba(167,139,250,0.3)}
+  .loss-tag{display:inline-block; padding:3px 10px; border-radius:5px; font-size:12px; margin:2px}
+  ul,ol{margin-left:24px; margin-bottom:14px}
+  li{margin-bottom:6px; color:#cbd5e1}
+  .footer{text-align:center; padding:30px; color:var(--muted); font-size:13px; border-top:1px solid var(--border)}
+  .quote{border-left:3px solid var(--accent2); padding-left:16px; margin:16px 0; color:var(--muted); font-style:italic}
+  hr{border:none; border-top:1px solid var(--border); margin:30px 0}
+  .figure{margin:22px 0; text-align:center}
+  .figure img{max-width:100%; border-radius:8px; border:1px solid #333}
+  .figure .caption{font-size:13px; color:var(--muted); margin-top:8px; text-align:left}
+  .uncertain{background:rgba(251,146,60,0.12); padding:1px 5px; border-radius:4px; color:var(--orange)}
+  .tbl-wrap{overflow-x:auto}
+  .check{color:var(--green); font-weight:700}
+  .cross{color:var(--red)}
+  .partial{color:var(--orange)}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="hero-content">
+    <span class="badge">arXiv:2606.05102v3 · 2026 · CV · 📊 deep</span>
+    <h1>ZipSplat:更少高斯,更好泼溅 —— 观测锚定的场景 token 与推理时可调的高斯预算</h1>
+    <p class="subtitle">ZipSplat: Fewer Gaussians, Better Splats —— 把每个 scene token 绑定到源图像 patch(而非可学习 query),用 cone loss + GeoCE 两条几何损失把自由摆放的 3D 高斯锚回观测,再用 TokenBA 做秒级 token 级光束平差;无位姿无内参,DL3DV 64v 较共享 backbone 的 DA3 高 <strong>+8.40 dB</strong>,高斯数仅 1/24。</p>
+    <p class="authors">Alexander Veicht · Sunghwan Hong(通讯)· Dániel Baráth · Marc Pollefeys<br>
+    <span style="color:var(--muted);font-size:13px">ETH Zürich(CVG)· Microsoft &nbsp;|&nbsp; v1 2026-06-03 / v3 2026-10-19 · abs 页 comments 为空,不加会议徽章</span></p>
+    <div class="links">
+      <a href="https://arxiv.org/abs/2606.05102" target="_blank">📄 arXiv abs</a>
+      <a href="https://arxiv.org/html/2606.05102v3" target="_blank">🌐 arXiv HTML 全文(v3)</a>
+      <a href="https://arxiv.org/pdf/2606.05102" target="_blank">📥 PDF</a>
+      <a href="https://github.com/cvg/ZipSplat" target="_blank">💻 GitHub(训练+推理)</a>
+      <a href="https://huggingface.co/veichta/zipsplat" target="_blank">🤗 HuggingFace 权重</a>
+      <a href="https://veichta.com/zipsplat/" target="_blank">🌐 项目主页</a>
+      <a href="https://veichta-zipsplat.hf.space" target="_blank">🎮 在线 Demo</a>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+
+<div class="toc">
+  <h2>目录</h2>
+  <ol>
+    <li><a href="#s1">论文摘要与核心结论</a></li>
+    <li><a href="#s2">研究背景与动机</a></li>
+    <li><a href="#s3">算法总体框架与符号表</a></li>
+    <li><a href="#s4">模块一:观测锚定场景 token 与几何 token 构造</a></li>
+    <li><a href="#s5">模块二:cone loss —— 把高斯锚回源 patch</a></li>
+    <li><a href="#s6">模块三:推理时聚类与可调高斯预算</a></li>
+    <li><a href="#s7">模块四:GeoCE —— 让 token 空间按 3D 表面组织</a></li>
+    <li><a href="#s8">模块五:Token 融合与 Gaussian 解码</a></li>
+    <li><a href="#s9">模块六:TokenBA —— token 级光束平差</a></li>
+    <li><a href="#s10">损失函数总表</a></li>
+    <li><a href="#s11">逻辑流程图(训练 / 推理)</a></li>
+    <li><a href="#s12">⚙️ 工程实现细节(源码级)</a></li>
+    <li><a href="#s13">实验结果</a></li>
+    <li><a href="#s14">消融实验</a></li>
+    <li><a href="#s15">🔄 同类方法对比分析(DA3-GS / InfiniSplat / SplatAnything / QuerySplat)</a></li>
+    <li><a href="#s16">🎯 应用场景与落地适配性</a></li>
+    <li><a href="#s17">可改进方向分析</a></li>
+    <li><a href="#s18">总结与演进定位</a></li>
+    <li><a href="#s19">👥 研究团队与 🔗 资源链接</a></li>
+  </ol>
+</div>
+
+<!-- ==================== S1 摘要 ==================== -->
+<section id="s1">
+<h2><span class="num">1</span>论文摘要与核心结论</h2>
+<p class="lead">前馈式 3DGS 已经能"几秒出场景",但<strong>场景表示本身</strong>成了新瓶颈:像素对齐(pixel-aligned)方法把高斯数量绑死在输入分辨率上,跨视角同一表面被重复预测且随位姿/深度误差错位;token 方法(TokenGS / C3G / GlobalSplat / QuerySplat)改用固定数量的可学习 query,虽解耦了预算却<strong>失去了"这个高斯来自哪张图哪一块"的显式观测支撑</strong>,而且预算在训练时就锁死。ZipSplat 的立场是:<strong>既要 pixel-aligned 的观测锚定,又要 token 方法的自由摆放与紧凑性,还要把预算变成推理时的一个旋钮</strong>。</p>
+
+<div class="callout key">
+<h4>一句话核心贡献</h4>
+<p>把 scene token <strong>从源图像 patch 派生</strong>(而不是从可学习 query 出发),用 <strong>cone loss</strong> 把解码出的自由高斯锚回源 patch 视锥、用 <strong>GeoCE</strong> 让 token 余弦相似度对齐 3D 邻近度,于是"跨视角同一表面的 patch"会被 k-means 合并 —— <strong>压缩比 $r$ 在推理时连续可调,单个训练模型覆盖整条质量-效率曲线</strong>;锚定带来的持久 2D–3D 对应又支撑 <strong>TokenBA</strong>,在秒级内同时精修相机与场景 token。</p>
+</div>
+
+<div class="grid grid-4">
+  <div class="card"><div class="num-big">+8.40 dB</div><p>DL3DV 64v 相对<strong>共享同一 DA3-Giant backbone</strong> 的 DA3(20.59 → 28.99),高斯数 664K vs 16.3M(约 1/24),证明差距来自表示而非 backbone(§4.1,表 1)</p></div>
+  <div class="card"><div class="num-big">~6×</div><p>摘要宣称的"比像素对齐方法少约 6 倍高斯";具体到 DL3DV 16v 对 YoNoSplat 是 166K vs 803K(4.8×),对 DA3 是 166K vs 4.1M(24.7×)</p></div>
+  <div class="card"><div class="num-big">+2.18 dB</div><p>TokenBA 在 DL3DV 16v 的增益(22.61 → 24.79,附录表 8);6v 消融(表 4)为 +3.45 dB。16v 含前馈共 1.80 s(RTX 4090,表 10)</p></div>
+  <div class="card"><div class="num-big">0.07–5.4 s</div><p>纯前馈耗时(6 → 192 views,full capacity,RTX 4090,附录 E);峰值显存 6.4 → 15.1 GB</p></div>
+</div>
+
+<div class="callout tip">
+<h4>本笔记的三个增量判断(超出论文自述)</h4>
+<ol>
+<li><strong>与 DA3 的对比是全文最干净的一组对照</strong>:两者共享 DA3-Giant backbone 与相机头初始化,唯一变量是"像素对齐 vs 场景 token"。因此 +4.45 dB(16v)/ +8.40 dB(64v)可以比较放心地归因于<strong>表示范式</strong>,而不是骨干容量。</li>
+<li><strong>TokenBA 才是把"无位姿"做成"可用"的关键</strong>:w/o TokenBA 时 ZipSplat 前馈相机在 DL3DV 64v 的 AUC@1° 只有 0.827,<strong>低于 DA3 的 0.930</strong>(附录 F.5 表 16);TokenBA 之后反超到 0.950。也就是说论文摘要里的"pose-free SOTA"有相当一部分来自测试时优化,纯前馈并不全面领先 —— 这一点正文没有强调,只在附录里能看到。</li>
+<li><strong>论文两处表述与代码不符</strong>(§12.4 逐项核对):cone loss 附录 A.2 称"超过 4 个 patch 饱和",源码 <code>losses.py:261-263</code> 实际是 <code>(c²/2)·log1p((excess/c)²)</code> 的对数代价,<strong>没有饱和点</strong>;附录 A.3 称训练压缩比下限 $r_{\min}=0.2/N$,源码 <code>zipsplat.py:264-273</code> 是基础下限 0.1 再乘 $(2/V)^{\text{scale}}$。复现时应以代码为准。</li>
+</ol>
+</div>
+
+<p><strong>开源状态</strong>:代码 Apache-2.0(训练框架 <code>splatfactory/</code> + 独立推理包 <code>zipsplat/</code> 均已放出),预训练权重单独 <strong>CC BY-NC 4.0(仅非商业)</strong>(<code>README.md:379-390</code>)。两套权重:<code>zipsplat-252</code>(G=32,RE10K+DL3DV,<strong>论文所有数字来自这套</strong>)与 <code>zipsplat</code>(504 长边、7 种宽高比、G=16、十数据集微调,独立推理包默认加载这套)(<code>README.md:169-179</code>)。<span class="uncertain">⚠️【待核实】商用管线需另行评估权重许可;笔记未实测推理,所有性能数字均来自论文/源码。</span></p>
+</section>
+
+<!-- ==================== S2 背景 ==================== -->
+<section id="s2">
+<h2><span class="num">2</span>研究背景与动机</h2>
+
+<h3>2.1 先前方法的具体失败模式(不是"效果不好"而是机制性缺陷)</h3>
+<div class="grid grid-3">
+  <div class="card">
+    <h4 style="color:var(--orange)">像素对齐:预算绑死 + 误差随视角累积</h4>
+    <ul>
+      <li>每输入像素一个高斯 → 一面平墙和一个纹理复杂的物体产生<strong>同样多</strong>高斯(v2 摘要)</li>
+      <li>同一表面在 N 个视角被预测 N 次,且每个高斯各自承担该视角的深度与位姿误差;§4.1 指出"视角增加时这些错位<strong>累积而非抵消</strong>" —— DepthSplat 从 16v 到 128v 由 19.64 跌到 15.98,DA3 由 20.34 跌到 20.09(表 12)</li>
+      <li>后处理压缩(Long-LRM 剪枝 / AnySplat 体素合并 / FreeSplat 融合 / GGN 去重 / TinySplat 二阶段 / EcoSplat 不透明度损失)<strong>都是先预测全集再删减</strong>,像素对齐这个制造冗余的形式本身没被触动(§2)</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4 style="color:var(--orange)">可学习 query:观测支撑隐式 + 预算写死</h4>
+    <ul>
+      <li>TokenGS / C3G / GlobalSplat 用固定数量的 learned queries 聚合多视角 → 高斯不再绑像素,但<strong>每个 token 到底代表哪块观测要网络自己隐式学出来</strong>,产生模糊重建与内容缺失(§1、§4.1)</li>
+      <li>query 数量或体素化分辨率固定 → <strong>改预算必须重训</strong>;小物体与大场景拿到同样的 token 数(§1)</li>
+      <li>QuerySplat 进一步指出:几何属性(要全局空间推理)与外观属性(要局部高频)挤在同一 query 里互相干扰 → 过平滑(见 <a href="3D-20261105-QuerySplat.html">QuerySplat 笔记</a>)</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4 style="color:var(--orange)">前馈 3DGS 的"精修"长期没有对应关系可用</h4>
+    <ul>
+      <li>DROID-SLAM 有 dense BA 层、VGGT 能对预测 track 做 BA;但前馈 3DGS <strong>缺少持久的 2D–3D 对应</strong>,精修只能退化为带 GT 位姿的纯光度优化(§2 "Post-hoc Refinements")</li>
+      <li>C3G 直接优化解码后的高斯(退化成逐场景 3DGS),TokenGS 的 TTO 只调 query、冻结几何 → 质量落后于高斯空间调优(§2)</li>
+      <li>ZipSplat 的观测锚定恰好把这个空缺补上:每个高斯都有"源 patch 中心"这个 2D 对应点</li>
+    </ul>
+  </div>
+</div>
+
+<h3>2.2 作者的关键假设,以及假设在什么条件下失效</h3>
+<table>
+  <tr><th style="width:32%">关键假设</th><th style="width:38%">论文给的证据</th><th style="width:30%">失效条件(本笔记分析)</th></tr>
+  <tr><td>同一表面的跨视角 patch 可以在<strong>学到的几何 token 空间</strong>里用余弦距离聚成一簇</td><td>附录 D.1:有 GeoCE 时"另一视角最相似 token 指向同一 3D 点"的比例 88%,无 GeoCE 79%,原始 backbone token 仅 59%;r=0.1 时 91% 的簇跨 ≥2 视角(backbone 仅 38%)</td><td>重复纹理 / 大面积弱纹理(草地、水面)下几何 token 难以区分同深度的不同表面;附录 D.3 图 15 实测"草与细结构需要 >8K 高斯,TokenBA 也无法完全恢复"</td></tr>
+  <tr><td>把高斯约束在源 patch 视锥内不会损害表达力</td><td>cone hinge 允许 2 个 patch 的零成本区,论文称"可延伸到观测之外以覆盖平面与遮挡区"(A.2);消融 +cone 单步 +1.51 dB(表 4)</td><td>遮挡边界处"该归哪个 patch"本身歧义;合并后自由区是成员视锥的并集,<strong>簇越大约束越松</strong> —— 高压缩比下锚定作用减弱【推测】</td></tr>
+  <tr><td>冻结的解码器是一个足够强的"场景先验",优化 token 比优化高斯更好</td><td>§4.4 / 附录 C.1:TokenBA 比高斯空间精修(GSR)快 3.2–3.5×,16v 高 0.6 dB、64v 高 2.4 dB;GSR 跑 60 s 仍低 1.0–1.9 dB</td><td>OOD 场景解码器先验本身失真时,token 空间搜索可能落在错误流形上;论文 Limitations 承认"相机估计在与训练分布差异大的场景退化,GT 相机 + TokenBA 只能恢复大部分差距"</td></tr>
+  <tr><td>场景静态</td><td>Limitations 明示假设静态场景</td><td>动态人体 / 微动场景不适用 —— 对 vggt_human 主线是硬约束(§16)</td></tr>
+</table>
+
+<div class="callout warn">
+<h4>需要警惕的宣称</h4>
+<p>v2 摘要写"surpassing the best pose-free baseline by 2.1 dB and 1.2 dB PSNR",而 v3 主表里 DL3DV 16v 相对最强 pose-free baseline YoNoSplat 的差距是 <strong>24.79 − 20.36 = 4.43 dB</strong>、RE10K 6v 是 <strong>28.50 − 25.05 = 3.45 dB</strong>。两个数字对不上,应为 v2 旧评测协议下的结论;<strong>v3 改了 backbone(DA3-Giant)、加了 TokenBA、统一了评测协议,摘要数字被整体改写</strong>。本笔记全部以 v3 为准,引用二手资料若仍写 2.1/1.2 dB 即为过时版本。<span class="uncertain">⚠️【存疑】v2 摘要与 v3 表格的对应关系属版本推断,未逐行核对 v2 全文。</span></p>
+</div>
+</section>
+
+<!-- ==================== S3 总体框架 ==================== -->
+<section id="s3">
+<h2><span class="num">3</span>算法总体框架与符号表</h2>
+
+<h3>3.1 输入 / 输出定义</h3>
+<ul>
+<li><strong>输入</strong>:$N$ 张<strong>无位姿、无内参</strong>图像 $I=\{I_n\in\mathbb{R}^{H\times W\times 3}\}_{n=1}^{N}$;训练分辨率 $252\times252$,视角数从 2 到 24 课程式增长(前 225K 步),推理实测 6–192 视角(附录 E)。若 GT 相机可用,训练时有 20% 概率通过 DA3 冻结的 camera encoder 注入先验(<code>networks/zipsplat.py:192-205</code>)。</li>
+<li><strong>输出</strong>:① $K\times G$ 个 3D 高斯($K$ = scene token 数,$G{=}32$/token);② 全部输入相机的外参与 FOV;③ 可选的 TokenBA 精修结果。每个高斯 23 参数 = 位置 $\bm{\mu}\in\mathbb{R}^3$ + 尺度 $\bm{\mathrm{s}}\in\mathbb{R}^3$ + 四元数 $\bm{\mathrm{q}}\in\mathbb{R}^4$ + 不透明度 $\alpha$ + 1 阶球谐 12 系数(<code>gaussian_head.py:64-73</code>)。</li>
+<li><strong>参考系</strong>:所有几何表达在<strong>第一张输入相机的坐标系</strong>下,场景尺度归一化为"输入深度点到原点距离的中位数 = 1"(A.1)。</li>
+</ul>
+
+<h3>3.2 符号表</h3>
+<table>
+<tr><th>符号</th><th>含义</th><th>形状 / 取值</th></tr>
+<tr><td>$N$ / $V$</td><td>输入视角数</td><td>训练 2–24,推理 6–192</td></tr>
+<tr><td>$T$</td><td>每视角 patch 数(patch = 14×14)</td><td>252² 下 $T=(252/14)^2=324$</td></tr>
+<tr><td>$D$</td><td>backbone 通道宽(DA3-Giant)</td><td>1536(40 层、24 heads×64)</td></tr>
+<tr><td>$\bm{\mathrm{f}}_l^{\text{loc}},\bm{\mathrm{f}}_l^{\text{glob}}$</td><td>第 $l$ 层 patch token 的视角内 / 跨视角分量</td><td>各 $[B,V,T,D]$,拼接为 $2D$ 后拆分</td></tr>
+<tr><td>$\alpha_l$</td><td>local 分量的可学习门控(LayerScale)</td><td>逐通道,初始化 0.1(<code>zipsplat.py:77-78</code>)</td></tr>
+<tr><td>$\bm{\mathrm{f}}^{\text{col}}$</td><td>原始 14×14 RGB patch 的颜色 token</td><td>$[B,V,T,1536]$,两层 MLP</td></tr>
+<tr><td>$\bm{\mathrm{g}}_i$</td><td><strong>geometry token</strong>(每 patch 一个,聚类/注意力 key/GeoCE 作用空间)</td><td>$[B,V,T,D]$,$\ell_2$ 归一化后聚类</td></tr>
+<tr><td>$\beta_l,\beta_c$</td><td>各路融合的逐通道可学习缩放</td><td>初始化 $1/4$(4 路 = 3 层 + 颜色)</td></tr>
+<tr><td>$K$ / $r$</td><td>scene token 数 / 压缩比 $r=K/(NT)\in(0,1]$</td><td>$K=\max(1,\lfloor VTr\rfloor)$;$r{=}1$ 跳过 k-means</td></tr>
+<tr><td>$C_k$ / $\bm{\mathrm{z}}_k$</td><td>第 $k$ 簇的成员集合 / scene token</td><td>$\bm{\mathrm{z}}_k^0=|C_k|^{-1}\sum_{i\in C_k}\bm{\mathrm{g}}_i$</td></tr>
+<tr><td>$G$</td><td>每个 scene token 解码的高斯数</td><td>32(252 权重)/ 16(504 权重)</td></tr>
+<tr><td>$L$</td><td>融合块数(CA+SA)</td><td>3,另有 1 个颜色 CA(无尾随 SA)</td></tr>
+<tr><td>$\pi_k$ / $\bm{\mathrm{u}}_k$</td><td>向 token $k$ 源视角的投影 / 源 patch 中心(像素)</td><td>距离以 patch 为单位</td></tr>
+<tr><td>$\bm{\mathrm{p}}_i$ / $\sigma_i$</td><td>GeoCE 中 patch 的 3D 锚点 / 带宽</td><td>中位深度反投影;$\sigma_i\in[0.4\sigma,\sigma]$ 对数插值</td></tr>
+<tr><td>$\tau$ / $\rho$</td><td>GeoCE 温度 / cone 与 PnP 的鲁棒惩罚</td><td>$\tau=0.1$;hinged Cauchy($\rho=2,c=2$)</td></tr>
+</table>
+
+<h3>3.3 总体数据流</h3>
+<div class="figure">
+  <img src="images/2606.05102/arch-v2.png" loading="lazy" alt="ZipSplat 官方方法总览图:多视角 backbone 出 geometry token,k-means 聚成 scene token,cross/self-attention 融合后 MLP 解码为自由摆放的高斯组">
+  <div class="caption"><b>图1(论文 Figure 2)</b> ZipSplat 总览。$N$ 张无位姿图像 → 多视角 backbone 出逐 patch geometry token → k-means 聚成 $K$ 个 scene token → cross/self-attention 精修 → MLP 把每个 token 解码成 $G$ 个空间成簇的高斯(颜色即 token 归属)。$K$ 由推理时的压缩比 $r$ 决定,一个模型覆盖连续的质量-效率权衡。</div>
+</div>
+
+<div class="mermaid">
+flowchart TD
+    IN["输入: N 张无位姿无内参 RGB<br/>[B,V,3,252,252]"] --> BB
+    subgraph BB["① DA3-Giant 多视角 backbone(40 层,宽 1536)"]
+        B1["取第 19/29/39 层<br/>每层 split 为 local / global 两半"] --> B2["f_l = global + α_l·LN(local)<br/>α_l 初值 0.1"]
+        B3["原始 14×14 RGB patch<br/>两层 MLP → 颜色 token f_col"]
+        B4["最深 camera token → 相机头<br/>t | quat | fov(9 维)"]
+    end
+    B2 --> GT
+    B3 --> GT
+    subgraph GT["② geometry token 构造(每 patch 一个)"]
+        G1["g = Σ_l β_l·MLP_l(LN(f_l))<br/>+ β_c·MLP_c(LN(f_col))<br/>β 初值 1/4"] --> G2["ℓ2 归一化<br/>聚类 / 注意力 key / GeoCE 共用此空间"]
+    end
+    G2 --> CL{"压缩比 r"}
+    CL -->|"r = 1"| SK["跳过聚类<br/>K = N·T"]
+    CL -->|"r < 1"| KM["spherical k-means<br/>cosine 分配 + 质心再归一化<br/>Lloyd ≤50,seeds ∝ (0.05+rank(c))²"]
+    KM --> ST["scene token z_k⁰ = 簇内 g 的均值<br/>assignment 离散,均值可微"]
+    SK --> ST
+    ST --> FU
+    subgraph FU["③ token 融合(3 块 + 颜色 CA)"]
+        F1["CA(q=z, k=g, v=f_39) → SA"] --> F2["CA(q=z, k=g, v=f_29) → SA"] --> F3["CA(q=z, k=g, v=f_19) → SA"] --> F4["残差颜色 CA(k=g, v=f_col)<br/>z = z^L + CA"]
+    end
+    F4 --> DEC["④ 两层 MLP 解码<br/>每 token → G=32 高斯 × 23 参数<br/>位置/尺度/四元数/不透明度/1 阶 SH"]
+    DEC --> OUT["⑤ 可微光栅化渲染新视角<br/>(gsplat)"]
+    B4 --> CAM["输入相机外参 + FOV"]
+    DEC --> TBA["⑥ TokenBA(可选,默认开)<br/>PnP snap → 光度 polish → token 更新<br/>≤4 轮交替 + ≤96 步联合精修"]
+    CAM --> TBA
+    TBA --> OUT
+    style IN fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style GT fill:#dcfce7,stroke:#16a34a,color:#14532d
+    style FU fill:#ede9fe,stroke:#7c3aed,color:#4c1d95
+    style TBA fill:#ffedd5,stroke:#ea580c,color:#7c2d12
+</div>
+<p>机制上最值得注意的一点:<strong>geometry token 一个空间身兼三职</strong> —— 它既是 k-means 的度量空间、又是 cross-attention 的 key、还是 GeoCE 的直接监督对象。这意味着"哪些观测该被合并"不是由原始视觉特征决定,而是由一个<strong>被显式训练成按 3D 表面组织</strong>的空间决定。附录 D.2 表 11 证明这个选择是性能的最大来源:换用 backbone token 聚类掉 0.7 dB、换用 patch 颜色掉 3.7 dB、甚至换用 <strong>GT 3D 点</strong>聚类也比 geometry token 差 0.1 dB。</p>
+</section>
+
+<!-- ==================== S4 模块一 ==================== -->
+<section id="s4">
+<h2><span class="num">4</span>模块一:观测锚定场景 token 与几何 token 构造</h2>
+<span class="stage-tag stage-1">核心创新 ① / 全文的地基</span>
+<p>每个图像 patch 观测的是一块具体的表面区域,ZipSplat 给<strong>每个观测一个专属 token</strong>,让 token→观测的链接<strong>由构造成立</strong>,而不是像 learned query 那样靠网络隐式学。这是与 TokenGS / QuerySplat 的根本分歧点。</p>
+
+<h3>4.1 网络结构表(逐层张量维度)</h3>
+<table>
+<tr><th>步骤</th><th>输入形状</th><th>算子</th><th>输出形状</th><th>出处</th></tr>
+<tr><td>图像归一化</td><td><code>[B,V,3,252,252]</code></td><td>ImageNet mean/std</td><td>同左</td><td><code>networks/zipsplat.py:196-199</code></td></tr>
+<tr><td>DA3-Giant 编码</td><td><code>[B,V,3,252,252]</code></td><td>ViT-g(40 层,宽 1536,24×64 heads;跨视图交替从第 13 层起)</td><td>第 19/29/39 层各 <code>[B,V,T,2D]</code>,T=324,D=1536</td><td><code>zipsplat.py:59-69</code>、<code>backbone/da3g.yaml</code></td></tr>
+<tr><td>local/global 拆分 + 门控</td><td><code>[B,V,T,2D]</code></td><td>$f_l=f_l^{\text{glob}}+\alpha_l\cdot\mathrm{LN}(f_l^{\text{loc}})$</td><td><code>[B,V,T,D]</code> ×3 层</td><td><code>zipsplat.py:244-248</code>、<code>misc.py:18-27</code></td></tr>
+<tr><td>颜色 token</td><td><code>[B,V,3,252,252]</code></td><td>Conv2d(k=s=14) → GELU → Linear(两层 MLP)</td><td><code>[B,V,T,1536]</code></td><td><code>misc.py:57-75</code></td></tr>
+<tr><td>几何 token 融合</td><td>4 路 <code>[B,V,T,D]</code></td><td>每路 LN → 两层 GELU MLP(D→D→D)→ LayerScale($\beta$ 初值 1/4),求和</td><td><code>[B,V,T,D]</code></td><td><code>zipsplat.py:249-251</code>、<code>misc.py:78-102</code></td></tr>
+<tr><td>相机头</td><td>最深层 camera token</td><td>两层 ReLU MLP(DA3 相机头初始化)</td><td><code>t(3)|quat_xyzw(4)|fov(2)</code> 9 维</td><td><code>zipsplat.py:216-223</code></td></tr>
+</table>
+
+<h3>4.2 数学形式化</h3>
+<div class="equation">
+$$\bm{\mathrm{f}}_{l}=\bm{\mathrm{f}}_{l}^{\text{glob}}+\alpha_{l}\cdot\operatorname{LN}(\bm{\mathrm{f}}_{l}^{\text{loc}})\qquad\text{(式 1,论文式 10)}$$
+$$\bm{\mathrm{g}}=\sum_{l\in\{19,29,39\}}\beta_{l}\cdot\operatorname{MLP}_{l}\!\bigl(\operatorname{LN}(\bm{\mathrm{f}}_{l})\bigr)+\beta_{c}\cdot\operatorname{MLP}_{c}\!\bigl(\operatorname{LN}(\bm{\mathrm{f}}^{\text{col}})\bigr)\qquad\text{(式 2,论文式 11)}$$
+</div>
+<ul>
+<li>$\alpha_l$ 是<strong>逐通道</strong> LayerScale、初始化 0.1:让跨视角 global 分量主导,local 细节以小幅门控注入,避免训练初期局部噪声冲掉跨视角一致性。<span class="uncertain">⚠️【推测】0.1 的动机论文未明说,此处为机制解释。</span></li>
+<li>$\beta_l,\beta_c$ 同为<strong>逐通道</strong>可学习缩放、初始化 $1/N=1/4$(4 路输入),求和初期等价于"平均",训练后按层重新分配权重。</li>
+<li><strong>论文 vs 代码的措辞差异</strong>:代码里 $\bm{\mathrm{f}}_l$ 是<strong>已融合 local 门控后的 payload</strong>(<code>zipsplat.py:244-248</code> 先组 payload、再 <code>TokenMerge</code>),若把附录式 11 的 $\bm{\mathrm{f}}_l$ 读成"原始 local 半边"就会误解。本笔记按代码语义书写。</li>
+</ul>
+
+<h3>4.3 前向流程与可导性</h3>
+<ol>
+<li>图像归一化 → DA3-Giant 前向(bf16 autocast;<code>use_checkpoint</code> 在 24 GB 配置下开启),取三层输出。</li>
+<li>若 GT 相机可用且命中 20% 概率 → DA3 冻结 camera encoder 注入先验(训练专用,推理默认关)。</li>
+<li>三层 payload + 颜色 token → 四路 MLP+LayerScale 求和得 $\bm{\mathrm{g}}$;<strong>全程可导</strong>,$\alpha,\beta$ 与 MLP 参数都由渲染损失与 GeoCE 共同塑形。</li>
+<li>最深 camera token → 相机头回归 9 维编码(位姿损失 $\mathcal{L}_{\text{pose}}$ 监督)。</li>
+</ol>
+
+<h3>4.4 该模块的监督信号</h3>
+<p><strong>直接监督 = GeoCE($\lambda_{\text{geo}}=0.05$)</strong>,作用在 $\ell_2$ 归一化后的 $\bm{\mathrm{g}}$ 上;同时作为 cross-attention 的 key 与 scene token 的初始化,接收渲染损失的间接梯度。附录 D.1 指出一个重要事实:<strong>即使去掉 GeoCE,渲染损失也已经能把 geometry token 空间塑形得相当不错</strong>(同点命中率 79% vs backbone 59%),因为"错合并的 token 解码出的高斯会变差",梯度自然把对应 token 拉近。GeoCE 是把这件事显式化、锐化(79% → 88%)。</p>
+</section>
+
+<!-- ==================== S5 模块二 cone loss ==================== -->
+<section id="s5">
+<h2><span class="num">5</span>模块二:cone loss —— 把高斯锚回源 patch</h2>
+<span class="stage-tag stage-2">核心创新 ② / 消融增益最大的单项</span>
+<p>自由摆放的代价是"解码器可以把高斯放到任何地方"。cone loss 用一条<strong>只约束横向(lateral)、不管深度</strong>的几何项,把每个高斯拉回其源 patch 的视锥附近。它是消融中训练期增益最大的单项(<strong>+1.51 dB</strong>,表 4),更是 TokenBA 的存在前提 —— <strong>没有它 TokenBA 直接崩到 14.7 dB</strong>(§4.5)。</p>
+
+<h3>5.1 数学形式化</h3>
+<div class="equation">
+$$\mathcal{L}_{\mathrm{cone}}=\sum_{k=1}^{K}\sum_{j=1}^{G}\rho\!\left(\min_{i\in C_k}\left\|\pi_{i}(\bm{\mu}_{kj})-\bm{\mathrm{u}}_{i}\right\|\right)\qquad\text{(式 3,论文式 2 + §3.2 合并形式)}$$
+</div>
+<ul>
+<li>$\pi_i$ 把高斯中心投到成员 patch $i$ 的源视角,$\bm{\mathrm{u}}_i$ 是该 patch 中心;<strong>距离以 patch 为单位</strong>(1 单位 = 14 像素)。</li>
+<li>合并后的 token 继承所有成员的 patch,<strong>取最小值</strong>:高斯只需落进<strong>至少一个</strong>成员视锥,自由区 = 成员视锥的并集,簇越大越宽松(§3.2)。</li>
+<li>只罚横向偏移,<strong>深度完全交给渲染损失</strong> —— 这是与"直接回归 3D 位置监督"的本质区别,避免了 GT 深度依赖。</li>
+</ul>
+
+<h3>5.2 鲁棒惩罚 $\rho$ 的真实形状(源码核对)</h3>
+<table>
+<tr><th>参数</th><th>论文附录 A.2 表述</th><th>源码实际</th><th>判定</th></tr>
+<tr><td>零成本区</td><td>2 个 patch 内零成本,允许高斯越过观测去覆盖平面/遮挡区</td><td><code>d_min &lt;= rho=2</code> 时代价为 0(<code>losses.py:210-215,261-263</code>)</td><td class="check">一致</td></tr>
+<tr><td>超出后的形状</td><td>"$C^1$ 平滑上升,<strong>超过 4 个 patch 饱和</strong>"</td><td><code>excess = max(d_min-2, 0)</code>,<code>cost = (c²/2)·log1p((excess/c)²)</code>,$c=2$;<strong>对数单调递增,无饱和点</strong></td><td class="fail">论文与代码不符</td></tr>
+<tr><td>投到成员相机背后的高斯</td><td>哨兵距离 20 patch,无横向梯度</td><td>初值 20,空簇同(<code>losses.py:210-215,254-259</code>)</td><td class="check">一致</td></tr>
+<tr><td>权重</td><td>$\lambda_{\text{cone}}=0.01$</td><td><code>configs/model/zipsplat.yaml: cone_loss.weight=0.01</code></td><td class="check">一致</td></tr>
+</table>
+<div class="callout warn">
+<p><strong>复现提示</strong>:若按论文"4 patch 饱和"去实现,会把大偏移高斯的梯度直接清零,导致远处漂移的高斯永远拉不回来;代码的对数形式保留了小但非零的梯度。这是典型的"论文为了叙述简洁引入的近似",<strong>以代码为准</strong>。</p>
+</div>
+
+<h3>5.3 与 TokenGS frustum loss 的对比(关键辨析)</h3>
+<table>
+<tr><th></th><th>TokenGS frustum loss</th><th>ZipSplat cone loss</th></tr>
+<tr><td>约束内容</td><td>高斯须落在输入视角的视锥内(保持可见)</td><td>高斯须落在<strong>自己那个 token 的源 patch</strong>视锥附近</td></tr>
+<tr><td>能否建立"高斯 ↔ 具体观测"的对应</td><td class="cross">不能 —— 只知道在某张图里,不知道对应哪块</td><td class="check">能 —— 这是 TokenBA 做 PnP 的 2D–3D 对应来源</td></tr>
+<tr><td>消融表现(DL3DV 6v,DA3-Base 重训)</td><td>观测 token + frustum:22.87 dB(r=1)/ 22.53(r=0.5)</td><td>+ cone:<strong>24.38 / 23.09</strong>,AUC@3 0.615 → 0.669</td></tr>
+<tr><td>接上 TokenBA 后</td><td>无对应关系可用</td><td>27.79 / 27.13,AUC@3 <strong>0.889</strong></td></tr>
+</table>
+
+<div class="figure">
+  <img src="images/2606.05102/cone_codex.png" loading="lazy" alt="cone loss 示意:每个 scene token 的高斯被约束回其源图像 patch 的视锥">
+  <div class="caption"><b>图2(论文 Figure 3a)</b> cone loss 把每个 token 的高斯系回其源 patch,使解码几何锚定在产生它的观测上。</div>
+</div>
+
+<div class="mermaid">
+flowchart LR
+    P["源 patch i<br/>中心 u_i,14×14 px"] --> CONE["视锥(从相机中心穿过 patch)"]
+    Z["scene token z_k<br/>成员 C_k = {i1, i2, ...}"] --> DEC["MLP 解码<br/>G=32 个自由高斯 μ_kj"]
+    DEC --> PROJ["把 μ_kj 投影到每个成员源视角<br/>π_i(μ_kj)"]
+    CONE --> PROJ
+    PROJ --> D["d = min_i ‖π_i(μ_kj) − u_i‖(patch 单位)"]
+    D --> H{"d ≤ 2 ?"}
+    H -->|"是"| Z0["代价 0(零成本区)<br/>允许越出观测覆盖平面/遮挡"]
+    H -->|"否"| C1["cost = (c²/2)·log1p(((d−2)/c)²)<br/>c = 2,对数增长(无饱和)"]
+    D --> BACK{"投到相机背后?"}
+    BACK -->|"是"| SENT["哨兵 d = 20,无横向梯度"]
+    style P fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style Z0 fill:#dcfce7,stroke:#16a34a,color:#14532d
+    style C1 fill:#ffedd5,stroke:#ea580c,color:#7c2d12
+</div>
+<p><strong>模块内部流程小结</strong>:① 解码出高斯中心 → ② 对每个成员 patch 的源视角做投影 → ③ 取最小横向距离 → ④ hinged Cauchy 惩罚 → ⑤ 乘 0.01 加进总损失。梯度只作用于高斯中心(经解码 MLP 回传到 scene token 与 backbone),不作用于相机(训练时相机由 $\mathcal{L}_{\text{pose}}$ 单独监督)。</p>
+</section>
+
+<!-- ==================== S6 模块三 聚类与预算 ==================== -->
+<section id="s6">
+<h2><span class="num">6</span>模块三:推理时聚类与可调高斯预算</h2>
+<span class="stage-tag stage-3">核心创新 ③ / "一个模型一条曲线"的实现机制</span>
+
+<h3>6.1 压缩比与预算</h3>
+<div class="equation">
+$$r=\frac{K}{NT},\qquad r\in(0,1];\qquad K=\max\!\bigl(1,\lfloor NTr\rfloor\bigr);\qquad \text{固定预算 }B\;\Rightarrow\;r=\frac{B}{GNT}\qquad\text{(式 4,论文式 3 + A.3)}$$
+</div>
+<ul>
+<li>$r{=}1$ 时 $K\ge NT$,<strong>直接跳过 k-means</strong>(<code>zipsplat.py:273-285</code>)—— 这解释了附录 E 的一个反直觉现象:<strong>满预算反而比压缩预算快</strong>,因为省掉了聚类开销,而剩下的网络很浅。</li>
+<li>训练时 $r\sim\mathcal{U}[r_{\min},1]$ 并按视角缩放,保证任意视角数下至少约 65 个 scene token(≈2K 高斯)的最低预算。<strong>论文 A.3 写 $r_{\min}=0.2/N$,代码是基础下限 0.1 乘 $(2/V)^{\text{query\_scale\_with\_views}}$(指数默认 1)</strong>(<code>zipsplat.py:264-273</code>;252 配置 <code>query_sample_ratio=[0.1,1.0]</code>,504 微调配置改为 <code>[0.025,1.0]</code> 以保持同样的 65-token 下限)。</li>
+<li>推理时 $r$ 是<strong>连续旋钮</strong>:同一 checkpoint 可出 1K → 满预算任意点,无需重训。这与 TokenGS(4K query 写死)、QuerySplat(query slot 数写死)形成鲜明对照。</li>
+</ul>
+
+<h3>6.2 spherical k-means 实现细节(源码)</h3>
+<table>
+<tr><th>环节</th><th>实现</th><th>出处</th></tr>
+<tr><td>度量</td><td>$\ell_2$ 归一化后欧氏 <code>cdist</code> 分配最近中心(cosine 等价),每轮质心重新归一化</td><td><code>geometry/utils/clustering.py:44-75,128-164</code></td></tr>
+<tr><td>Lloyd 迭代</td><td>上限 50,assignment 完全不变则提前停;论文实测 $r{=}0.5$ 通常 2–3 次收敛,$r{=}0.1$ 需 7–9 次;128 视角高预算下 17–45 次(附录 C.2)</td><td><code>clustering.py:44-52,92-106</code></td></tr>
+<tr><td>种子采样</td><td>无放回 <code>torch.multinomial</code>,权重 $(0.05+\mathrm{rank}(c_i))^2$;$c_i$ 为 patch 平均灰度梯度能量,先在全场景 $V{\times}T$ 个 patch 上 ordinal-rank 到 $[0,1]$</td><td><code>clustering.py:25-41,77-85</code></td></tr>
+<tr><td>scene token 初始化</td><td>簇内几何 token 的算术平均;<strong>assignment 不回传梯度,但簇均值对成员可微</strong>(detached assignment + differentiable mean)</td><td><code>zipsplat.py:287-292</code>、<code>clustering.py:167-178</code></td></tr>
+<tr><td>距离计算</td><td>按 2048 token 分块,控制显存</td><td><code>clustering.py:128-137</code></td></tr>
+</table>
+<p><strong>为什么种子偏向纹理复杂区?</strong>复杂区域需要更多高斯保细节,把初始中心放在那里相当于"先分配容量到难处"。注意它<strong>只改初始化不改目标函数</strong>;消融(表 11)显示复杂度加权初始化在 $r{=}0.25$ 多 0.3 dB、$r{=}0.1$ 多 0.1 dB —— 有用但不是主要来源。</p>
+
+<h3>6.3 消融:哪个选择真正重要(表 11,DL3DV 6v,同一训练好的网络只换分组方式)</h3>
+<table>
+<tr><th>聚类空间</th><th>方法 / 初始化</th><th>合并?</th><th>$r{=}0.25$ PSNR</th><th>$r{=}0.1$ PSNR</th><th>解读</th></tr>
+<tr class="best"><td>geometry token</td><td>k-means / 复杂度加权</td><td>✓</td><td>22.92</td><td>21.51</td><td>论文默认,最优</td></tr>
+<tr><td>geometry token</td><td>k-means / 等间隔</td><td>✓</td><td>22.64</td><td>21.38</td><td>初始化贡献 +0.28 / +0.13</td></tr>
+<tr><td>backbone token</td><td>k-means / 等间隔</td><td>✓</td><td>22.10</td><td>20.67</td><td class="fail">空间选错 −0.54 / −0.71</td></tr>
+<tr><td><strong>GT 3D 点</strong></td><td>k-means / 等间隔</td><td>✓</td><td>22.50</td><td>21.26</td><td>连真值几何都不如学到的 token 空间</td></tr>
+<tr><td>patch 颜色</td><td>k-means / 等间隔</td><td>✓</td><td>19.37</td><td>17.66</td><td class="fail">按外观聚类崩坏 −3.27 / −3.72</td></tr>
+<tr><td>图像位置(逐视角网格)</td><td>规则网格</td><td>✓</td><td>21.84</td><td>20.34</td><td>纯粹的空间均匀采样 −0.80 / −1.04</td></tr>
+<tr><td>geometry token</td><td>仅最近种子(不跑 Lloyd)</td><td>✓</td><td>22.57</td><td>21.20</td><td>k-means 迭代本身只值 0.1–0.2 dB</td></tr>
+<tr class="fail"><td>geometry token</td><td>只留种子、丢弃其余</td><td>✗</td><td>20.80</td><td>15.72</td><td><strong>"合并"才是本体</strong>:−1.84 / −5.66</td></tr>
+</table>
+<div class="callout key">
+<p>这张表给出三个非常干净的结论:<strong>① 聚类空间 &gt; 聚类算法 &gt; 初始化;② "取平均合并"是压缩能成立的根本原因,只保留代表 token 会直接崩;③ 学出的几何 token 空间甚至优于 GT 3D 点</strong> —— 因为它不只编码位置,还编码"这个区域需要怎样的外观表达",把外观相近但 3D 上稍远的表面分开反而有利于解码。</p>
+</div>
+
+<div class="figure">
+  <img src="images/2606.05102/r1_ba_rgb_annot.png" loading="lazy" alt="满预算下 ZipSplat 的渲染与同场景 token 分布">
+  <div class="caption"><b>图3(论文 Figure 4 上)</b> 满容量($r{=}1$)渲染结果。</div>
+</div>
+<div class="figure">
+  <img src="images/2606.05102/r1_ba_token.png" loading="lazy" alt="满预算下按 scene token 着色的高斯分布">
+  <div class="caption"><b>图4（论文 Figure 4 上右）</b> 满容量下按 scene token 着色的高斯分布，与图7的 $20\times$ 压缩对照。</div>
+</div>
+<div class="figure">
+  <img src="images/2606.05102/r0.05_ba_rgb_annot.png" loading="lazy" alt="20 倍压缩下同一场景的渲染结果">
+  <div class="caption"><b>图5（论文 Figure 4 下左）</b> $20\times$ 压缩（$r{=}0.05$）下同一场景：token 数骤减、每个 token 覆盖更大区域，但渲染仍然锐利。</div>
+</div>
+<div class="grid grid-2">
+<div class="figure"><img src="images/2606.05102/r0.05_ba_token.png" loading="lazy" alt="20 倍压缩时按 scene token 着色的高斯分布"><div class="caption"><b>图6（论文 Figure 4 下右）</b> 压缩后颜色块变大，说明每个 token 承担更大的表面区域。</div></div>
+<div class="figure"><img src="images/2606.05102/s1_r005_ba_rgb.png" loading="lazy" alt="附录薄结构场景在 20 倍压缩与 TokenBA 下的渲染"><div class="caption"><b>图7（论文 Figure 15 局部）</b> 第二组含薄结构的场景在 $20\times$ 压缩后仍有损失；TokenBA 不能把丢失细节全部恢复，不能把“同模型可调预算”理解为零成本压缩。</div></div>
+</div>
+
+<h3>6.4 监督信号</h3>
+<p>聚类本身<strong>无直接监督</strong>(k-means 是无监督的),但 scene token 的初始化均值对成员可微,因此渲染损失能通过"合并得好不好"反向塑形几何 token 空间;GeoCE 是这一过程的显式加速(见 §7)。</p>
+</section>
+
+<!-- ==================== S7 模块四 GeoCE ==================== -->
+<section id="s7">
+<h2><span class="num">7</span>模块四:GeoCE —— 让 token 空间按 3D 表面组织</h2>
+<span class="stage-tag stage-2">核心创新 ④ / 几何对比损失</span>
+<p>在特征空间做 k-means 并不保证同簇就是同一表面 —— 可能按视角、按颜色聚。GeoCE(Geometric Contrastive loss)的思路是:<strong>先造一个"3D 邻近度"的软目标分布,再让 token 的余弦相似度去拟合它</strong>,于是"看同一表面的 patch"在 token 空间里自然靠近。</p>
+
+<h3>7.1 数学形式化</h3>
+<div class="equation">
+$$w_{ij}\propto\exp\!\left(-\frac{\|\bm{\mathrm{p}}_{i}-\bm{\mathrm{p}}_{j}\|^{2}}{2\sigma_{i}\sigma_{j}}\right),\quad j\neq i\qquad\text{(式 5,论文式 6)}$$
+$$\mathcal{L}_{\mathrm{geo}}=-\sum_{i}\sum_{j\neq i}w_{ij}\log\frac{\exp(\bm{\mathrm{g}}_{i}^{\top}\bm{\mathrm{g}}_{j}/\tau)}{\sum_{k\neq i}\exp(\bm{\mathrm{g}}_{i}^{\top}\bm{\mathrm{g}}_{k}/\tau)}\qquad\text{(式 6,论文式 7)}$$
+</div>
+<ul>
+<li>$\bm{\mathrm{p}}_i$:训练时把 patch 内<strong>中位深度那个像素</strong>用 GT 相机反投影成 3D 锚点(<strong>不是点云均值</strong>,<code>models/utils/geoce.py:27-55</code>)。</li>
+<li>$\sigma_i$:场景级基准 $\sigma$ = 相邻有效 patch 3D 距离的中位数(clamp ≥1e-4);再按纹理复杂度 rank 在 $[\,0.4\sigma,\ \sigma\,]$ 上<strong>对数插值</strong> —— 最平坦 patch 取 $\sigma$,最复杂取 $0.4\sigma$。机制含义:<strong>纹理复杂处用更窄的带宽,要求更精细的"同表面"判定</strong>,避免把细节区的一大片都糊成一簇。</li>
+<li>软目标 $w_{ij}$ 在 key patch 内的 $4\times4$ 像素网格上取平均,排除自身、按行归一化,丢弃行和 ≤1e-6 的孤立 anchor(<code>losses.py:117-134</code>)。</li>
+<li>$\tau=0.1$,作用于 $\ell_2$ 归一化 token;每场景随机采 <strong>2048 个 anchor</strong>(keys 保留全部有效 token),有效 patch 要求 ≥50% 像素深度有效(<code>losses.py:78-85,188-194</code>)。</li>
+<li><strong>监督来源</strong>:锚点深度由 DA3-Giant 用训练场景的 GT 相机<strong>预先计算</strong>(A.2)。这意味着 GeoCE 依赖训练集位姿 —— 推理 pose-free 不等于训练也无先验。</li>
+</ul>
+
+<div class="figure">
+  <img src="images/2606.05102/geoce-loss-generated.png" loading="lazy" alt="GeoCE 损失示意:token 相似度与 3D 邻近度对齐">
+  <div class="caption"><b>图6a（论文 Figure 3b）</b> GeoCE 让 token 相似度对齐 3D 邻近度，使聚类按表面而非按视角合并。</div>
+</div>
+
+<h3>7.2 GeoCE 到底改变了什么(附录 D.1 定量证据)</h3>
+<table>
+<tr><th>度量</th><th>backbone 原始 token</th><th>geometry token(无 GeoCE)</th><th>geometry token(有 GeoCE)</th></tr>
+<tr><td>"另一视角最相似 token 指向同一 3D 点"的比例</td><td class="fail">59%</td><td>79%</td><td class="best">88%</td></tr>
+<tr><td>$r{=}0.1$、6 视角下跨 ≥2 视角的簇占比</td><td class="fail">38%</td><td>—(论文未单列)</td><td class="best">91%(≈直接对 GT 3D 点聚类的水平)</td></tr>
+<tr><td>同簇 patch 属于同一部分的比例($r{=}0.1$)</td><td>—</td><td>73%</td><td class="best">83%</td></tr>
+<tr><td>32 视角下平均每簇跨越的视角数</td><td>—</td><td>5.6</td><td class="best">6.4(GT 3D 点为 6.7)</td></tr>
+</table>
+<div class="figure">
+  <img src="images/2606.05102/maps.png" loading="lazy" alt="GeoCE 塑形前后的 token 空间 PCA 与跨视角簇分布">
+  <div class="caption"><b>图7a（论文 Figure 13）</b> 上：geometry token 的逐 patch PCA —— 无 GeoCE 时 token 主要随深度平滑变化，有 GeoCE 后同深度不同物体/表面也被分开。下：$r{=}0.1$ 时每簇跨越的视角数，geometry token 的簇大量跨视角，backbone token 的簇几乎不出本视角。</div>
+</div>
+<div class="callout tip">
+<p><strong>对主表数字的诚实解读</strong>:GeoCE 在主消融(表 4)里只带来 <strong>+0.16 dB</strong>($r{=}0.5$)与 AUC@3 +0.017,远小于 cone loss 的 +1.51 dB。它的价值不在直接涨点,而在<strong>让高压缩比下的合并"合得对"</strong>,以及在视角增多时维持跨视角簇的结构(32v 时 5.6 → 6.4 视角/簇)。把它当作"压缩质量的保险"而非"PSNR 发动机"更准确。</p>
+</div>
+</section>
+
+<!-- ==================== S8 模块五 融合与解码 ==================== -->
+<section id="s8">
+<h2><span class="num">8</span>模块五:Token 融合与 Gaussian 解码</h2>
+<span class="stage-tag stage-1">把"簇均值"补回细节,再变成高斯</span>
+<p>簇均值会丢细节,融合模块的职责是<strong>让 scene token 回到原始观测里把细节取回来</strong>;解码器则把每个精修后的 token 展开成一小组空间成簇的高斯。</p>
+
+<h3>8.1 网络结构表</h3>
+<table>
+<tr><th>组件</th><th>输入</th><th>结构</th><th>输出</th><th>出处</th></tr>
+<tr><td>融合块 ×3</td><td>scene token $z$(query)、geometry token $g$(key)、第 $l$ 层视觉 token $f_l$(value)</td><td>CA → SA;24 heads、MLP ratio 4、GELU、QK-Norm;attention 与 MLP 两条残差分支的 LayerScale 均初始化 0.01</td><td>$z^l$</td><td><code>zipsplat.py:74-78,146-162,312-335</code>、<code>transformer_block.py:172-184,217-227</code></td></tr>
+<tr><td>颜色残差 CA</td><td>$z^L$、$g$、$f^{\text{col}}$</td><td>$z=z^L+\mathrm{CA}(z^L,g,f^{\text{col}})$,<strong>无尾随 SA</strong></td><td>$z$</td><td><code>zipsplat.py:337-347</code></td></tr>
+<tr><td>高斯解码 MLP</td><td>$z\in\mathbb{R}^{K\times D}$</td><td><code>Mlp(D,2D,D)</code>(Linear-GELU-Dropout-Linear-Dropout,dropout=0)→ <code>Linear(D, G·23)</code></td><td><code>[B,K·G,23]</code></td><td><code>gaussian_head.py:75-84,209-220</code></td></tr>
+<tr><td>相机头</td><td>最深 camera token</td><td>两层 ReLU MLP</td><td>9 维 $t|\mathrm{quat}|\mathrm{fov}$</td><td><code>zipsplat.py:216-223</code></td></tr>
+</table>
+
+<h3>8.2 数学形式化</h3>
+<div class="equation">
+$$\bm{\mathrm{z}}^{l}=\operatorname{SA}\!\left(\operatorname{CA}(\bm{\mathrm{z}}^{l-1},\,\bm{\mathrm{g}},\,\bm{\mathrm{f}}_{l})\right),\qquad l=1,\ldots,L\quad\text{(由深到浅)}\qquad\text{(式 7,论文式 4)}$$
+$$\bm{\mathrm{z}}=\bm{\mathrm{z}}^{L}+\operatorname{CA}(\bm{\mathrm{z}}^{L},\,\bm{\mathrm{g}},\,\bm{\mathrm{f}}^{\mathrm{col}})\qquad\text{(式 8,论文式 5)}$$
+$$\mathcal{G}_{k}=\left\{\left(\bm{\mu}_{kj},\bm{\mathrm{s}}_{kj},\bm{\mathrm{q}}_{kj},\alpha_{kj},\bm{\mathrm{c}}_{kj}\right)\right\}_{j=1}^{G}=D(\bm{\mathrm{z}}_{k})\qquad\text{(式 9,论文式 1)}$$
+</div>
+<p><strong>为什么 key 用 geometry token 而 value 用各层视觉 token?</strong>因为 $g$ 被 GeoCE 塑形成"按 3D 表面组织"的空间,用它做检索 key 能把查询偏置到<strong>几何上真正相关的观测</strong>;而 value 保留各层原始外观信息(深层语义 → 浅层纹理),避免把几何空间的"过度抽象"带进外观。颜色 CA 最后单独补高频 RGB。<strong>这是 ZipSplat 内部的"几何/外观分工",与 QuerySplat 把分工做成两条显式 query 分支是两种解法</strong>(§15.4)。</p>
+
+<h3>8.3 Gaussian 参数化与激活(源码逐项)</h3>
+<table>
+<tr><th>参数</th><th>维度</th><th>激活 / 处理</th><th>初始化与正则</th><th>出处</th></tr>
+<tr><td>位置 $\bm{\mu}$</td><td>3</td><td>raw 先 clamp 到 $[-5,5]$,再 <strong>inverse-log</strong>:$\operatorname{sign}(y)(\exp|y|-1)$(<code>expm1</code>)</td><td>同 token 32 个高斯共享模板,$z$ 方向偏置 0.5;location penalty $=\mathrm{mean}(\mathrm{relu}(|\mu|-10)^2)$,<strong>逐坐标</strong>而非欧氏半径</td><td><code>gaussian_head.py:26-29,220-223,348-357</code></td></tr>
+<tr><td>尺度 $\bm{\mathrm{s}}$</td><td>3</td><td>$\operatorname{softplus}(x-4)$ 后 clamp 到 $[10^{-6},15]$</td><td>scale bias 0.5;penalty $=\mathrm{mean}(\mathrm{relu}(s-0.1)^2)+\mathrm{mean}(\mathrm{relu}(10^{-6}-s)^2)$(第二项因激活恒为 0)</td><td><code>gaussian_head.py:39-42,224-226,342-347</code></td></tr>
+<tr><td>旋转 $\bm{\mathrm{q}}$</td><td>4</td><td>四元数 $\ell_2$ 归一化</td><td>—</td><td><code>gaussian_head.py:227-230</code></td></tr>
+<tr><td>不透明度 $\alpha$</td><td>1</td><td>sigmoid</td><td><strong>输出层 bias 初始化 −1.5</strong>(sigmoid 本身无 bias);penalty $=\mathrm{mean}(\mathrm{relu}(0.01-\alpha)^2)$</td><td><code>gaussian_head.py:48-51,109-111,348-357</code></td></tr>
+<tr><td>颜色 $\bm{\mathrm{c}}$</td><td>12</td><td>1 阶球谐(4 组 × RGB),无激活</td><td>504 微调配置里全场景 SH dropout=0.5(一半训练场景把 degree&gt;0 的 SH 清零)</td><td><code>gaussian_head.py:33-37,233-241</code>、<code>zipsplat_ft504.yaml:13-20</code></td></tr>
+</table>
+<p><strong>为什么用 inverse-log 而不是直接回归位置?</strong>$\operatorname{sign}(y)(e^{|y|}-1)$ 在原点附近近似线性、远处指数放大:既能让高斯在小范围内精细排布,又允许少量高斯跑到很远处(天空、远景),配合 clamp $[-5,5]$ 把最大坐标限制在 $e^5-1\approx147$ 倍归一化尺度。<span class="uncertain">⚠️【推测】论文未解释该激活的动机,此为按函数形状给出的机制分析。</span></p>
+
+<h3>8.4 每 token 高斯数 $G$ 的权衡(附录表 5,DA3-Base 重训,无 TokenBA)</h3>
+<table>
+<tr><th>$G$</th><th>#Gs($r{=}1$)</th><th>PSNR($r{=}1$)</th><th>#Gs($r{=}0.5$)</th><th>PSNR($r{=}0.5$)</th></tr>
+<tr><td>8</td><td>16K</td><td>23.98</td><td>8K</td><td>22.91</td></tr>
+<tr><td>16</td><td>31K</td><td>24.20</td><td>16K</td><td>23.11</td></tr>
+<tr class="best"><td>32</td><td>62K</td><td>24.34</td><td>31K</td><td>23.25</td></tr>
+<tr><td>64</td><td>124K</td><td>24.42</td><td>62K</td><td>23.33</td></tr>
+</table>
+<p>$G{=}32$ 相对 $G{=}8$ 多 0.34–0.36 dB,$G{=}64$ 在高斯数翻倍下仅再多 ≤0.08 dB —— 边际收益已很小,故取 32。<strong>注意:504 发布权重用的是 $G{=}16$</strong>(<code>zipsplat_ft504.yaml:8-12</code>),因为 504 下每视角 patch 数是 252 的 4 倍,token 总量上来后单 token 高斯数可以降下来。</p>
+
+<h3>8.5 该模块的监督信号</h3>
+<p>渲染损失($\ell_1$ + LPIPS×0.1,4 个目标视角)+ scale/opacity/location 三项 hinge penalty(权重均 1);默认<strong>不监督 context 视角的重建</strong>(<code>gaussian_head.py:53-54</code>)、<strong>深度损失权重为 0</strong>(可选的 GT 深度 $\ell_1$ 默认关闭,<code>gaussian_head.py:382-399</code>)。高斯解码在 fp32 下运行,即使主干用 bf16。</p>
+</section>
+
+<!-- ==================== S9 模块六 TokenBA ==================== -->
+<section id="s9">
+<h2><span class="num">9</span>模块六:TokenBA —— token 级光束平差</h2>
+<span class="stage-tag stage-3">核心创新 ⑤ / 把"前馈"变成"可用"的那一步</span>
+<p>前馈输出仍带残余相机与几何误差。由于 cone loss 让每个高斯都保有"源 patch 中心"这个 2D 对应点,ZipSplat 第一次在前馈 3DGS 里拥有了<strong>持久的 2D–3D 对应</strong>,可以做经典意义上的光束平差 —— 只是在 token 空间而不是高斯空间做。</p>
+
+<div class="figure">
+  <img src="images/2606.05102/tokenba_codex.png" loading="lazy" alt="TokenBA 示意:用 patch-Gaussian 对应做鲁棒 PnP 精修相机,再通过冻结解码器用光度误差精修 scene token">
+  <div class="caption"><b>图8(论文 Figure 3c)</b> TokenBA:用 patch–Gaussian 对应做鲁棒 PnP 精修相机,再通过冻结解码器以输入视角的光度误差更新 scene token。</div>
+</div>
+
+<h3>9.1 三个阶段与数学形式</h3>
+<h4>① 相机更新(固定几何)</h4>
+<div class="equation">
+$$E_{\mathrm{cam}}(\bm{\mathrm{P}}_{n})=\sum_{(k,j,i)}\rho\!\left(\left\|\pi(\bm{\mathrm{P}}_{n},\bm{\mu}_{kj})-\bm{\mathrm{u}}_{i}\right\|\right)\qquad\text{(式 10,论文式 9)}$$
+</div>
+<ul>
+<li>对应关系直接由簇分配给出:每个 scene token 的所有高斯 ↔ 每个成员 patch 的中心(<code>token_ba.py:48</code>、<code>geometry/utils/pnp.py:24-66</code>)。</li>
+<li>鲁棒 PnP + graduated non-convexity:robust scale 阶梯 <strong>64 → 12 → 4 像素</strong>,每级 4 次 IRLS;每次求解最多抽 <strong>2048</strong> 对对应(固定 CPU seed=0;hypothesis 排名仍用全集)(<code>pnp.py:69-79,120-131</code>)。</li>
+<li>每视角 <strong>7 个旋转初值</strong>(当前姿态 + 绕 x/y/z 轴各 ±40°)批量求解,按 <strong>28 px 且正深度</strong>的 inlier 比例选优(<code>pnp.py:77-83,99-110,133-140</code>)。</li>
+<li><strong>PnP 固定内参、不优化焦距</strong>;随后的光度 polish 也只返回位姿(<code>pnp.py:120-131</code>、<code>token_ba.py:229-233</code>)。</li>
+<li>光度 polish:两级(0.5 分辨率 2 步、1.0 分辨率 1 步),用 RGB+D 的<strong>解析位姿雅可比 + 阻尼 Gauss-Newton/LM</strong>,每步一次渲染、不走 autograd(<code>pose_aligner.py:1-7,218-272</code>);目的是消除 patch 中心量化误差。</li>
+</ul>
+<h4>② 场景 token 更新(固定相机)</h4>
+<p>在输入视角上最小化 $\ell_1$ 渲染损失,梯度经光栅化器与<strong>冻结的解码器</strong>回传到 token。优化 token 而不是原始高斯,等于<strong>把解码器当作已学到的场景先验</strong>,搜索被限制在"解码器能表达的流形"上 —— 这是它比高斯空间精修(GSR)更快更准的机理。</p>
+<h4>③ 交替 + 联合收尾</h4>
+<ul>
+<li>交替 ≤4 轮,每轮结束做一次 token refit;当 PnP snap 使所有位姿旋转变化 <strong>&lt; 0.3°</strong> 时提前停止(<code>token_ba.py:250-259</code>)。</li>
+<li>联合收尾 ≤96 步:token 用 Adam(lr $2\times10^{-3}$,复用交替阶段的 Adam 动量),位姿以 $\mathfrak{se}(3)$ 六维增量右乘,其 lr $3\times10^{-4}$;每 8 步比较窗口平均 $\ell_1$,改善 &lt; 2% 即停(最快第 16 步)(<code>token_ba.py:181-210</code>)。</li>
+<li>精度策略:解码 MLP body 可半精度,<strong>readout 保持 fp32</strong>,结束用全精度重解码(<code>token_ba.py:80-88,265-266</code>)。</li>
+</ul>
+
+<div class="mermaid">
+flowchart TD
+    FF["前馈输出<br/>scene tokens Z + 相机 P + 高斯 μ"] --> CORR["由簇分配得到 2D–3D 对应<br/>(μ_kj ↔ 成员 patch 中心 u_i)"]
+    CORR --> PNP["① PnP snap(逐视角独立)<br/>7 旋转初值批量求解<br/>robust scale 64→12→4 px,各级 4 次 IRLS<br/>≤2048 对应,inlier 阈值 28 px"]
+    PNP --> POLISH["② 光度 polish<br/>解析雅可比 LM,两级金字塔<br/>消除 patch 中心量化误差"]
+    POLISH --> TOK["③ token 更新(冻结解码器)<br/>输入视角 ℓ1 渲染损失<br/>Adam lr = 1e-3"]
+    TOK --> CHK{"旋转变化<br/>均 < 0.3° ?"}
+    CHK -->|"否,且轮数 < 4"| PNP
+    CHK -->|"是 / 已达 4 轮"| JOINT["④ 联合精修 ≤96 步<br/>token lr 2e-3 + se(3) pose lr 3e-4<br/>每 8 步改善 < 2% 即停"]
+    JOINT --> OUT["输出精修后的高斯与相机<br/>16v 全程约 1.6 s(RTX 4090)"]
+    style PNP fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style TOK fill:#dcfce7,stroke:#16a34a,color:#14532d
+    style JOINT fill:#ede9fe,stroke:#7c3aed,color:#4c1d95
+</div>
+
+<h3>9.2 单步成本拆解(附录表 9,16 视角满预算,RTX 4090)</h3>
+<div class="grid grid-2">
+<div class="card"><h4>一轮交替 = 35.5 ms</h4>
+<table><tr><th>阶段</th><th>耗时</th></tr>
+<tr><td>PnP snap</td><td>2.1 ms</td></tr>
+<tr><td>光度 polish</td><td>15.0 ms</td></tr>
+<tr><td>token 更新</td><td>18.3 ms</td></tr></table></div>
+<div class="card"><h4>一步联合收尾 = 18.1 ms</h4>
+<table><tr><th>阶段</th><th>耗时</th></tr>
+<tr><td>光栅化 backward</td><td>10.8 ms</td></tr>
+<tr><td>光栅化 forward</td><td>4.3 ms</td></tr>
+<tr><td>解码器 forward+backward</td><td>2.4 ms</td></tr>
+<tr><td>Adam 更新</td><td>0.4 ms</td></tr></table></div>
+</div>
+<p><strong>83% 的联合步时间花在光栅化器上</strong>,因此"降预算 = 降 TokenBA 成本":128 视角下把预算从 1M 降到 262K,TokenBA 从 31 s 降到 9.0 s,代价 0.8 dB(附录 C.2)。另一个反直觉点:<strong>满预算反而省聚类</strong> —— 128 视角下三个最大预算档比满容量慢最多 1.7 s,因为要对 41K token 跑 17–45 次 k-means 迭代(524K 高斯档单此一项 1.9 s)。</p>
+
+<h3>9.3 一个被低估的能力:TokenBA 可突破训练分辨率</h3>
+<p>编码器固定在 $252\times252$,但 TokenBA 的渲染损失<strong>与分辨率无关</strong> —— 用更高分辨率的输入视角去拟合同一批 token,能恢复低分辨率前馈无法分辨的细节。附录 C.4 实测:64 视角下 $448$/$540$ 的 TokenBA 能解出雕像面部,而 $252$ 只能糊过去;<strong>像素数 ×4.6,精修时间只 ×1.6</strong>(9.7 s → 15.6 s)。论文所有定量结果仍统一在 252 下测。</p>
+<div class="grid grid-2">
+<div class="figure"><img src="images/2606.05102/face_ff.png" loading="lazy" alt="仅前馈时雕像面部细节模糊"><div class="caption"><b>图9（论文 Figure 11 局部）</b> 仅前馈（w/o TokenBA）的雕像面部。</div></div>
+<div class="figure"><img src="images/2606.05102/face_zoom_ff.png" loading="lazy" alt="前馈结果的面部放大裁切"><div class="caption"><b>图10（论文 Figure 11 局部）</b> 同一前馈结果的论文面部放大裁切，细节仍不清晰。</div></div>
+</div>
+<div class="grid grid-2">
+<div class="figure"><img src="images/2606.05102/face_zoom_ba540.png" loading="lazy" alt="540 分辨率下 TokenBA 恢复了雕像面部细节"><div class="caption"><b>图11（论文 Figure 11 局部）</b> 同一批 token 在 540 分辨率下做 TokenBA：面部细节被恢复。说明“前馈决定拓扑，TokenBA 决定纹理上限”。</div></div>
+<div class="figure"><img src="images/2606.05102/face_zoom_gt.png" loading="lazy" alt="雕像面部 GT 放大对照"><div class="caption"><b>图12（论文 Figure 11 局部）</b> GT 面部放大，供比较恢复程度；不能把高分辨率 TokenBA 视为与 GT 完全一致。</div></div>
+</div>
+
+<h3>9.4 该模块的监督信号</h3>
+<p>只用<strong>输入视角</strong>的 $\ell_1$ 光度损失 + 重投影几何项;<strong>不需要 GT 位姿、不需要目标视角</strong>,因此是合法的测试时优化。这点与 TokenGS 的 TTO 同类,但 TokenBA 还能动相机(TTO 用 GT 相机、只调 query)。</p>
+</section>
+
+<!-- ==================== S10 损失总表 ==================== -->
+<section id="s10">
+<h2><span class="num">10</span>损失函数总表</h2>
+<div class="equation">
+$$\mathcal{L}=\mathcal{L}_{\mathrm{render}}+\lambda_{\mathrm{geo}}\,\mathcal{L}_{\mathrm{geo}}+\lambda_{\mathrm{cone}}\,\mathcal{L}_{\mathrm{cone}}+\lambda_{\mathrm{pose}}\,\mathcal{L}_{\mathrm{pose}}\qquad\text{(式 11,论文式 8)}$$
+</div>
+<table>
+<tr><th>损失项</th><th>公式 / 形式</th><th>权重(真值)</th><th>作用</th><th>出处</th></tr>
+<tr><td>$\mathcal{L}_{\text{render}}$ — $\ell_1$</td><td>4 个目标视角的像素 $\ell_1$</td><td>1.0(<code>mse_weight</code>,默认 <code>use_l1_loss=true</code>)</td><td>主光度监督</td><td><code>gaussian_head.py:52-57,320-338</code></td></tr>
+<tr><td>$\mathcal{L}_{\text{render}}$ — LPIPS</td><td>VGG-LPIPS 感知损失</td><td>0.1</td><td>感知细节</td><td><code>configs/model/zipsplat.yaml: lpips_weight</code></td></tr>
+<tr><td>$\mathcal{L}_{\text{geo}}$(GeoCE)</td><td>式 6,软目标交叉熵,$\tau=0.1$,2048 anchors</td><td><strong>0.05</strong></td><td>让 token 余弦相似度对齐 3D 邻近度 → 同表面跨视角合并</td><td><code>losses.py:78-149</code></td></tr>
+<tr><td>$\mathcal{L}_{\text{cone}}$</td><td>式 3,hinged Cauchy($\rho=2,c=2$),patch 单位</td><td><strong>0.01</strong></td><td>把高斯锚回源 patch 视锥;TokenBA 对应关系的来源</td><td><code>losses.py:210-263</code></td></tr>
+<tr><td>$\mathcal{L}_{\text{pose}}$</td><td>translation 分量 $\ell_1$(clamp 100)+ 四元数 $\ell_1$(符号对齐)+ FOV $\ell_1$</td><td><strong>0.05</strong>;内部 t : r : fov = 1 : 1 : 0.5</td><td>监督相机头</td><td><code>losses.py:266-322</code></td></tr>
+<tr><td>scale penalty</td><td>$\mathrm{mean}(\mathrm{relu}(s-0.1)^2)+\mathrm{mean}(\mathrm{relu}(10^{-6}-s)^2)$</td><td>1.0</td><td>防止高斯过大</td><td><code>gaussian_head.py:342-347</code></td></tr>
+<tr><td>opacity penalty</td><td>$\mathrm{mean}(\mathrm{relu}(0.01-\alpha)^2)$</td><td>1.0</td><td>防止过早透明</td><td><code>gaussian_head.py:348-357</code></td></tr>
+<tr><td>location penalty</td><td>$\mathrm{mean}(\mathrm{relu}(|\mu|-10)^2)$,逐坐标</td><td>直接相加</td><td>限制活动范围</td><td><code>gaussian_head.py:43-47,348-357</code></td></tr>
+<tr><td>深度 $\ell_1$(可选)</td><td>有效 GT 深度像素上归一化 $\ell_1$</td><td><strong>0.0(默认关闭)</strong></td><td>论文主配置不用 GT 深度</td><td><code>gaussian_head.py:382-399</code></td></tr>
+</table>
+<div class="callout warn">
+<p><strong>附录 A.1 与代码的两处口径差</strong>:① 附录把 $\mathcal{L}_{\text{pose}}$ 描述为"translation Huber + rotation $\ell_1$ chordal + FOV $\ell_1$",代码 translation 实际是<strong>分量 $\ell_1$ 并 clamp 到 100</strong>(<code>losses.py:266-322</code>);② 附录 A.1 说 position penalty 是"半径 10 内",代码是<strong>逐坐标 $|\mu|&gt;10$</strong> 的平方铰链,不是欧氏半径。两者不改变方法思想,但复现时应按代码。</p>
+</div>
+</section>
+
+<!-- ==================== S11 流程图 ==================== -->
+<section id="s11">
+<h2><span class="num">11</span>逻辑流程图(训练 / 推理)</h2>
+<h3>11.1 训练流程</h3>
+<div class="mermaid">
+flowchart TD
+    W["初始化: DA3-Giant-1.1 backbone + 相机头"] --> D["数据: RE10K + DL3DV 各 50%<br/>resize 252,edge % 14 = 0"]
+    D --> S["每步采样: 24 样本/GPU × 16 GH200 = 384<br/>输入视角数 2→24(前半程课程)<br/>目标视角 4 个"]
+    S --> R["压缩比 r ~ U[r_min,1]<br/>r_min = 0.1·(2/V)^1(代码)<br/>保证 ≥ 约 65 scene tokens"]
+    R --> P{"20% 概率?"}
+    P -->|"是"| GP["DA3 冻结 camera encoder<br/>注入 GT 相机先验"]
+    P -->|"否"| FW
+    GP --> FW["前馈: backbone → geometry token<br/>→ k-means → 融合 → 解码"]
+    FW --> L1["ℓ1 + 0.1·LPIPS(4 目标视角)"]
+    FW --> L2["0.05·GeoCE<br/>(锚点深度 = DA3-Giant 用 GT 相机预算)"]
+    FW --> L3["0.01·cone"]
+    FW --> L4["0.05·pose"]
+    FW --> L5["scale / opacity / location hinge(各 1.0)"]
+    L1 --> OPT["AdamW β=(0.9,0.95), wd 0.05, clip 1.0<br/>lr 3e-4,backbone ×0.1<br/>5% 线性 warmup → cosine → 0<br/>bf16 autocast,450K 步"]
+    L2 --> OPT
+    L3 --> OPT
+    L4 --> OPT
+    L5 --> OPT
+    OPT --> CKPT["单 checkpoint 通吃所有基准<br/>zipsplat-252(G=32)"]
+    CKPT --> FT["可选: 504 十数据集微调<br/>100K 步,lr 1e-4,G=16<br/>SH dropout 0.5 → zipsplat(默认权重)"]
+    style W fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style OPT fill:#dcfce7,stroke:#16a34a,color:#14532d
+    style CKPT fill:#ede9fe,stroke:#7c3aed,color:#4c1d95
+</div>
+
+<h3>11.2 推理流程</h3>
+<div class="mermaid">
+flowchart TD
+    IN["任意 N 张图(目录/glob/视频)"] --> PRE["预处理: 按所有视图平均 log 宽高比<br/>选最近训练宽高比 → center-crop → resize"]
+    PRE --> W{"选权重"}
+    W -->|"zipsplat-252"| A["252×252,G=32<br/>论文数字来源"]
+    W -->|"zipsplat(默认)"| B["504 长边,7 种宽高比,G=16"]
+    A --> ENC["bf16 前馈,两 head fp32<br/>0.07 s@6v → 5.4 s@192v"]
+    B --> ENC
+    ENC --> R{"compression r"}
+    R -->|"1.0(默认)"| FULL["跳过 k-means"]
+    R -->|"< 1.0"| KM["k-means 聚类<br/>注意高视角数下聚类本身成为瓶颈"]
+    FULL --> BA{"ba=True ?<br/>(默认开)"}
+    KM --> BA
+    BA -->|"是"| TBA["TokenBA: ≤4 交替 + ≤96 联合<br/>+1.6 s@16v,早停后 1.6–11.7 s"]
+    BA -->|"否(CPU 必须)"| OUT
+    TBA --> OUT["输出: ply 高斯 + 相机<br/>内参 f,c 反映射回原图坐标<br/>支持 save_ply / turntable / viewer"]
+    style IN fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style TBA fill:#ffedd5,stroke:#ea580c,color:#7c2d12
+    style OUT fill:#dcfce7,stroke:#16a34a,color:#14532d
+</div>
+<p><strong>落地时注意三个默认值</strong>:① 独立包 <code>ZipSplat(weights="zipsplat")</code> 实际加载的是 <strong>504 / G=16</strong> 那套,要复现论文表格必须用 <code>zipsplat-252</code> 或 <code>splatfactory</code> 的 <code>zipsplat_eval</code> 配置;② <code>ba=True</code> 是默认,CPU 环境必须显式 <code>ba=False</code>;③ <code>splatfactory</code> 评测配置默认 <code>amp=null</code>(fp32),与独立包的 bf16 默认不同,对比数字时需对齐(<code>zipsplat_eval.yaml:11-13</code> vs <code>predictor.py:78-91</code>)。</p>
+</section>
+
+<!-- ==================== S12 工程实现 ==================== -->
+<section id="s12">
+<h2><span class="num">12</span>⚙️ 工程实现细节(源码级)</h2>
+<p>以下来自 <code>cvg/ZipSplat</code> main 分支(2026-11-21 拉取)逐行核对。仓库分两层:根目录 <code>zipsplat/</code> 是<strong>独立推理包</strong>(去 loss 的同构实现),<code>splatfactory/</code> 是<strong>训练 + 评测框架</strong>。</p>
+
+<h3>12.1 训练配置真值(<code>splatfactory/configs/zipsplat.yaml</code>)</h3>
+<table>
+<tr><th>项</th><th>真值</th><th>出处</th></tr>
+<tr><td>backbone</td><td>DA3-Giant(<code>vitg</code>,embed_dim 1536,out_layers [19,29,39],跨视图交替/QK-Norm/RoPE 均从第 13 层起),权重 <code>weights/da3/da3-giant-1.1.pth</code></td><td><code>configs/model/backbone/da3g.yaml</code></td></tr>
+<tr><td>数据</td><td>RE10K + DL3DV 50/50,resize 252,edge_divisible_by 14</td><td><code>configs/zipsplat.yaml: data</code></td></tr>
+<tr><td>全局 batch</td><td><strong>384</strong> = 24/GPU × 4 GPU × 4 node(论文写"16 GH200 GPU");单 node 调试建议 96</td><td><code>configs/zipsplat.yaml: data.batch_size</code> 注释</td></tr>
+<tr><td>视角课程</td><td><code>image_num_range=[2,24]</code>,<code>view_schedule=0.5</code>(前半程从 2 增到 24)</td><td>同上</td></tr>
+<tr><td>目标视角</td><td>4(<code>num_target_views</code>)</td><td>同上</td></tr>
+<tr><td>步数 / 精度</td><td>450,000 步,bfloat16,<code>matmul_precision=high</code>,<code>compile=default</code></td><td><code>train:</code> 段</td></tr>
+<tr><td>优化器</td><td>AdamW,β=(0.9,0.95),weight_decay 0.05,fused,clip_grad 1.0</td><td>同上</td></tr>
+<tr><td>学习率</td><td>base 3e-4;<strong>backbone ×0.1</strong>;<code>cam_dec.fc</code> 保持 1.0(相机头输出层不随 backbone 降 lr)</td><td><code>train.lr_scaling</code></td></tr>
+<tr><td>schedule</td><td>5% 线性 warmup(22,500 步)→ CosineAnnealing 到 0</td><td><code>train.lr_schedule</code></td></tr>
+<tr><td>评测节奏</td><td>每 40 epoch(batch 384 时 1 epoch ≈ 680 步,约每 27K 步一次)</td><td><code>train.eval_every_epoch</code> 注释</td></tr>
+<tr><td>DDP</td><td><code>ddp_find_unused_parameters=false</code>(cam_enc 冻结)</td><td>同上</td></tr>
+</table>
+
+<h3>12.2 24 GB 单卡可训练吗?—— 官方给的 4090 配置</h3>
+<p><code>splatfactory/configs/zipsplat-4090.yaml</code> 明确面向 <strong>4×4090(24 GB)</strong>:开启 <code>model.use_checkpoint</code> 与 <code>model.backbone.use_checkpoint</code>,全局 batch 降到 <strong>96</strong>,backbone 可换 DA3-Large/Base/Small,评测节奏改为每 5 epoch。<strong>对单卡 3090(24 GB)的含义</strong>:梯度检查点是官方认可的省显存手段,但 batch 96 仍是 4 卡全局量,单卡需进一步降 per-GPU 样本数或换更小 backbone;<span class="uncertain">⚠️【待核实】单卡 3090 能否直接复现训练未实测,官方示例最小也是 4 卡。</span></p>
+
+<h3>12.3 推理资源账(附录 E,RTX 4090 24 GB,252²,batch 1,bf16,15 次计时取均)</h3>
+<table>
+<tr><th>指标</th><th>6v</th><th>24v</th><th>192v</th><th>备注</th></tr>
+<tr><td>前馈耗时(full capacity)</td><td>0.07 s</td><td>—</td><td>5.4 s</td><td>40 层 backbone 占约 3/4;融合 + 颜色 CA + 高斯头占 1/4</td></tr>
+<tr><td>前馈耗时($r{=}0.5$)</td><td colspan="2">≤32v 时增幅很小</td><td class="fail">9.6 s(与 YoNoSplat 持平)</td><td>多出的 4.2 s 全是 k-means(62K token × 31K 中心)</td></tr>
+<tr><td>峰值显存(full)</td><td>6.4 GB</td><td>—</td><td>15.1 GB</td><td>$r{=}0.5$ 略低;YoNoSplat 192v 为 18.9 GB</td></tr>
+<tr><td>高斯数(full)</td><td>62K</td><td>249K</td><td>2.0M</td><td>随视角线性增长</td></tr>
+<tr><td>存储 / 渲染速度(full)</td><td>—</td><td>228 FPS</td><td>183 MB / 40 FPS</td><td>252² 下</td></tr>
+<tr><td>存储 / 渲染速度($r{=}0.5$)</td><td>—</td><td>124K / 354 FPS</td><td>92 MB / 74 FPS</td><td>存储减半、帧率近翻倍</td></tr>
+<tr><td>TokenBA 附加</td><td colspan="2">约 1.6 s @16v(早停后 1.6–11.7 s)</td><td>31 s@1M → 9.0 s@262K</td><td>每步渲染全部输入视角,随视角与高斯近线性</td></tr>
+<tr><td>YoNoSplat 对照(192v)</td><td colspan="2">—</td><td class="fail">9.6M 高斯 / 539 MB / 8.9 FPS</td><td>约 5× 基元、4.5× 慢于 ZipSplat 满预算</td></tr>
+</table>
+<p>README 未给最低显存数字;<code>demo/README.md:40-48</code> 的"6 GB"是<strong>权重下载体积</strong>,不是 VRAM 需求。<span class="uncertain">⚠️【待核实】3090 上的实测显存/耗时需自行跑一遍,上表均为 4090 数据。</span></p>
+
+<h3>12.4 论文宣称 vs 代码实现差异(本笔记重点核对结果)</h3>
+<table>
+<tr><th>主题</th><th>论文表述</th><th>代码实际</th><th>影响</th></tr>
+<tr><td>cone loss 饱和点</td><td>A.2:"超过 4 个 patch 饱和,限制远处离群点影响"</td><td><code>losses.py:261-263</code>:$(c^2/2)\log(1+(\text{excess}/c)^2)$,$c=2$,<strong>无饱和</strong></td><td>复现时若照论文写死 4 patch 截断会丢掉大偏移梯度</td></tr>
+<tr><td>训练压缩比下限</td><td>A.3:$r_{\min}=0.2/N$;§4 实现细节:$r\sim\mathcal{U}[0.2/N,1]$</td><td><code>zipsplat.py:264-273</code>:基础下限 0.1 × $(2/V)^{\text{scale}}$(scale=1);504 配置基础下限 0.025</td><td>公式形式不同但"约 65 token 下限"的设计意图一致</td></tr>
+<tr><td>$\mathcal{L}_{\text{pose}}$ 形式</td><td>A.1:translation Huber + rotation $\ell_1$ chordal + FOV $\ell_1$</td><td><code>losses.py:266-322</code>:translation 为<strong>分量 $\ell_1$ clamp 100</strong>,四元数符号对齐 $\ell_1$,t:r:fov = 1:1:0.5</td><td>小细节,影响极小</td></tr>
+<tr><td>location penalty</td><td>A.1:"positions within a radius of 10"</td><td><code>gaussian_head.py:348-357</code>:<strong>逐坐标</strong> $|\mu|&gt;10$ 平方铰链</td><td>非欧氏半径,边界形状是立方体</td></tr>
+<tr><td>高斯数 / token $G$</td><td>正文与附录:$G{=}32$</td><td>252 权重 32;<strong>默认发布的 504 权重 $G{=}16$</strong>(<code>zipsplat_ft504.yaml:8-12</code>、<code>README.md:169-179</code>)</td><td>用默认权重复现主表会对不上</td></tr>
+<tr><td>评测精度</td><td>未强调</td><td>独立包默认 bf16(<code>predictor.py:78-91</code>),<code>splatfactory</code> 评测默认 fp32(<code>zipsplat_eval.yaml:11-13</code>)</td><td>跨入口比较数字时需对齐</td></tr>
+</table>
+
+<h3>12.5 落地坑清单</h3>
+<ul>
+<li><strong>训练期依赖 GT 位姿</strong>:GeoCE 的 3D 锚点由 DA3-Giant 用训练集 GT 相机预计算(A.2),$\mathcal{L}_{\text{pose}}$ 也需要 GT 相机。"推理 pose-free" ≠ "训练无先验"。</li>
+<li><strong>渲染依赖 gsplat + CUDA</strong>:CPU 只能 <code>ba=False</code> 跑前馈(<code>README.md:149-166</code>)。</li>
+<li><strong>权重许可</strong>:代码 Apache-2.0,但<strong>预训练权重 CC BY-NC 4.0 非商业</strong>(<code>README.md:379-390</code>),商用产品不能直接套。</li>
+<li><strong>输入宽高比受权重约束</strong>:252 仅支持 $(252,252)$;504 支持 7 种 $(W,H)$ 组合。预处理按所有视图平均 log 宽高比选最近的一种再 center-crop(<code>predictor.py:26-31,93-116</code>) —— 极端宽高比会被裁掉内容。</li>
+<li><strong>静态场景假设</strong>:Limitations 明示;动态/微动场景不在设计目标内。</li>
+<li><strong>OOD 相机退化</strong>:Limitations 承认训练分布外相机估计变差,GT 相机 + TokenBA 只能补回大部分。Mip-NeRF360 上 GT 相机能带来 2.1–2.5 dB 提升(DL3DV 上只有 0.1 dB),说明 OOD 时相机确实是瓶颈(附录 F.3)。</li>
+<li><strong>高视角 + 高压缩时 k-means 成为瓶颈</strong>:192v、$r{=}0.5$ 比满预算慢 4.2 s(附录 E),选预算时要把聚类成本算进去。</li>
+<li><strong>加载权重用 <code>weights_only=False</code></strong>:官方提示只加载可信 checkpoint(<code>predictor.py:34-48</code>)。</li>
+</ul>
+</section>
+
+<!-- ==================== S13 实验结果 ==================== -->
+<section id="s13">
+<h2><span class="num">13</span>实验结果</h2>
+<p class="lead">先看结论：ZipSplat 的优势不是单纯“高斯更少”，而是<strong>视角增多时质量持续提高</strong>。DL3DV 上 16→128 视角，带 TokenBA 从 24.79 增至 30.22 dB；DA3 从 20.34 降至 20.09 dB。核心原因是跨视角观测被合并到共享 token，而非逐视角重复放置高斯。</p>
+<div class="callout warn"><h4>评测口径先锁定</h4><p>以下数字均来自 v3 论文表 1–3、表 12–16：DL3DV 16/64/128v、RE10K 6v，渲染评分统一 $252\times252$，主结果 $r=1$ 且 ZipSplat 开启 TokenBA、TokenGS 开启 TTO。DA3 与 ZipSplat 共享 DA3-Giant backbone；TokenGS 等 posed 方法使用 GT 位姿与内参，不能将其视为严格的同输入对照。跨论文数字不直接横比。</p></div>
+<h3>13.1 多视角新视图合成（论文表 1 / 表 12–13）</h3>
+<div class="tbl-wrap"><table>
+<tr><th>方法</th><th>位姿</th><th>DL3DV 16v<br>#Gs / PSNR / LPIPS</th><th>DL3DV 64v<br>#Gs / PSNR / LPIPS</th><th>RE10K 6v<br>#Gs / PSNR / LPIPS</th></tr>
+<tr><td>TokenGS（TTO）</td><td>GT</td><td>262K / 21.41 / 0.345</td><td>262K / 22.66 / 0.328</td><td>262K / 27.59 / 0.145</td></tr>
+<tr><td>AnySplat</td><td>预测</td><td>2.3M / 18.40 / 0.314</td><td>7.2M / 19.91 / 0.278</td><td>775K / 22.60 / 0.189</td></tr>
+<tr><td>DA3</td><td>预测</td><td>4.1M / 20.34 / 0.276</td><td>16.3M / 20.59 / 0.257</td><td>1.5M / 21.37 / 0.229</td></tr>
+<tr><td>YoNoSplat</td><td>预测</td><td>803K / 20.36 / 0.299</td><td>3.2M / 21.00 / 0.275</td><td>301K / 25.05 / 0.154</td></tr>
+<tr><td>ZipSplat（无 TokenBA）</td><td>预测</td><td>166K / 22.61 / 0.213</td><td>664K / 24.25 / 0.165</td><td>62K / 26.86 / 0.134</td></tr>
+<tr class="best"><td>ZipSplat</td><td>预测</td><td>166K / 24.79 / 0.175</td><td>664K / 28.99 / 0.106</td><td>62K / 28.50 / 0.120</td></tr>
+</table></div>
+<ul><li>相对共享 backbone 的 DA3，DL3DV 16v/64v 分别提升 <strong>4.45/8.40 dB</strong>，高斯约为 1/24.6/1/24.5；这是最接近“只改变表示”的对照。</li><li>无 TokenBA 已在所有基准的前馈方法中领先 PSNR 与 LPIPS；TokenBA 是进一步放大优势的精修器，不是唯一来源。</li><li>RE10K 6v 上，ZipSplat 用 62K 高斯超过 TokenGS 的 262K；但给 GT 相机后 ZipSplat 达 30.13 dB，比默认高 1.63 dB，说明少视角位姿仍是瓶颈。</li></ul>
+<h3>13.2 跨数据集与位姿（论文表 2–3）</h3>
+<table><tr><th>设定</th><th>ZipSplat</th><th>DA3</th><th>TokenGS</th><th>结论</th></tr>
+<tr><td>Mip-NeRF360 128v</td><td class="best">1.3M / 25.81 / 0.169</td><td>32.5M / 20.62 / 0.287</td><td>262K / 23.22 / 0.424</td><td>均零样本；ZipSplat 较 32v +1.38 dB</td></tr>
+<tr><td>ScanNet++ 128v</td><td class="best">1.3M / 25.40 / 0.235</td><td>32.5M / 19.12 / 0.361</td><td>262K / 22.71 / 0.427</td><td>AnySplat/DA3 在该集训练；ZipSplat 仍领先</td></tr>
+<tr><td>DL3DV 64v AUC@1°/3°</td><td class="best">0.950 / 0.976</td><td>0.930 / 0.969</td><td>—</td><td>含 TokenBA；YoNoSplat 为 0.466/0.754</td></tr>
+<tr><td>RE10K 6v AUC@1°/3°</td><td class="best">0.738 / 0.855</td><td>0.546 / 0.741</td><td>—</td><td>位姿提升是 TokenBA 的重要收益来源</td></tr></table>
+<p>Mip-NeRF360 上给 GT 相机，ZipSplat 从 25.81 提升至 28.35 dB（128v）；DL3DV 同条件仅从 30.22 到 30.41 dB。<strong>OOD 的主要误差已从表示转移到相机</strong>，不能笼统宣称 pose-free 在所有场景都无代价。</p>
+<div class="figure"><img src="images/2606.05102/16v_r697_ours.png" loading="lazy" alt="ZipSplat 在 DL3DV 16 视角的目标视角渲染"><div class="caption"><b>图13（论文 Figure 5 局部）</b> ZipSplat，16v，含 TokenBA。</div></div>
+<div class="grid grid-2"><div class="figure"><img src="images/2606.05102/16v_r697_tokengs.png" loading="lazy" alt="同场景 TokenGS 渲染"><div class="caption"><b>图14</b> 同场景 TokenGS（TTO）：细节更模糊。</div></div><div class="figure"><img src="images/2606.05102/16v_r697_da3.png" loading="lazy" alt="同场景 DA3 渲染"><div class="caption"><b>图15</b> 同场景 DA3：像素对齐误差形成局部伪影。</div></div></div>
+<div class="figure"><img src="images/2606.05102/16v_r697_gt.png" loading="lazy" alt="同场景目标视角真值"><div class="caption"><b>图16</b> 同场景 GT，供与图13–15 对照。</div></div>
+<div class="grid grid-2"><div class="figure"><img src="images/2606.05102/fc_mipnerf_ours_32v.png" loading="lazy" alt="Mip-NeRF360 32 视角 ZipSplat"><div class="caption"><b>图17（论文 Figure 6 局部）</b> Mip-NeRF360 32v：ZipSplat。</div></div><div class="figure"><img src="images/2606.05102/fc_mipnerf_da3_32v.png" loading="lazy" alt="Mip-NeRF360 32 视角 DA3"><div class="caption"><b>图18</b> 同场景 DA3：跨域下几何与纹理差异。</div></div></div>
+<div class="grid grid-2"><div class="figure"><img src="images/2606.05102/fc_scannet_ours_64v_p21.png" loading="lazy" alt="ScanNet++ 64 视角 ZipSplat"><div class="caption"><b>图19</b> ScanNet++ 64v：ZipSplat。</div></div><div class="figure"><img src="images/2606.05102/fc_scannet_da3_64v_p21.png" loading="lazy" alt="ScanNet++ 64 视角 DA3"><div class="caption"><b>图20</b> 同场景 DA3：注意遮挡边界和细结构。</div></div></div>
+<h3>13.3 推理预算与成本（附录 E，RTX 4090）</h3>
+<table><tr><th>输入</th><th>前馈时间 / 峰值显存</th><th>高斯数</th><th>备注</th></tr>
+<tr><td>6v，$r=1$</td><td>0.07 s / 6.4 GB</td><td>62K</td><td>不含 TokenBA</td></tr>
+<tr><td>192v，$r=1$</td><td>5.4 s / 15.1 GB</td><td>2.0M</td><td>183 MB，40 FPS</td></tr>
+<tr><td>192v，$r=0.5$</td><td class="fail">9.6 s / 略低</td><td>约 1.0M</td><td>k-means 多花 4.2 s；92 MB，74 FPS</td></tr>
+<tr><td>YoNoSplat 192v</td><td>9.6 s / 18.9 GB</td><td>9.6M</td><td>539 MB，8.9 FPS</td></tr></table>
+<p>压缩主要减少<strong>输出表示、存储与后续渲染/TokenBA 成本</strong>，不保证前馈更快：40 层 backbone 占约 3/4 前馈耗时，而 $r=1$ 可以跳过聚类。$r=0.5$ 在 16–128v 与满预算差距不超过 0.25 dB，是优先测试的默认折中。</p>
+<div class="figure"><img src="images/2606.05102/heatmap_ba.png" loading="lazy" alt="DL3DV 视角数与高斯预算对 PSNR 的影响"><div class="caption"><b>图21（论文 Figure 14 局部）</b> 带 TokenBA 的视角数 × 高斯预算热力图。同为 131K 高斯，从 16 到 128 视角提升 4.0 dB；128v 下从 1M 降至 262K 损失约 0.8 dB。</div></div>
+<div class="figure"><img src="images/2606.05102/time_ba.png" loading="lazy" alt="前馈与 TokenBA 的耗时随视角和预算变化"><div class="caption"><b>图22（论文 Figure 10 局部）</b> 带 TokenBA 的总耗时。TokenBA 成本随视角和高斯数增长；128v 满容量约 45 s，262K 高斯档约 13 s（含前馈，RTX 4090，早停后场景均值）。</div></div>
+</section>
+
+<!-- ==================== S14 消融实验 ==================== -->
+<section id="s14">
+<h2><span class="num">14</span>消融实验</h2>
+<h3>14.1 表示、几何损失与 TokenBA（论文表 4，DL3DV 6v，DA3-Base 重训）</h3>
+<table><tr><th>配置</th><th>$r=1$：#Gs / PSNR</th><th>$r=0.5$：#Gs / PSNR</th><th>AUC@3（$r=1$）</th><th>增量结论</th></tr>
+<tr><td>逐像素</td><td>381K / 22.62</td><td>—</td><td>0.542</td><td>高斯多，预算不可调</td></tr>
+<tr><td>固定 learned queries + frustum</td><td>262K / 23.02</td><td>—</td><td>0.632</td><td>解耦像素，但预算固定</td></tr>
+<tr><td>观测 token + frustum</td><td>62K / 22.87</td><td>31K / 22.53</td><td>0.615</td><td>可调预算；尚未显式绑定观测</td></tr>
+<tr><td>+ cone</td><td>62K / 24.38</td><td>31K / 23.09</td><td>0.669</td><td class="best">满预算 +1.51 dB，训练期最大单项</td></tr>
+<tr><td>+ GeoCE</td><td>62K / 24.34</td><td>31K / 23.25</td><td>0.686</td><td>压缩档 +0.16 dB，主要改善合并结构</td></tr>
+<tr class="best"><td>+ TokenBA</td><td>62K / 27.79</td><td>31K / 27.13</td><td>0.889</td><td>+3.45 dB；位姿与 token 联合收益</td></tr></table>
+<p>没有 cone 而直接接 TokenBA 会崩至 <strong>14.7 dB</strong>（§4.5）：PnP 所需的 patch–Gaussian 对应并不可靠。GeoCE 的直接 PSNR 增量较小，不应把主表提升都归因于它。</p>
+<h3>14.2 TokenBA 组件（附录表 10）</h3>
+<table><tr><th>配置</th><th>DL3DV 16v PSNR / AUC@3 / 时间</th><th>Mip360 32v PSNR / AUC@3 / 时间</th></tr>
+<tr class="best"><td>完整 TokenBA</td><td>24.79 / 0.954 / 1.80 s</td><td>24.43 / 0.737 / 4.76 s</td></tr>
+<tr><td>无位姿更新</td><td>23.93 / 0.918 / 1.74 s</td><td>21.99 / 0.616 / 4.41 s</td></tr>
+<tr><td>无交替轮次</td><td>24.68 / 0.949 / 1.74 s</td><td>23.88 / 0.724 / 4.50 s</td></tr>
+<tr><td>无联合精修</td><td>23.16 / 0.944 / 0.27 s</td><td>23.16 / 0.685 / 0.66 s</td></tr>
+<tr><td>联合阶段冻结位姿</td><td>24.69 / 0.944 / 1.80 s</td><td>24.15 / 0.685 / 4.70 s</td></tr></table>
+<ul><li><strong>位姿更新最关键</strong>：域内 −0.86 dB，OOD −2.44 dB；低延迟可只跑交替轮次，但会牺牲 1.63/1.27 dB。</li><li>联合步约 83% 时间用于光栅化 forward/backward（表 9），所以压缩高斯数能直接降低精修成本。</li><li>16v 下 90% 的 TokenBA 增益在 0.4 s 内获得；与直接优化高斯 60 s 相比，16v/64v 分别高 0.6/2.4 dB（§4.4）。</li></ul>
+<h3>14.3 聚类选择（附录表 11）与高斯数（表 5）</h3>
+<p>固定同一训练网络，DL3DV 6v：geometry-token k-means 在 $r=0.25/0.1$ 为 <strong>22.92/21.51 dB</strong>；换 backbone token 为 22.10/20.67，换 patch 颜色仅 19.37/17.66；即使 GT 3D 点聚类也只有 22.50/21.26。只保留 seed、不合并其余 token，则降至 20.80/15.72，证明<strong>可微均值合并比单纯采样更关键</strong>。</p>
+<p>每 token 解码 $G=32$ 时，$r=1$ 为 24.34 dB；$G=8/16/64$ 分别为 23.98/24.20/24.42 dB。$G=64$ 翻倍高斯只多 0.08 dB，因此 252 权重选 32；504 发布权重实际用 $G=16$。</p>
+<div class="callout tip"><p><strong>消融的总判断</strong>：观测 token 提供“可调预算”的载体，cone 提供可靠几何锚定，GeoCE 提升跨视角合并，TokenBA 将对应关系转化为位姿和细节收益。四者不是可随意替换的独立插件；尤其不能只取 query 解码器而期待复现 TokenBA。</p></div>
+</section>
+
+<!-- ==================== S15 同类方法对比 ==================== -->
+<section id="s15">
+<h2><span class="num">15</span>🔄 同类方法对比分析（DA3-GS / InfiniSplat / SplatAnything / QuerySplat）</h2>
+<p class="lead">这四个方法不应被排成一张“PSNR 总榜”：它们分别解决<strong>几何基座出高斯、冻结几何学属性、跨场景尺度归一、几何/外观查询解耦</strong>；ZipSplat 解决的是<strong>观测锚定的紧凑表示与测试时几何精修</strong>。以下比较以机制和输入约束为主，数字只在同协议内解读。</p>
+<div class="callout key"><h4>选型结论先行</h4><p><strong>静态场景、多视角、无标定输入、重视紧凑 PLY 与位姿精修：优先 ZipSplat。</strong> 只要单目或极简“深度→属性”管线，选 InfiniSplat v2；要跨物体/室内/车载/全景且关注高斯尺度，选 SplatAnything；需要双查询解耦或研究外观分支，选 QuerySplat；需要统一深度/位姿/点云/高斯底座，选 DA3-GS。ZipSplat 并非它们的通用替代品，训练资源与静态假设尤其要计入。</p></div>
+<h3>15.1 固定维度横向对比</h3>
+<div class="tbl-wrap"><table>
+<tr><th>方法</th><th>年份</th><th>输入假设</th><th>场景表示</th><th>监督信号</th><th>训练数据</th><th>训练时长</th><th>推理耗时</th><th>显存</th><th>关键指标</th><th>开源</th></tr>
+<tr><td><a href="3D-20251113-Depth-Anything-3.html">DA3-GS</a></td><td>2025</td><td>任意视角，pose 可选</td><td>逐像素 3DGS，局部相机系；SH2 38 维/像素</td><td>MSE+LPIPS；观察视角深度；GT/teacher 几何</td><td>22 数据源；NVS 在 DL3DV-10K 对齐</td><td>backbone 200K 步；GS-DPT 训练时长 —</td><td>Giant 37.6 FPS（32 图，A100，backbone 口径）</td><td>—</td><td>DL3DV 12v posed 21.33 dB（DA3 表 5）</td><td>推理+权重；Giant 非商用</td></tr>
+<tr><td><a href="3D-20261014-InfiniSplat-v2.html">InfiniSplat v2</a></td><td>2026</td><td>单目/任意视角，pose 可选；训练用 GT pose</td><td>冻结 DA3 点位置，逐点 Gaussian 属性（SH2 38 维）</td><td>GT-depth warp mask 的 L1+LPIPS，大角度监督</td><td>Hypersim / ScanNet++ / Raw3D（私有）</td><td>Stage I 约 48h + II 约 13h（16×H20）</td><td>0.564 s（378×280，8v，H20）</td><td>—</td><td>六数据集 mean LPIPS 0.2472（posed）</td><td>推理+权重；无训练代码/refiner</td></tr>
+<tr><td><a href="3D-20261112-SplatAnything.html">SplatAnything</a><br>（InfiniSplat v3）</td><td>2026</td><td>4–64 视角，可选 pose；多类场景</td><td>逐像素 3DGS + voxel merging，GSNorm 尺度；SH0 14 维</td><td>渲染 MSE+LPIPS</td><td>14 数据集，25,795 场景</td><td>20K 步（64×H20）；时长 —</td><td>411 ms（N=4，H20）</td><td>—</td><td>7 数据集 14 列中 13 列前二</td><td>推理+权重，PRL 许可</td></tr>
+<tr><td><a href="3D-20261105-QuerySplat.html">QuerySplat</a></td><td>2026</td><td>2–300 未标定视角，冻结 VGM 定坐标</td><td>8192 双查询×64 高斯=524,288；SH0 14 维 / SH1 23 维</td><td>光度+LPIPS+可见性+早期 Chamfer/opacity</td><td>DL3DV，512²</td><td>约 390K 步，64×A800；墙钟 —</td><td>0.95 s（4v）/1.89 s（12v，H200）</td><td>9.44/10.06 GiB（H200）</td><td>DL3DV 4v interp 24.58 dB（原协议）</td><td>推理+权重；VGM 非商用</td></tr>
+<tr class="best"><td><strong>ZipSplat</strong></td><td>2026</td><td>无位姿无内参；静态场景；2–24v 训练，6–192v 推理</td><td>观测 patch token→k-means scene token；$G=32$（252）/16（504）</td><td>L1+LPIPS+cone+GeoCE+pose</td><td>RE10K+DL3DV 各 50%，252²</td><td>450K 步，16×GH200；墙钟 —</td><td>0.07 s@6v；5.4 s@192v，4090，不含 BA</td><td>6.4→15.1 GB（6→192v，4090）</td><td>DL3DV 64v 28.99 dB/664K，含 TokenBA</td><td>训练+推理；代码 Apache-2.0，权重非商用</td></tr>
+</table></div>
+<p><strong>表内“—”为对应论文/源码未报告，未用估算补齐。</strong>DA3-GS 的 21.33 dB、QuerySplat 的 24.58 dB、ZipSplat 的 28.99 dB 分属不同输入数、分辨率与评测实现，不构成直接胜负；InfiniSplat/SplatAnything 的主指标也包括 DISTS/LPIPS，不能换算成 PSNR。</p>
+<h3>15.2 五条机制差异</h3>
+<div class="grid grid-2">
+<div class="card"><h4>① ZipSplat vs DA3-GS：同 backbone，改变高斯的“所有权”</h4><p>DA3-GS 将深度/ray 与逐像素高斯属性绑定，ZipSplat 从相同 DA3-Giant 特征构造几何 token，跨视角合并后自由摆放高斯。ZipSplat 统一复测的 DL3DV 64v 为 28.99 vs 20.59 dB、664K vs 16.3M；它说明冗余不只是数量问题，逐视角误差也不会自动抵消。代价是训练从“冻结 backbone 接 DPT 头”升级为 16×GH200 的全模型训练。</p></div>
+<div class="card"><h4>② vs InfiniSplat v2：移动中心，还是只修属性</h4><p>v2 的核心结论是冻结几何能避免“移动点补偿外观误差”，并用 opacity 抑制跨视角不一致点；ZipSplat 则允许解码器自由放置高斯，用 cone 与 TokenBA 建立和修复几何。前者工程简单、适合单目/稀疏视角；后者更适合多视角证据融合与位姿精修，但不能把固定 DA3 深度当作不可更改的真值。</p></div>
+<div class="card"><h4>③ vs SplatAnything：尺度先验与容量分配正交</h4><p>SplatAnything 的 GSNorm 用深度与焦距归一相邻高斯间距，解决跨场景尺度歧义；ZipSplat 的中位径向尺度归一只统一场景大小，压缩比 $r$ 决定容量。两者可组合：GSNorm 处理“高斯该多大”，ZipSplat 处理“高斯该放在哪、需要多少”。不能因 ZipSplat token 压缩就把它当成跨域尺度归一方案。</p></div>
+<div class="card"><h4>④ vs QuerySplat：查询解耦与观测锚定</h4><p>QuerySplat 用几何/外观双查询解决属性纠缠，8192 查询预算固定；ZipSplat 用 geometry token 做 key、分层视觉与颜色 token 做 value，在同一个 scene-token 管线内分工，并令 token 数随 $r$ 改变。QuerySplat 的 VGM 提供坐标系和早期几何正则；ZipSplat 的 cone 提供持久 patch–Gaussian 对应，从而可做 PnP。两者都有几何先验，差别在<strong>先验如何进入表示与测试时优化</strong>。</p></div>
+<div class="card"><h4>⑤ vs InfiniSplat v1/v2/v3 系列：研究问题不同</h4><p>用户所称 infinishplat 本笔记按 <strong>InfiniSplat</strong> 理解；系列主线是“几何基础模型之上如何学高斯属性”：v1 单目，v2 冻结 DA3 几何+GT 位姿对齐，v3/SplatAnything 换 WorldMirror 2.0+GSNorm。ZipSplat 主线是“观测锚定 token 化”。<span class="uncertain">⚠️【存疑】用户未提供 infinishplat 链接；此处按库内 InfiniSplat v2/v3 对照，v1 不展开。</span></p></div>
+</div>
+<h3>15.3 各自真正强/弱在哪里</h3>
+<table><tr><th>需求</th><th>更合适</th><th>机制原因与边界</th></tr>
+<tr><td>静态多视角、紧凑表示、可调预算</td><td class="best">ZipSplat</td><td>token 均值合并，$r$ 推理可调；但 $r&lt;1$ 的 k-means 可能让前馈变慢</td></tr>
+<tr><td>相机与场景 token 联合精修</td><td class="best">ZipSplat</td><td>cone 保留 2D–3D 对应；其他四者没有同类 TokenBA 通路</td></tr>
+<tr><td>单目/少视角、固定几何、感知质量</td><td>InfiniSplat v2</td><td>位置钉死、属性吸收几何噪声；Raw3D 私有且训练代码未发布</td></tr>
+<tr><td>物体到车载/全景的跨场景尺度</td><td>SplatAnything</td><td>GSNorm 直接约束高斯间距；仍依赖冻结几何质量</td></tr>
+<tr><td>研究几何/外观分支解耦</td><td>QuerySplat</td><td>双查询针对属性纠缠；仅 DL3DV 定量，固定 8192 查询</td></tr>
+<tr><td>统一深度、位姿、点云与快速高斯头</td><td>DA3-GS</td><td>几何基座通用；像素对齐高斯冗余，Giant 权重非商用</td></tr></table>
+<h3>15.4 演进定位</h3>
+<table><tr><th>范式</th><th>代表方法</th><th>核心先验</th><th>主要局限</th></tr>
+<tr><td>逐场景优化</td><td>3DGS / 2DGS</td><td>GT 相机+逐场景光度优化</td><td>分钟级、需密集视角</td></tr>
+<tr><td>像素对齐前馈</td><td>pixelSplat → DepthSplat → AnySplat / DA3-GS</td><td>像素射线与深度几何</td><td>数量绑分辨率，跨视角重复与错位</td></tr>
+<tr><td>冻结几何学属性</td><td>InfiniSplat v1/v2 → SplatAnything</td><td>几何基础模型；v3 增加高斯间距归一</td><td>几何错误难修，训练/发布组件不完整</td></tr>
+<tr><td>可学习 query</td><td>TokenGS → QuerySplat</td><td>全局 slot；QuerySplat 加 VGM 与双分支</td><td>观测支撑隐式、预算固定、外观/几何易纠缠</td></tr>
+<tr class="best"><td>观测锚定 scene token</td><td><strong>ZipSplat</strong></td><td>patch→token→cone 对应+GeoCE+冻结解码器先验</td><td>静态场景、训练昂贵、OOD 相机与聚类成本</td></tr></table>
+<p>路线综述可参见 <a href="3D-20261015-前馈式高斯重建2026下半年调研.html">前馈式高斯重建 2026 下半年调研</a> 与 <a href="3D-20260814-三维重建质量速度Pareto全谱调研.html">三维重建质量速度 Pareto 全谱调研</a>。</p>
+</section>
+
+<!-- ==================== S16 落地适配 ==================== -->
+<section id="s16">
+<h2><span class="num">16</span>🎯 应用场景与落地适配性</h2>
+<div class="callout key"><h4>对 vggt_human 的结论</h4><p><strong>适合作为静态 scene_gs 的前馈初始化/对照实验，不适合直接替代 head_gs/body_gs 或 MHR 对齐。</strong> 论文明确假设静态场景；人体微动会破坏“同一 patch 跨视角对应同一表面”和 TokenBA 的重投影假设。建议先用 SAM3 人体 mask 将人剔除，只重建背景，再以 COLMAP/MHR 结果约束人体分支。</p></div>
+<h3>16.1 按 pipeline 环节判断</h3>
+<table><tr><th>环节</th><th>适配</th><th>理由与建议</th></tr>
+<tr><td>COLMAP 失败的静态场景初始化</td><td class="check">高</td><td>无位姿无内参即可输出相机与高斯；但应保留 COLMAP 管线作几何基准，不直接替换</td></tr>
+<tr><td>scene_gs 背景初始化</td><td class="check">高</td><td>用 SAM3 person mask 预处理/筛选输入；输出 PLY 后作为 scene_gs 初始点，检查尺度与坐标系</td></tr>
+<tr><td>head_gs / body_gs</td><td class="cross">低</td><td>无 3DMM 参数、身份/表情系数或人体先验；微动与遮挡违反静态假设</td></tr>
+<tr><td>MHR / 657 landmarks 对齐</td><td class="cross">不直接适用</td><td>ZipSplat 的 patch–Gaussian 对应不是人脸语义 landmark；不能替代 ExpTracker/MHR 优化</td></tr>
+<tr><td>多帧人脸 finetune</td><td class="partial">有限</td><td>可借鉴“冻结解码器、优化紧凑 latent”的思想；实际帧间表情/微动需要额外时序模型</td></tr>
+<tr><td>静态产品/室内/场景扫描</td><td class="check">高</td><td>多视角与紧凑 PLY 是主战场；纹理弱、重复结构、薄结构需人工质检</td></tr></table>
+<h3>16.2 单卡 RTX 3090 成本与验证门槛</h3>
+<ul><li><strong>推理可做，复训不现实。</strong> 官方 4090 数据为 6v/192v 前馈 0.07/5.4 s、6.4/15.1 GB；24 GB 显存有余量，但 DA3-Giant 在 3090 的速度、CUDA/gsplat 兼容性需要实测。<span class="uncertain">⚠️【待核实】未在 3090/WSL2 实测，不能直接套用 4090 时间。</span></li>
+<li><strong>先跑独立推理包，不先上训练框架。</strong> <code>pip install -e .</code>，使用 <code>zipsplat-252</code> 对齐论文主表；默认 <code>zipsplat</code> 是 504/G=16 的十数据集微调权重。TokenBA 默认开启，CPU 只能 <code>ba=False</code>。</li>
+<li><strong>训练资源：</strong>450K 步、16×GH200、global batch 384；官方另有 4×4090 配置，global batch 96、gradient checkpoint、可换小 backbone。单卡 3090 不适合以“复现主表”为目标。</li>
+<li><strong>许可：</strong>代码 Apache-2.0，但预训练权重 CC BY-NC 4.0；DA3-Giant 也有非商用约束。商用落地需要重新训练/授权，不可只看代码许可证。</li></ul>
+<h3>16.3 建议的最小验证实验（不改动现有主 pipeline）</h3>
+<ol><li>选 2 个静态多视角场景 + 1 个含人场景；统一输入图像、裁剪与尺度，保留 COLMAP 结果。</li><li>ZipSplat 以 $r=1$、$r=0.5$ 各跑一次，分别保存无 TokenBA/有 TokenBA 的 PLY、预测相机与日志；比较 PSNR 之外，还检查薄结构、反射、人体边缘。</li><li>将预测相机与 COLMAP 做 Sim(3) 对齐后比较旋转/平移误差；用相同目标视角与 resize filter 评测，避免附录 B.4/B.5 所示最高 0.98 dB 的滤波差异。</li><li>在人体 mask 区域单独统计漂浮高斯与跨视角重影；若 TokenBA 在人体区域不稳定，背景与人必须拆分。</li><li>记录 3090 的峰值显存、前馈/TokenBA 时间、k-means 迭代数；只有在质量/成本同时优于现有初始化时才考虑替换。</li></ol>
+<p><span class="uncertain">⚠️【推测】GSNorm 的间距归一、QuerySplat 的几何/外观解耦可能分别改善 ZipSplat 的尺度学习与细节解码，但没有联合实验，不能宣称组合会提升。</span></p>
+</section>
+
+<!-- ==================== S17 改进方向 ==================== -->
+<section id="s17">
+<h2><span class="num">17</span>可改进方向分析</h2>
+<div class="card" style="border-left:4px solid var(--red)"><h4>[高优先级] ① 静态假设与人体微动不兼容</h4><p><strong>证据：</strong>论文 Limitations 明确假设静态场景；GeoCE 用跨视角 3D 对应，TokenBA 用重投影误差与输入视角光度一致性。人体微动会被当成相机/几何误差。<strong>建议：</strong>人体区域先分离，scene token 增加时序/实例维度，动态区域不做跨帧强制合并；先验证静态背景再讨论人体扩展。</p></div>
+<div class="card" style="border-left:4px solid var(--red)"><h4>[高优先级] ② OOD 相机是主要残余误差</h4><p><strong>证据：</strong>Mip-NeRF360 128v 给 GT 相机从 25.81→28.35 dB，而 DL3DV 只 +0.19 dB；附录表 10 无 pose update 在 OOD 下降 2.44 dB。<strong>建议：</strong>保留 COLMAP/DA3 位姿作为可选先验，增加相机置信度与异常视角拒绝；对 OOD 数据先评测相机，再评价渲染。</p></div>
+<div class="card" style="border-left:4px solid var(--red)"><h4>[高优先级] ③ 大视角高预算 k-means 的计算/显存膨胀</h4><p><strong>证据：</strong>192v、$r=0.5$ 前馈 9.6 s，高于 $r=1$ 的 5.4 s；每轮比较约 62K token 与 31K 中心（附录 E）。<strong>建议：</strong>分块/层次聚类、跨视角候选剪枝、先用低分辨率 token 粗分再细分；报告耗时须含聚类，而非只报 backbone。</p></div>
+<div class="card" style="border-left:4px solid var(--orange)"><h4>[中优先级] ④ 高斯尺度与跨场景归一仍可加强</h4><p><strong>证据：</strong>ZipSplat 使用场景中位径向尺度归一（A.1），没有 SplatAnything 的局部高斯间距归一；尺度 hinge 仅约束上限。<strong>建议：</strong>将 GSNorm 作为可消融的预处理/尺度条件，而非默认认定有效；重点看小物体与大室外场景的尺度分布。</p></div>
+<div class="card" style="border-left:4px solid var(--orange)"><h4>[中优先级] ⑤ 外观/几何分工仍可显式化</h4><p><strong>证据：</strong>ZipSplat 虽以 geometry token 为 key、视觉/颜色 token 为 value，但最终仍由同一 scene token 解码全部属性；QuerySplat 的消融显示去掉外观分支损失 4.25 dB。<strong>建议：</strong>在不破坏 cone 对应的前提下尝试双分支解码，并检查几何梯度是否被外观干扰。</p></div>
+<div class="card" style="border-left:4px solid var(--orange)"><h4>[中优先级] ⑥ 焦距固定与 patch 量化限制 TokenBA</h4><p><strong>证据：</strong><code>geometry/utils/pnp.py</code> 固定内参，PnP 只更新外参；patch 中心存在量化误差，需要后续光度 polish。<strong>建议：</strong>对可靠视角联合优化焦距/畸变，引入子 patch 对应与置信度；无约束全优化可能退化，应做分级正则。</p></div>
+<div class="card" style="border-left:4px solid var(--accent)"><h4>[低优先级] ⑦ 评测与发布口径需进一步统一</h4><p><strong>证据：</strong>252 主表为 G=32，默认独立包 504 权重为 G=16；评测入口还存在 fp32/bf16 默认差异。<strong>建议：</strong>发布固定评测 manifest、输入划分、滤波器和精度；论文表与默认 demo 明确标识，不让用户误用权重。</p></div>
+<h3>17.1 优先级总览</h3>
+<table><tr><th>优先级</th><th>事项</th><th>对当前项目的意义</th></tr>
+<tr><td>高</td><td>动态拆分、OOD 位姿、聚类复杂度</td><td>决定能否进 pipeline，以及大场景是否可用</td></tr>
+<tr><td>中</td><td>GSNorm、双分支、内参/子 patch 精修</td><td>质量研究，均需独立消融</td></tr>
+<tr><td>低</td><td>权重与评测口径</td><td>主要是复现和工程维护成本</td></tr></table>
+<p><strong>最关键三点：</strong>① 不违反静态假设地做人体/背景解耦；② 先解决 OOD 相机可信度再谈端到端替换 COLMAP；③ 让压缩收益不被 k-means 成本抵消。</p>
+</section>
+
+<!-- ==================== S18 总结 ==================== -->
+<section id="s18">
+<h2><span class="num">18</span>总结与演进定位</h2>
+<p class="lead">ZipSplat 的真正贡献不是“又一个 DA3 高斯头”，而是把前馈 3DGS 的表示从<strong>逐像素输出/固定 learned query</strong>，推进到<strong>有显式观测来源、可跨视角合并、可在测试时继续几何优化</strong>的 scene token。</p>
+<div class="grid grid-3"><div class="card"><h4>表示</h4><p>patch→geometry token→scene token；预算 $r$ 推理可调，合并而非丢弃观测。</p></div><div class="card"><h4>几何</h4><p>cone 保留 2D–3D 对应，GeoCE 塑形聚类空间，TokenBA 同时精修位姿与 token。</p></div><div class="card"><h4>边界</h4><p>静态、训练昂贵、OOD 位姿、聚类成本；默认权重非商用，3090 推理需实测。</p></div></div>
+<p>相对于 DA3-GS，它把共享几何 backbone 的潜力从像素对齐冗余中释放出来；相对于 InfiniSplat/SplatAnything，它不冻结高斯中心，而是建立可优化的观测锚点；相对于 QuerySplat，它把预算与观测支撑放到核心，而不是仅解耦几何/外观。<strong>它是静态多视角 scene_gs 的强候选，不是数字人完整 pipeline 的直接答案。</strong></p>
+</section>
+
+<!-- ==================== S19 团队与资源 ==================== -->
+<section id="s19">
+<h2><span class="num">19</span>👥 研究团队与 🔗 资源链接</h2>
+<h3>19.1 作者与机构</h3>
+<ul><li><strong>Alexander Veicht</strong>：ETH Zürich，论文第一作者；项目主页与 HuggingFace 权重维护者。</li><li><strong>Sunghwan Hong</strong>：ETH Zürich，通讯作者。</li><li><strong>Dániel Baráth</strong>：ETH Zürich / Microsoft（按 arXiv v3 作者机构标注）。</li><li><strong>Marc Pollefeys</strong>：ETH Zürich Computer Vision and Geometry Group / Microsoft。</li></ul>
+<p>致谢包含 Shaohui Liu、Yung-Hsu Yang、Haofei Xu；工作由 Swiss AI Initiative 项目 a144 与 CSCS Alps 计算资源支持（论文致谢）。</p>
+<h3>19.2 可核验资源</h3>
+<ul><li><a href="https://arxiv.org/abs/2606.05102">arXiv:2606.05102</a>（本笔记使用 v3，2026-10-19）</li><li><a href="https://arxiv.org/html/2606.05102v3">HTML 全文与附录</a> · <a href="https://arxiv.org/pdf/2606.05102">PDF</a></li><li><a href="https://github.com/cvg/ZipSplat">cvg/ZipSplat</a>：训练框架、独立推理包、配置与权重入口</li><li><a href="https://huggingface.co/veichta/zipsplat">HuggingFace 权重</a> · <a href="https://veichta.com/zipsplat/">项目主页</a> · <a href="https://veichta-zipsplat.hf.space">在线 Demo</a></li></ul>
+<h3>19.3 库内交叉阅读</h3>
+<p><a href="3D-20251113-Depth-Anything-3.html">DA3 / DA3-GS</a> · <a href="3D-20261014-InfiniSplat-v2.html">InfiniSplat v2</a> · <a href="3D-20261112-SplatAnything.html">SplatAnything / InfiniSplat v3</a> · <a href="3D-20261105-QuerySplat.html">QuerySplat</a> · <a href="3D-20230808-3DGS基础与改进综述.html">3DGS 基础与改进综述</a></p>
+<div class="callout tip"><p><strong>复现核对提示：</strong>本笔记的公式、表格和附录数值以 arXiv v3 为源；工程参数以 2026-11-21 拉取的官方源码为准。特别留意 §12.4 的论文/代码差异，以及默认 504 权重与论文 252 权重并不等价。</p></div>
+</section>
+
+
+</div>
+
+<div class="footer">
+  📝 阅读笔记 · 生成于 2026-11-21 · 领域: 前馈式 3D 高斯泼溅 / 稀疏视角重建 · 深度: deep<br>
+  依据: arXiv:2606.05102v3 全文(含附录 A–G)+ 官方源码 cvg/ZipSplat(main,2026-11-21 拉取)逐行核对
+</div>
+
+<script>
+mermaid.initialize({startOnLoad:true, theme:'default', flowchart:{curve:'basis', useMaxWidth:true}});
+</script>
+</body>
+</html>
