@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Depth Pro 2:原生分辨率多帧注意力,统一锐利与时序一致的米制单目深度</title>
+<script>MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}}</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+:root{--bg:#0f1419;--panel:#1a2029;--panel2:#222b36;--border:#2d3748;--text:#e2e8f0;--muted:#94a3b8;--accent:#60a5fa;--accent2:#a78bfa;--green:#34d399;--orange:#fb923c;--red:#f87171;--yellow:#fbbf24;--code-bg:#0d1117}
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Segoe UI','PingFang SC','Microsoft YaHei',system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.75}
+.hero{background:linear-gradient(135deg,#1e3a5f 0%,#2d1b4e 50%,#1a2029 100%);padding:56px 40px 46px;border-bottom:1px solid var(--border);position:relative;overflow:hidden}.hero:before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 20% 50%,rgba(96,165,250,.15),transparent 40%),radial-gradient(circle at 80% 30%,rgba(167,139,250,.15),transparent 40%)}.hero-content{position:relative;max-width:1100px;margin:auto}.badge{display:inline-block;background:rgba(96,165,250,.15);color:var(--accent);border:1px solid rgba(96,165,250,.3);padding:4px 14px;border-radius:20px;font-size:13px;margin-bottom:18px}.hero h1{font-size:34px;line-height:1.3;margin-bottom:14px}.subtitle{color:var(--muted);font-size:16px;max-width:900px}.authors{color:#cbd5e1;font-size:14px;margin-top:16px}.org{color:var(--accent);font-size:14px;margin-top:6px}.links{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap}.links a{color:var(--accent);text-decoration:none;font-size:13px;border:1px solid rgba(96,165,250,.4);padding:6px 14px;border-radius:6px}.container{max-width:1100px;margin:auto;padding:36px 40px}.toc{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:24px 30px;margin-bottom:40px}.toc h2{font-size:18px;margin-bottom:14px;color:var(--accent)}.toc ol{margin-left:22px;columns:2;column-gap:40px}.toc li{margin-bottom:6px;font-size:14px}.toc a{color:var(--muted);text-decoration:none}section{margin-bottom:48px;scroll-margin-top:20px}h2{font-size:26px;border-bottom:2px solid var(--border);padding-bottom:10px;margin-bottom:22px;color:#fff;display:flex;align-items:center;gap:10px}h2 .num{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#0f1419;min-width:36px;height:36px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:16px;font-weight:700}h3{font-size:19px;margin:24px 0 14px;color:var(--accent2)}h4{font-size:16px;margin:18px 0 10px;color:var(--green)}p{margin-bottom:14px;color:#cbd5e1}.lead{font-size:16px;color:#e2e8f0}strong{color:#fff}a{color:var(--accent)}code{background:var(--code-bg);padding:2px 7px;border-radius:4px;font-family:Consolas,monospace;font-size:13px;color:var(--green)}pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px 20px;overflow-x:auto;margin:14px 0;font-size:13px;color:#e2e8f0;line-height:1.6}.callout{background:var(--panel);border-left:4px solid var(--accent);border-radius:8px;padding:16px 22px;margin:18px 0}.callout.warn{border-left-color:var(--orange)}.callout.tip{border-left-color:var(--green)}.callout.key{border-left-color:var(--accent2);background:linear-gradient(90deg,rgba(167,139,250,.08),var(--panel))}.callout h4{margin-top:0}.grid{display:grid;gap:18px;margin:18px 0}.grid-2{grid-template-columns:1fr 1fr}.grid-3{grid-template-columns:repeat(3,1fr)}.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:20px 24px}.card h4{margin-top:0}.stat-row{display:flex;gap:14px;margin:18px 0;flex-wrap:wrap}.stat{flex:1;min-width:140px;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px;text-align:center}.stat .v{font-size:26px;font-weight:800;color:var(--accent)}.stat .l{font-size:12.5px;color:var(--muted);margin-top:4px}table{width:100%;border-collapse:collapse;margin:18px 0;font-size:13px;background:var(--panel)}th,td{padding:9px 12px;text-align:center;border-bottom:1px solid var(--border)}th{background:var(--panel2);color:var(--accent);font-weight:600}td{color:#cbd5e1}.best{color:var(--green);font-weight:700}.fail{color:var(--red)}.mermaid{background:#fafafa;border-radius:10px;padding:20px;margin:18px 0;text-align:center}.equation{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:18px 24px;margin:16px 0;overflow-x:auto}.stage-tag{display:inline-block;padding:3px 12px;border-radius:6px;font-size:12px;font-weight:600;margin-bottom:8px;background:rgba(96,165,250,.15);color:var(--accent);border:1px solid rgba(96,165,250,.3)}ul,ol{margin-left:24px;margin-bottom:14px}li{margin-bottom:6px;color:#cbd5e1}.figure{margin:18px 0;text-align:center}.figure img{max-width:100%;border-radius:8px;border:1px solid var(--border)}.figure .caption{font-size:13px;color:var(--muted);margin-top:8px;text-align:left;background:var(--panel);padding:10px 14px;border-radius:8px;border-left:3px solid var(--accent)}.compare{display:flex;gap:8px;overflow-x:auto;align-items:flex-start}.compare figure{flex:1;min-width:150px;margin:0}.compare img{width:100%}.compare figcaption{font-size:12px;color:var(--muted);margin-top:6px}.uncertain{display:inline-block;background:rgba(251,191,36,.12);border-left:3px solid var(--yellow);color:#fcd34d;padding:2px 8px;border-radius:4px;font-size:13.5px}.note{font-size:13.5px;color:var(--muted);background:var(--code-bg);border-radius:8px;padding:12px 16px;margin:12px 0;border-left:3px solid var(--accent2)}.footer{text-align:center;padding:30px;color:var(--muted);font-size:13px;border-top:1px solid var(--border)}.priority{border-left:4px solid var(--orange)}.scroll{overflow-x:auto}.small{font-size:13px;color:var(--muted)}@media(max-width:760px){.grid-2,.grid-3{grid-template-columns:1fr}.toc ol{columns:1}.hero{padding:36px 24px}.hero h1{font-size:25px}.container{padding:28px 18px}.compare{display:grid;grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="hero"><div class="hero-content">
+<span class="badge">arXiv:2611.26603v1 · 2026-11-19 · 📊 deep · 单目米制深度 / 视频深度</span>
+<h1>Depth Pro 2:原生分辨率多帧注意力,统一锐利与时序一致的米制深度</h1>
+<p class="subtitle">Depth Pro 2: Sharp and Temporally Consistent Metric Monocular Depth —— 用可变帧数联合编码、逐帧 DPT 解码和焦距归一化逆深度,打破单帧“锐利但抖”与多帧“稳定但糊”的取舍。</p>
+<p class="authors">Peiyun Hu · Marko Mihajlovic · Lyndon Duong · Lahav Lipson · Wei Dong · Amaël Delaunoy · Stephan R. Richter · Vladlen Koltun</p>
+<p class="org">Apple · cs.CV / cs.LG · 仅 arXiv v1,abs comments 无会议标注</p>
+<div class="links"><a href="https://arxiv.org/abs/2611.26603" target="_blank">📄 arXiv abs</a><a href="https://arxiv.org/html/2611.26603v1" target="_blank">🌐 HTML 全文 v1</a><a href="https://arxiv.org/pdf/2611.26603" target="_blank">📥 PDF</a><a href="https://github.com/apple-aiml-research/ml-depth-pro-2" target="_blank">💻 GitHub</a><a href="https://apple-aiml-research.github.io/ml-depth-pro-2/" target="_blank">🌐 项目主页</a><a href="https://huggingface.co/apple/DepthPro2" target="_blank">🤗 模型权重</a></div>
+<div class="note">来源分级:正文与附录取自 arXiv v1;工程结论逐行核对官方 main 分支推理代码(2026-11-23 抓取)。仓库无训练/评测代码,训练细节只能归因为论文,不能写成已复现。性能数字均为 B200 官方口径,不是 RTX 3090 实测。</div>
+</div></div>
+<div class="container">
+<nav class="toc"><h2>目录</h2><ol>
+<li><a href="#s1">论文概要与核心贡献</a></li><li><a href="#s2">研究背景与动机</a></li><li><a href="#s3">总体框架、符号与几何表示</a></li><li><a href="#s4">模块一:原生分辨率多视角编码器</a></li><li><a href="#s5">模块二:DPT 解码与米制深度恢复</a></li><li><a href="#s6">模块三:独立焦距估计器</a></li><li><a href="#s7">模块四:多视角一致性训练</a></li><li><a href="#s8">模块五:离线与流式视频推理</a></li><li><a href="#s9">损失函数总表</a></li><li><a href="#s10">训练与推理逻辑流程图</a></li><li><a href="#s11">⚙️ 工程实现细节(源码级)</a></li><li><a href="#s12">实验结果与资源账</a></li><li><a href="#s13">消融与受控实验</a></li><li><a href="#s14">🔄 同类方法对比分析</a></li><li><a href="#s15">🎯 应用场景与落地适配性</a></li><li><a href="#s16">可改进方向分析</a></li><li><a href="#s17">总结与演进定位</a></li><li><a href="#s18">👥 研究团队与 🔗 资源链接</a></li>
+</ol></nav>
+<section id="s1"><h2><span class="num">1</span>论文概要与核心贡献</h2>
+<p class="lead"><strong>一句话结论:</strong>Depth Pro 2 把视频深度从“低分辨率联合重建”改为“原生分辨率逐帧预测 + 跨帧特征共享”,同一网络处理 $T=1$ 的照片、离线长视频和因果直播;输出沿相机光轴的米制 $z$ 深度,而非点图、位姿或完整场景重建。</p>
+<div class="callout key"><h4>核心贡献</h4><p>① DINOv3 初始化的多视角 ViT 在前 $1/3$ 层仅帧内注意力,后 $2/3$ 层交替帧内/跨帧注意力,不新增时序位置编码;② 四级 DPT 以转置卷积恢复原生分辨率逆深度;③ 四项不加权的监督中加入基于 GT 相机重投影的 $\mathcal L_{mvc}$;④ 重叠窗口与 KV-cache 两种推理模式支持任意长视频;⑤ 独立轻量 FoV 网络服务全部四种深度模型。</p></div>
+<div class="stat-row"><div class="stat"><div class="v">24M–872M</div><div class="l">S/B/L/H+ 深度网络参数;不含 23.5M FoV(论文 Table 1)</div></div><div class="stat"><div class="v">1.39 / 0.86</div><div class="l">Sintel / Spring Jitter ×100,越低越好(Table 5)</div></div><div class="stat"><div class="v">88.6%</div><div class="l">FoV 六数据集平均 δ25(Table 6)</div></div><div class="stat"><div class="v">53 / 8 FPS</div><div class="l">S / H+ 流式 1080p,B200 官方口径(§1、Fig.12)</div></div></div>
+<div class="compare"><figure><img src="images/2611.26603/166_source.jpeg" loading="lazy" alt="Depth Pro 2 论文图1的输入帧"><figcaption>输入:毛发及背景细结构</figcaption></figure><figure><img src="images/2611.26603/166_depthpro2.jpeg" loading="lazy" alt="Depth Pro 2 预测深度"><figcaption><strong>Depth Pro 2</strong>:细节与时序兼顾</figcaption></figure><figure><img src="images/2611.26603/166_infini.jpeg" loading="lazy" alt="InfiniDepth 单帧深度"><figcaption>InfiniDepth:锐利但跨帧漂移</figcaption></figure><figure><img src="images/2611.26603/166_pi3.jpeg" loading="lazy" alt="Pi3 多帧深度"><figcaption>π³:稳定但边界平滑</figcaption></figure></div>
+<p class="small"><strong>图1</strong>(论文 Figure 1,同一帧的可视化切片)用于说明作者针对的失败模式,不能单凭着色图证明米制精度;量化证据见 §12。</p>
+<div class="callout warn"><h4>先给落地判断</h4><p><strong>值得作为几何先验候选,不是 VGGT/COLMAP 的直接替代品。</strong>它不给相机外参、跨场景点对应、法线或 3DGS 属性。对 vggt_human,可用作单目几何约束、动态区域初始深度与辅助监督,不能独立恢复多人统一世界坐标。权重及模型衍生物仅限非商业科研(<code>LICENSE_MODEL:17-28,40-43</code>);仓库明示不含训练与评测代码(<code>README.md:13</code>)。</p></div>
+</section>
+
+<section id="s2"><h2><span class="num">2</span>研究背景与动机</h2>
+<div class="grid grid-3"><div class="card"><h4>单帧:高频细节与跨帧漂移</h4><p>独立运行单目深度时,每帧可保留毛发、毛发边缘等不连续结构,但轻微外观变化会改变相对尺度和前后层次。Fig.1 的 InfiniDepth 展示“局部结构合理、同物体跨帧距离变化”的具体失败模式。</p></div><div class="card"><h4>多帧:稳定先验抹掉边界</h4><p>视频 Transformer、视频扩散与多视角几何方法把算力用于长时上下文或多视图联合推理,通常在降低的分辨率运行。π³ 虽能稳定物体距离,却把薄结构和遮挡边界平滑掉(§1)。</p></div><div class="card"><h4>米制尺度:外观与相机耦合</h4><p>同一物体的图像大小同时取决于真实距离与焦距;若忽略焦距,跨相机米制预测不可辨识。Depth Pro 2 将深度网络目标定为焦距归一化逆深度,另用 EXIF 或 FoV 估计恢复尺度(§3.1)。</p></div></div>
+<div class="figure"><img src="images/2611.26603/tradeoff.svg" loading="lazy" alt="论文图2:边界锐度与时序抖动的帕累托对比"><div class="caption"><strong>图2</strong>(论文 Figure 2)Sintel 与 Spring 平均的 Boundary F1–Jitter 权衡。横纵轴方向与数值以原图为准;其重要结论是两类方法的聚类位置,而不是某个“倍数提升”。</div></div>
+<div class="callout key"><h4>作者的关键假设与失效条件</h4><ul><li><strong>帧间共享特征足以稳深,不必共同回归完整世界几何。</strong>大幅遮挡、长时重现、极宽基线场景缺少可见对应时,跨帧注意力没有可靠信息可共享。</li><li><strong>原生分辨率保留监督中的不连续边界。</strong>传感器深度本身在边界错位时,高分辨率并不能创造正确标签;D1 消融显示加入真实数据提高深度精度但降低边界 F1(§13)。</li><li><strong>一个焦距适用于整段视频。</strong>变焦、数字防抖导致有效焦距变化、裁剪比例变化时会破坏假设;横/竖焦距相同还隐含方形像素。</li><li><strong>无时间位置编码带来置换等变。</strong>适合无序多视角,但网络本身无法区分正向/逆向时间;实时因果性来自 cache 可见范围,不是时间建模。</li></ul></div>
+</section>
+
+<section id="s3"><h2><span class="num">3</span>总体框架、符号与几何表示</h2>
+<p>输入是同一视频或静态多视角集合 $\{I_t\}_{t=1}^T$,每帧 $I_t\in\mathbb R^{3\times H\times W}$。官方预处理先归一化,再复制边缘填充到 32 的倍数,输出裁回原尺寸(<code>model.py:199-209,271-278</code>)。每帧 token 网格为 $h\times w=(H'/16)\times(W'/16)$,附加 class 与 register tokens;准确前缀数 $P$ 由所选 timm backbone 决定。</p>
+<div class="mermaid">flowchart LR
+ I["T 帧 RGB<br/>[T,3,H,W]"] --> PAD["边缘填充至 32 倍数<br/>[T,3,H',W']"]
+ PAD --> ENC["DINOv3 多视角编码器<br/>帧内 / 跨帧交替注意力"]
+ FOV["EXIF fx 或独立 FoV<br/>视频取中位数 f_px"] --> METRIC
+ ENC --> RE["四层重组<br/>1/32,1/16,1/8,1/4"]
+ RE --> DPT["共享 DPT + depth head<br/>逐帧解码"]
+ DPT --> INV["焦距归一化逆深度<br/>[T,1,H,W]"]
+ INV --> METRIC["Z = f_px / (W · q)<br/>[T,H,W] 米制 z-depth"]
+ style I fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+ style ENC fill:#ede9fe,stroke:#8b5cf6,color:#312e81
+ style DPT fill:#dcfce7,stroke:#22c55e,color:#14532d
+ style METRIC fill:#fef3c7,stroke:#f59e0b,color:#78350f</div>
+<p class="small"><strong>图3</strong> 总体数据流。编码器跨帧共享信息,解码器不跨帧混合;米制恢复依赖焦距与输入宽度。</p>
+<h3>3.1 符号表</h3><div class="scroll"><table><tr><th>符号</th><th>含义</th><th>形状/约束</th></tr><tr><td>$T,L,D,P$</td><td>帧数、Transformer 层数、通道、前缀 token 数</td><td>$T$ 可变;$P$ 由 timm 决定</td></tr><tr><td>$H',W';h,w$</td><td>填充后图像尺寸与 patch 网格</td><td>$H',W'$ 为 32 倍数;$h=H'/16,w=W'/16$</td></tr><tr><td>$q_t(u,v)$</td><td>网络输出的焦距归一化逆深度</td><td>$[T,1,H,W]$,ReLU 非负</td></tr><tr><td>$f_{px},W$</td><td>方形像素焦距及原图宽度</td><td>标量/视频共享;$f_{px}$ 随图像缩放同比缩放</td></tr><tr><td>$\hat Z_t(u,v)$</td><td>沿光轴的米制深度</td><td>$\hat Z=f_{px}/(Wq)$;不是欧氏射线距离</td></tr><tr><td>$N,K,C$</td><td>离在线窗口、重叠、缓存帧数</td><td>默认 $N=16,K=4,C=16$</td></tr><tr><td>$D_s,\hat D$</td><td>金字塔通道及 DPT 内部通道</td><td>四级 $D_s$;见 §5 模型规格</td></tr><tr><td>$\pi_i,K_i,R_i,t_i$</td><td>训练时投影、内参和外参</td><td>推理深度估计不需要位姿;$\mathcal L_{mvc}$ 训练需要</td></tr></table></div>
+<div class="equation">$$y'=2(i+\tfrac12)/\max(h,w)-1,\qquad x'=2(j+\tfrac12)/\max(h,w)-1.\tag{式 1}$$</div>
+<p>两条轴共同除以长边,保留长宽比;对 patch token 施加 2D RoPE,不给帧号编码(<code>encoder.py:146-159,196-204,238-251</code>)。该细节使“任意帧数”直接继承单帧预训练注意力,不需新增 temporal embedding。</p>
+<div class="figure"><img src="images/2611.26603/architecture.png" loading="lazy" alt="Depth Pro 2 论文 Figure 3 官方架构图"><div class="caption"><strong>图4</strong>(论文 Figure 3)左:多视角编码器联合读入多帧、每帧各自解码;右上:帧内与跨帧注意力交替;右下:四个中间层 token 重组成 $H/32$ 到 $H/4$ 的特征图。图中 DPT 的画法不表示每个尺度都来自单独 ViT 分支,实际均由 1/16 token 网格重组(<code>encoder.py:164-193</code>)。</div></div>
+</section>
+<section id="s4"><h2><span class="num">4</span>模块一:原生分辨率多视角编码器</h2>
+<span class="stage-tag">核心:不改层数,改变注意力的 token 布局</span>
+<h3>4.1 网络结构表(H+ 示例)</h3><table><tr><th>阶段</th><th>输入形状</th><th>算子</th><th>输出形状</th></tr><tr><td>Patch embedding</td><td>$[T,3,H',W']$</td><td>DINOv3 patch16 + class/register</td><td>$[T,P+hw,1280]$</td></tr><tr><td>层 $0\ldots10$</td><td>$[T,P+hw,D]$</td><td>11 个独立帧内 self-attention</td><td>不变</td></tr><tr><td>层 $11,13,\ldots,31$</td><td>$T$ 份 $[T,P+hw,D]$</td><td>patch 拼接 + prefix 均值,11 个跨帧块</td><td>$[T,P+hw,D]$</td></tr><tr><td>其余深层块</td><td>同上</td><td>与跨帧块交替的帧内 self-attention</td><td>不变</td></tr><tr><td>Taps</td><td>第 $7,15,23,31$ 层</td><td>移除前缀、暂存 patch tokens</td><td>4 × $[T,hw,1280]$</td></tr></table>
+<p>S/B 的 $L=12$,跨帧块为 $5,7,9,11$;L 的 $L=24$,为 $9,11,\ldots,23$。索引均从 0 开始,配置与论文 Table 1 一致(<code>model.py:91-132</code>)。跨帧块不做新增投影:<code>prefix.mean(dim=0)</code> 得到 $[1,P,D]$,所有 patch reshape 为 $[1,Thw,D]$,拼接后经原有 block,再还原到各帧(<code>encoder.py:206-215</code>)。</p>
+<div class="equation">$$\operatorname{CrossFrame}(\{X_t\})=\operatorname{Block}\left([\operatorname{mean}_t(X_t^{prefix});\ X_1^{patch}\Vert\cdots\Vert X_T^{patch}]\right).\tag{式 2}$$</div>
+<div class="mermaid">flowchart TD
+ subgraph A["帧内块:T 路独立"]
+  A1["Frame t tokens<br/>[1,P+hw,D]"] --> A2["Self attention<br/>[1,P+hw,D]"]
+ end
+ subgraph B["跨帧块:patch 合并"]
+  B1["T 路 patch<br/>[T,hw,D]"] --> B2["Concatenate<br/>[1,T·hw,D]"]
+  B3["T 路 class/register"] --> B4["Mean prefix<br/>[1,P,D]"]
+  B4 --> B5["单个原 DINOv3 block"]
+  B2 --> B5 --> B6["Split 回 T 路<br/>恢复各自原 prefix"]
+ end
+ style B5 fill:#ede9fe,stroke:#8b5cf6,color:#312e81</div>
+<p class="small"><strong>图5</strong> 帧内/跨帧注意力切换。所谓 cross-frame attention 是同一 self-attention 对多帧 token 的联合计算,不是另加跨视图 Q/K 投影。</p>
+<h3>4.2 前向与监督</h3><ol><li>逐帧 embed;RoPE 使用相同二维空间坐标,不加入帧号。</li><li>前 $1/3$ 层仅处理单帧,作者引用“低层多编码局部特征、深层才近似匹配”的观察以降低开销。</li><li>深层交替帧内/跨帧块;跨帧复杂度随 $T^2(hw)^2$ 增长,因此窗口是显存旋钮。</li><li>第 $7,15,23,31$ 层(H+)输出给 DPT。训练时整个 backbone 可微,冻结 DINOv3 的 H2 消融全面退化(§13)。</li></ol><p><strong>监督:</strong>该模块没有独立辅助损失,梯度来自四项深度/一致性损失的加和。$\mathcal L_{mvc}$ 依赖 GT 位姿建立跨帧对应,编码器本身不需要 GT 位姿。</p>
+</section>
+
+<section id="s5"><h2><span class="num">5</span>模块二:DPT 解码与米制深度恢复</h2>
+<h3>5.1 从单一 token 网格到四级金字塔</h3><table><tr><th>级别</th><th>重组(全部从 $H/16$ token 网格出发)</th><th>H+ 输出</th></tr><tr><td>1/4</td><td>$1\times1$ Conv:$1280\to256$;stride-4 转置卷积</td><td>$[1,256,H/4,W/4]$</td></tr><tr><td>1/8</td><td>$1\times1$ Conv:$1280\to512$;stride-2 转置卷积</td><td>$[1,512,H/8,W/8]$</td></tr><tr><td>1/16</td><td>$1\times1$ Conv:$1280\to1024$</td><td>$[1,1024,H/16,W/16]$</td></tr><tr><td>1/32</td><td>$1\times1$ Conv:$1280\to1024$;stride-2 卷积</td><td>$[1,1024,H/32,W/32]$</td></tr></table>
+<p>先由低分辨率向高分辨率做四次 fusion,每次残差精修、2× 转置卷积上采样并加 skip;输出为 $[1,\hat D,H/2,W/2]$。Depth head 再经 $3\times3$ 卷积($\hat D\to\hat D/2$)、2× 转置卷积、$3\times3$ 卷积($\to32$)、ReLU 与 $1\times1$($\to1$),最终 ReLU 产生 $q$(<code>decoder.py:41-46,58-103</code>)。解码头强制 fp32,其余 backbone/decoder 默认 bf16 autocast(<code>model.py:248-269</code>)。</p>
+<div class="mermaid">flowchart LR
+ F32["L4: [1,1024,H/32,W/32]"] --> U1["Fusion + deconv ×2"]
+ F16["L3: [1,1024,H/16,W/16]"] --> U1
+ U1 --> U2["Fusion + deconv ×2"]
+ F8["L2: [1,512,H/8,W/8]"] --> U2
+ U2 --> U3["Fusion + deconv ×2"]
+ F4["L1: [1,256,H/4,W/4]"] --> U3
+ U3 --> U4["Fusion + deconv ×2<br/>[1,256,H/2,W/2]"]
+ U4 --> HEAD["Depth head fp32<br/>[1,1,H,W]"]
+ style HEAD fill:#dcfce7,stroke:#22c55e,color:#14532d</div>
+<p class="small"><strong>图6</strong> H+ DPT 数据流。四次上采样把 1/32 恢复至 1/2,深度头再恢复原图尺寸;通道数在不同型号见下表。</p>
+<div class="equation">$$\hat Z_t(u,v)=\frac{f_{px}}{W\,q_t(u,v)},\qquad q_t=\frac{f_{px}}{W\hat Z_t}.\tag{式 3}$$</div>
+<p>式3由官方实现直接核实(<code>model.py:309-322</code>),不是逆深度任意归一化:$W$ 是原始图像宽度。深度沿 $z$ 轴;以主点 $(c_x,c_y)$ 反投影为 $X=(u-c_x)Z/f_x,Y=(v-c_y)Z/f_y$。若 $f$ 错 10%,所有点的米制距离也错 10%(<code>README.md:44-48</code>)。$q=0$ 时产生无限深度,天空区域在点云化前必须裁剪。</p>
+<h3>5.2 模型族真实配置</h3><div class="scroll"><table><tr><th>型号</th><th>总参数*</th><th>Backbone $L,D$</th><th>Taps</th><th>$D_{4,8,16,32}$</th><th>$\hat D$</th></tr><tr><td>S</td><td>24.3M</td><td>12,384</td><td>2,5,8,11</td><td>48,96,192,384</td><td>64</td></tr><tr><td>B</td><td>96.5M</td><td>12,768</td><td>2,5,8,11</td><td>96,192,384,768</td><td>128</td></tr><tr><td>L</td><td>334.0M</td><td>24,1024</td><td>5,11,17,23</td><td>256,512,1024,1024</td><td>256</td></tr><tr class="best"><td>H+</td><td>872.1M</td><td>32,1280</td><td>7,15,23,31</td><td>256,512,1024,1024</td><td>256</td></tr></table></div><p class="small">*不含 FoV。来源:论文 Table 1 与 <code>model.py:91-132</code>;官方前向逐帧调用同一个解码器,而非每帧复制独立权重。</p>
+<p><strong>监督:</strong>输出接收 $\mathcal L_{mae}$、$\mathcal L_{ssi}$ 和适用的 $\mathcal L_{mge}$;转换为 $Z$ 后还通过 $\mathcal L_{mvc}$ 接受跨帧监督。</p>
+</section>
+
+<section id="s6"><h2><span class="num">6</span>模块三:独立焦距估计器</h2>
+<p>FoV 网络是 DINOv3 ViT-S/16 + 1.9M 两层注意力头,合计 23.5M,输出每帧水平/垂直视场角。它以短边不超过 512、保留长宽比的图像为输入;超过 16:9 的中心裁剪至 16:9,再把角度换算回原图(<code>fov.py:78-119,141-169</code>)。</p>
+<table><tr><th>步骤</th><th>输入 → 输出</th><th>实现依据</th></tr><tr><td>共享 trunk</td><td>$[T,3,h,w]\to[T,P+hw,4\times384]$</td><td>第 2/5/8/11 层 taps,<code>fov.py:84,121-139</code></td></tr><tr><td>投影与池化</td><td>$4C\to248$;patch stride-2 平均池化</td><td><code>fov.py:39-58</code></td></tr><tr><td>注意力头</td><td>query + $P$ 个 prefix + 池化 patch;两层 width 248</td><td><code>fov.py:20-47,59-63</code></td></tr><tr><td>角度约束</td><td>两个 FoV $\in[1^\circ,179^\circ]$</td><td><code>fov.py:146-157</code></td></tr><tr><td>视频融合</td><td>逐维中位数;取短边角计算 $f_{px}$</td><td><code>fov.py:159-169</code></td></tr></table>
+<div class="equation">$$f_{px}=\frac{s}{2\tan(\theta_s/2)},\qquad \theta_s=1^\circ+178^\circ\sigma(\ell_s),\quad s=\min(H,W).\tag{式 4}$$</div>
+<div class="mermaid">flowchart LR
+ RGB["原始帧"] --> RESIZE["短边 ≤512,不上采样<br/>超宽中心裁剪 16:9"] --> VIT["DINOv3 ViT-S/16<br/>taps = 2,5,8,11"] --> HEAD["248 维两层注意力头<br/>hFoV / vFoV"] --> MED["T 帧角度逐维中位数"] --> F["短边 FoV → f_px<br/>整段共享"]
+ style MED fill:#fef3c7,stroke:#f59e0b,color:#78350f</div>
+<p class="small"><strong>图7</strong> 独立 FoV 估计器。有标定 $f_{px}$ 时整个分支跳过,不是后处理缩放深度。</p>
+<p><strong>训练:</strong>约 92M Flickr 图像中筛有有效 EXIF 者,AdamW 峰值 lr $10^{-4}$、weight decay 0.01、5% warmup 后 cosine、bf16、32×B200、120K steps;每 GPU token budget 147,456,每步总计约 3,050 张(附录 A.2)。这些是<strong>论文配方,仓库不含训练代码</strong>,不是源码复现值。FoV 的横纵角度均用 $L_1$(角度制)监督,与深度损失不相连。</p>
+<div class="callout tip"><p>独立估计器并非随意拆模型:Table 23 中冻结 S encoder + 1.9M head 只有 74.5% δ25,即使 head 扩到 15.1M 也只有 78.8%;冻结 H+ 为 86.5%,单独端到端微调 ViT-S 达 88.6%。统一估计器保证四个深度模型收到同一焦距,也避免每个模型单独训练 FoV 头。</p></div>
+</section>
+
+<section id="s7"><h2><span class="num">7</span>模块四:多视角一致性训练</h2>
+<p>19 个训练数据源混合图像、视频、多视角,clip 长度 1–32,含未公开内部真实/合成数据。原生分辨率采样避免 GT 深度插值;跨帧监督用 GT 相机位姿把预测点从帧 $i$ 重投影至帧 $j$。</p>
+<div class="equation">$$(p',z')=\pi_j\bigl(\pi_i^{-1}(p,\hat Z_i(p))\bigr),\qquad \mathcal L_{mvc}=\frac1{|\mathcal P|}\sum_{p\in\mathcal P}\left|1/z'-1/\hat Z_j(p')\right|_{1^\tau}.\tag{式 5}$$</div>
+<p>$|\cdot|_{1^\tau}$ 表示 trimmed L1:合成数据剔除每图最大误差 1%,真实数据剔除 10%。静态场景中重投影深度 $z'$ 与 $\hat Z_j(p')$ 应相等;在逆深度域惩罚可避免远景物体的绝对米制误差主导。</p>
+<div class="mermaid">flowchart LR
+ P["帧 i 像素 p + 预测 Z_i"] --> U["按 K_i 反投影到 3D"]
+ U --> R["GT R_i,t_i → 世界<br/>→ R_j,t_j + K_j 重投影"]
+ R --> Q["目标帧位置 p', 深度 z'"]
+ ZJ["网络预测 Z_j(p')"] --> L["逆深度 L1 trimmed"]
+ Q --> L
+ GT["用 GT 深度执行同样 warp"] --> MASK["目标深度差 >2%<br/>剔除遮挡 / 动态像素"]
+ MASK --> L
+ style MASK fill:#fef3c7,stroke:#f59e0b,color:#78350f</div>
+<p class="small"><strong>图8</strong> $\mathcal L_{mvc}$ 监督。遮挡过滤用 GT 深度构造,不依赖网络自己猜的遮挡 mask;动态场景中独立运动物体因此被排除,而非强迫它们满足静态场景假设(§3.2)。</p>
+<h3>7.1 采样与归约</h3><ul><li>数据源概率 $p_i\propto n_i^{1/T},T=2$,小数据集采样权重封顶;防止按帧数被大数据集完全主导。</li><li>每 GPU 固定 73,728 个 patch tokens;例:18 帧 $1024^2$,未用完的配额补同分辨率 clip。</li><li>一半步骤用整帧;否则按长宽比采样并裁最大可行窗口的 60–100%;在原生分辨率允许时,25% 概率 stride=2 同时抽样 RGB/深度。</li><li>梯度先按帧内有效像素平均,再按帧和 GPU 等权归约;多尺度梯度各层等权。均来自附录 A.1。</li></ul>
+<p><strong>监督:</strong>本节本身就是损失机制;推理代码不包含对应实现。无法验证随机像素数 $|\mathcal P|$、帧对采样策略及 GT mask 的实际张量排布,<span class="uncertain">【待核实】需训练代码或作者补充才能进一步核对。</span></p>
+</section>
+<section id="s8"><h2><span class="num">8</span>模块五:离线与流式视频推理</h2>
+<p>两个模式使用<strong>同一套训练好的网络</strong>,不是分别训练的离线模型和在线模型。默认窗口均为 16:buffered 每次实际送入 16 帧,相邻 clip 重叠 4 帧;unbuffered 每次只送入当前帧,跨帧块读取包含当前帧的 16 帧 KV-cache(<code>model.py:32-34,324-386</code>;<code>streaming.py:39-67</code>)。</p>
+<div class="scroll"><table><tr><th>维度</th><th>Buffered(默认)</th><th>Unbuffered(低延迟)</th></tr><tr><td>当前帧可见范围</td><td>所在 clip 的过去与未来帧,非因果</td><td>自身及最多 $C-1$ 个过去帧,因果</td></tr><tr><td>输出时机</td><td>收满窗口后一次完成 $N-K$ 帧;默认保留 4 帧等待下一窗</td><td>每帧到达即预测,不被未来帧修订</td></tr><tr><td>窗口衔接</td><td>重叠区逆深度线性 cross-fade</td><td>每个跨帧块独立 FIFO KV ring;无逆深度融合</td></tr><tr><td>每步 tensor</td><td>$[N,3,H',W']$</td><td>$[1,3,H',W']$ + 各跨帧块 $[2,1,A,P+CN,d_h]$ KV</td></tr><tr><td>适合</td><td>离线视频、质量优先</td><td>相机直播、机器人、交互预览</td></tr><tr><td>代价</td><td>首窗等待;重叠帧重复编码</td><td>缓存显存;开局上下文不足;与 buffered 非逐位等价</td></tr></table></div>
+<h3>8.1 Buffered:重叠窗口的逆深度融合</h3>
+<div class="equation">$$r_k=\frac{K-k}{K+1},\qquad \bar q_k=r_kq_k^{prev}+(1-r_k)q_k^{next},\qquad k=1,\ldots,K.\tag{式 6}$$</div>
+<p><code>blend_ramp()</code> 用 <code>linspace(1,0,K+2)[1:-1]</code> 生成 $r_k$,端点被排除,避免 clip 接缝出现阶梯。融合发生在 $q$ 而非 $Z$ 域,而且<strong>不拟合尺度/平移</strong>:源码注释明确,逐窗 scale fit 的误差会在长视频中累积(<code>streaming.py:22-26,93-107</code>)。最后才用共享焦距把 $\bar q$ 转成深度。尾窗若不足,会从已输出帧一侧回补成完整窗口再算,避免短尾窗分布突变(<code>streaming.py:85-91</code>)。</p>
+<div class="mermaid">flowchart LR
+ A["帧 1…16"] --> P1["Clip 1 联合推理"] --> H["保留末 4 帧 q"]
+ B["帧 13…28"] --> P2["Clip 2 联合推理"] --> F["重叠 4 帧<br/>r·q_prev+(1-r)·q_next"]
+ H --> F --> O["输出新完成的 12 帧<br/>再保留末 4 帧"]
+ style F fill:#ede9fe,stroke:#8b5cf6,color:#312e81</div>
+<p class="small"><strong>图9</strong> 默认 $N=16,K=4$ 的 buffered 调度。窗口吞吐是 $(N-K)/t_{clip}$,不是 $N/t_{clip}$;重叠区计算两次。</p>
+<h3>8.2 Unbuffered:只对当前 patch 求 query</h3>
+<p>在跨帧块 $\ell$,当前帧 patch 产生 $Q_\ell\in\mathbb R^{A\times N\times d_h}$;缓存提供可见 $C$ 帧的 patch $K_\ell,V_\ell$ 以及当前可见 prefix 均值的 $K_\ell^p,V_\ell^p$。注意力只更新当前 patch,最后接回当前帧原 prefix。与离线联合分支相同,位置编码只含二维空间 RoPE,不含时间序号(<code>encoder.py:71-124,217-229</code>)。</p>
+<div class="equation">$$Y_\ell=\operatorname{SDPA}\!\left(Q_\ell,\ [K_\ell^p;K_\ell^{\le t}],\ [V_\ell^p;V_\ell^{\le t}]\right),\qquad \bar P_\ell=\frac1{|\mathcal V_t|}\sum_{\tau\in\mathcal V_t}P_{\ell,\tau}.\tag{式 7}$$</div>
+<div class="mermaid">flowchart LR
+ CUR["当前帧 patch<br/>Q:[1,A,N,d]"] --> ATT["跨帧 SDPA"]
+ PREF["最近 C 帧 class/register<br/>先取均值"] --> PK["pooled prefix K/V"] --> ATT
+ HIST["FIFO:最近 C-1 帧 patch K/V<br/>每跨帧块各一份"] --> ATT
+ ATT --> FIN["仅当前 patch 过 proj+MLP<br/>接回原 prefix → DPT"]
+ FIN --> CACHE["把当前 patch K/V 写入 ring<br/>最老帧出队"]
+ CACHE -.下一层/下一帧.-> HIST
+ style ATT fill:#ede9fe,stroke:#8b5cf6,color:#312e81</div>
+<p class="small"><strong>图10</strong> Unbuffered 的实际计算。1080p 填充为 $1088\times1920$ 时 $N=68\times120=8160$;$C=16$ 时,每个跨帧块可见 130,560 个 patch K/V(另加 prefix),但只对当前 8,160 个 patch 计算 query。</p>
+<div class="callout warn"><h4>“因果版同一网络”不等于“逐位复刻短窗口”</h4><p>缓存里保存的是历史帧在<strong>当时上下文下</strong>形成的深层 K/V,不会随新帧重算;cached 分支也只对当前 patch 跑 <code>eva_finish</code>,而离线分支还计算 pooled prefix 的 query 路径。因此它与“把同一 16 帧做离线 full attention,再只取末帧”并不严格等价。Table 22 的微小指标差说明它是有效近似,而非数学恒等;论文没有宣称两种模式 bit-exact。</p></div>
+<div class="figure"><img src="images/2611.26603/long_video.svg" loading="lazy" alt="论文图10:窗口与缓存长度对长视频质量速度显存的影响"><div class="caption"><strong>图11</strong>(论文 Figure 10)H+ 在 300 帧 DynamicReplica、720p、GT 焦距下的长视频扫描。左为 buffered $N/K$,右为 unbuffered $C$;不能把这些 720p 数字与 §12 的 1080p、32 帧联合推理混为同一配置。</div></div>
+<h3>8.3 监督与状态管理</h3><ul><li>推理模块无训练参数,梯度只来自 backbone/decoder 的训练;缓存是实现期状态,不参与训练。</li><li><code>DepthStream.step()</code> 输入必须是已归一化的 <code>(3,H,W)</code>;一个 stream 只允许一个尺寸,换视频、相机或分辨率要新建 stream(<code>streaming.py:69-83</code>;<code>README.md:128-130</code>)。</li><li><code>flush()</code> 只吐出剩余预测,<strong>不重置</strong>最近帧和已固定焦距。没有提供焦距时,直播前 $C$ 帧的焦距是“目前估计的中位数”,满窗后固定;文件接口 <code>infer_video()</code> 可预读首窗,让首窗所有输出都用该首窗焦距(<code>streaming.py:109-132</code>;<code>model.py:375-386</code>)。</li><li>Unbuffered 只能在 eval 模式使用;<code>eva_qkv_rope()</code> 也不支持 gated EVA attention,不过当前 DINOv3 presets 不走该分支(<code>streaming.py:55-56</code>;<code>encoder.py:24-28</code>)。</li></ul>
+</section>
+
+<section id="s9"><h2><span class="num">9</span>损失函数总表</h2>
+<div class="equation">$$\mathcal L=\mathcal L_{mae}+\mathcal L_{ssi}+\mathcal L_{mge}+\mathcal L_{mvc}.\tag{式 8}$$</div>
+<p>四项按原值<strong>不加权求和</strong>,但并非每个数据源都施加四项。“所有数据都有 ssi”不等于“所有数据都有米制真值”;mvc 还需要多帧和 GT 位姿。trimmed L1 的分位数按每帧有效像素误差排序计算。</p>
+<div class="scroll"><table><tr><th>项</th><th>数学形式/作用域</th><th>权重与 mask</th><th>目的与失效防护</th></tr><tr><td>$\mathcal L_{mae}$</td><td>$\langle|\hat q-q^{GT}|_1\rangle_{valid}$,$q=f_{px}/(WZ)$</td><td>1;metric 合成与真实传感器;trim $\tau$</td><td>锚定绝对米制尺度;使用按 crop/stride 校正后的 GT 焦距</td></tr><tr><td>$\mathcal L_{ssi}$</td><td>预测/GT 各自转为零中位数、单位平均绝对偏差,再做 trimmed L1</td><td>1;全部数据;trim $\tau$</td><td>统一不同尺度的相对深度;不能因此输出自动获得米制尺度</td></tr><tr><td>$\mathcal L_{mge}$</td><td>$M=3$ 层高斯金字塔,各层比较归一化深度的一阶梯度</td><td>1;仅 dense synthetic;三级等权</td><td>直接约束边界;真实传感器边界不准时不施加</td></tr><tr><td>$\mathcal L_{mvc}$</td><td>式5:GT 位姿 warp 后,在对应位置比较逆深度</td><td>1;有位姿多帧源;GT depth 差 &gt;2% 剔除</td><td>约束同一 3D 点跨帧预测;过滤遮挡与独立运动</td></tr></table></div>
+<p>合成数据 $\tau=1\%$,真实数据 $\tau=10\%$。$L_{mae}$/$L_{ssi}$ 先帧内平均再按帧平均;mge 每层把有效像素跨帧池化后算,层间等权;mvc 对采样帧对的有效像素对取均值;各 GPU 再等权平均(附录 A.1)。</p>
+<div class="callout key"><h4>消融给出的反直觉结论:不要给边界损失加“置信度捷径”</h4><p>Table 19-I4 用预测置信度加权逆深度损失,Boundary F1 比 A1 低 6.8 点,jitter 增 0.07。作者解释:模型在边界最不确定,置信度加权恰会允许它回避最难学的地方。替换 Depth Pro 的六尺度一阶边界损失也低 3.5 点(I2),完整边界损失低 3.8 点(I3),说明“更多边界项”并不自动等于更锐利。</p></div>
+<p class="small">仓库没有训练代码,无法核实 trimming 的具体排序实现、各数据源的 loss switch、mvc 像素采样数与帧对采样分布;<span class="uncertain">【待核实】</span>本节依据论文 §3.2 与附录 A.1,不冒充源码复现。</p>
+</section>
+
+<section id="s10"><h2><span class="num">10</span>训练与推理逻辑流程图</h2>
+<h3>10.1 论文训练配方(128×B200,100K steps)</h3>
+<div class="mermaid">flowchart TD
+ D["19 个图像/视频/多视角源<br/>p_i ∝ sqrt(n_i),小源权重封顶"] --> S["采样 clip 1–32 帧<br/>每 GPU 73,728 patch tokens"]
+ S --> C["原生尺度 crop / 长宽比变化<br/>25% 分支 stride=2 同步抽样 RGB+深度<br/>禁止深度插值"]
+ C --> E["DINOv3 初始化编码器<br/>帧内/跨帧交替 + 共享 DPT"]
+ E --> Q["焦距归一化逆深度 q"] --> Z["用 GT f_px 得米制 Z"]
+ Q --> L1["L_mae:仅米制源"] --> SUM["四项不加权"]
+ Q --> L2["L_ssi:全部源"] --> SUM
+ Q --> L3["L_mge:仅合成,3 尺度"] --> SUM
+ Z --> L4["L_mvc:GT 位姿 warp<br/>GT 深度差 >2% mask"] --> SUM
+ SUM --> OPT["AdamW,peak lr 5e-5<br/>5% warmup + cosine,100K steps"]
+ style C fill:#fef3c7,stroke:#f59e0b,color:#78350f
+ style L4 fill:#ede9fe,stroke:#8b5cf6,color:#312e81</div>
+<p class="small">优化器与硬件来自附录 A.1:128×B200、100K steps。训练总 wall-clock 时长未披露;不可换算为“单卡多少天”,因为数据管线和通信开销未给出。</p>
+<h3>10.2 发布代码的实际推理路径</h3>
+<div class="mermaid">flowchart TD
+ IN["RGB uint8 / 视频帧"] --> NORM["ImageNet normalize<br/>float32 [3,H,W]"]
+ NORM --> TYPE{"单图 / clip / 长视频"}
+ TYPE -->|单图或短 clip| PAD["replicate pad 到 32 倍数<br/>联合 encode → 逐帧 DPT → 裁回"]
+ TYPE -->|离线长视频| BUF["stream buffered<br/>N=16,K=4,逆深度 cross-fade"]
+ TYPE -->|在线长视频| UNBUF["stream unbuffered<br/>C=16,跨帧块 FIFO KV"]
+ PAD --> Q["q:[T,H,W]"] 
+ BUF --> Q
+ UNBUF --> Q
+ Q --> FOCAL{"f_px 是否已提供?"}
+ FOCAL -->|是| SKIP["跳过 FoV 网络"]
+ FOCAL -->|否| EST["FoV:S/16 ≤512 短边<br/>逐帧角度 → 中位数 → f_px"]
+ SKIP --> Z["Z=f_px/(W·q)"]
+ EST --> Z
+ Z --> OUT["depth / inverse_depth / focallength_px<br/>点云化前裁天空与无效深度"]
+ style UNBUF fill:#ede9fe,stroke:#8b5cf6,color:#312e81
+ style Z fill:#dcfce7,stroke:#22c55e,color:#14532d</div>
+<p class="small">两张图的分界也是可信度分界:上图是论文训练配方;下图逐行对应发布推理代码。不能把训练 Mermaid 当作仓库可执行流程。</p>
+</section>
+
+<section id="s11"><h2><span class="num">11</span>⚙️ 工程实现细节(源码级)</h2>
+<p>以下 <code>model.py</code> 指 <code>src/depth_pro_2/model.py</code>,<code>encoder.py/decoder.py/fov.py</code> 指 <code>src/depth_pro_2/network/</code> 下文件;行号来自 2026-11-23 抓取的官方 main 快照。仓库有 56 个 ZIP 条目,含 PyTorch、CLI、Core ML 导出和 Mac demo,<strong>不含训练或评测代码</strong>(<code>README.md:13</code>)。</p>
+<h3>11.1 API 契约、精度与权重加载</h3>
+<table><tr><th>实现点</th><th>源码事实</th><th>工程影响</th></tr><tr><td>输入</td><td><code>transform</code> 只收 RGB uint8 <code>(H,W,3)</code>,转 float32、ImageNet 归一化;<code>infer</code> 收 <code>(3,H,W)</code> 或 <code>(T,3,H,W)</code></td><td>OpenCV BGR 必须先转 RGB;无关照片不能为了 batch 而拼成 clip(<code>model.py:192-209,280-322</code>)</td></tr><tr><td>尺寸</td><td>底/右 replicate padding 到 32 倍数,再裁回原大小</td><td>无需将原图 resize 到固定方形;主点/焦距变换仍由调用方负责(<code>model.py:271-278</code>)</td></tr><tr><td>解码</td><td>encoder 输出 4 个 tap 后,Python 循环逐帧调用共享 decoder;head 输入 <code>.float()</code></td><td>节省跨帧 decoder 激活,但逐帧 kernel launch;并非 T 路独立权重(<code>model.py:248-269</code>)</td></tr><tr><td>dtype</td><td>CUDA/MPS 默认 bf16 autocast;CPU fp32;可选 fp16/fp32</td><td>论文数值是 bf16;3090 上换 fp16 是待验证适配,而非同精度复现(<code>model.py:137-189</code>)</td></tr><tr><td>权重</td><td>优先 <code>./checkpoints/&lt;name&gt;</code>,否则 torch hub cache;<code>torch.load(weights_only=True,mmap=True)</code>,不支持 mmap 时回退</td><td>大权重避免一次无必要 CPU 全读;下载缓存可复用(<code>model.py:43-74</code>)</td></tr><tr><td>依赖</td><td>Python ≥3.11,PyTorch ≥2.7,timm ≥1.0.27 且 &lt;1.1,av ≥14.1;Core ML 工具钉 9.0</td><td>与 vggt_human 老 conda env 共存时应建独立环境,不能直接假定兼容(<code>pyproject.toml:6-20</code>)</td></tr></table>
+<h3>11.2 KV-cache 的实际显存项</h3>
+<div class="equation">$$M_{KV}\approx \sum_{\ell\in\mathcal C}\left[2A(P+CN)d_h\cdot b\right]+C\cdot n_{cf}\cdot P D\cdot b,\qquad N=\frac{H'}16\frac{W'}16.\tag{式 9}$$</div>
+<p>第一项是每跨帧块 K/V 两个张量;$A$ 为头数,$d_h$ 为头维,$b$ 为每元素字节数;第二项是 prefix ring。每个块在首帧就按满窗分配,不是随帧数逐渐 realloc(<code>encoder.py:86-124</code>)。所以 unbuffered 的显存随 $C\cdot HW$ 线性增长,但注意力计算还包含当前 $N$ 个 query 对 $CN$ 个 key 的乘积;buffered full cross-attention 则随 $(N_{frames}N)^2$ 增长。不要把“KV-cache 恒定窗口”误说成“总计算只随视频长度恒定”——视频总长决定调用次数,窗口决定每次成本。</p>
+<h3>11.3 论文—代码一致性与未开源边界</h3>
+<table><tr><th>主题</th><th>论文</th><th>源码核验</th><th>结论</th></tr><tr><td>模型族</td><td>Table 1:S/B/L/H+</td><td><code>model.py:91-132</code> 配置逐项一致</td><td>一致;preset 名 H 为 <code>depthpro2-h</code></td></tr><tr><td>跨帧注意力</td><td>交替帧内/跨帧,无帧序编码</td><td>拼接 patch + prefix 均值;无 temporal RoPE</td><td>一致(<code>encoder.py:196-215,231-252</code>)</td></tr><tr><td>原生分辨率</td><td>不缩放,输出全尺寸</td><td>仅边缘填充至 32 倍数后裁回</td><td>一致(<code>model.py:271-278</code>)</td></tr><tr><td>视频默认</td><td>$N=16,K=4,C=16$</td><td><code>DEFAULT_WINDOW=16</code>,<code>DEFAULT_OVERLAP=4</code></td><td>一致</td></tr><tr><td>训练/评测</td><td>四项损失、19 源、完整基准</td><td>仓库无对应实现</td><td><strong>不可验证/不可直接复现</strong>,只能引用论文</td></tr></table>
+<h3>11.4 输出与落地坑</h3>
+<ul><li><code>infer()</code> 返回 <code>inverse_depth</code>、<code>depth</code>、<code>focallength_px</code>;模型禁用了 FoV 且没传焦距时,后两者为 <code>None</code>,不是 0(<code>model.py:280-322</code>)。</li><li>官方 NPZ 才是原始米制深度;16-bit PNG 存的是按某个深度范围量化的逆深度,不能当米制数组。视频量化范围取首帧,后更近的物体会饱和(<code>README.md:28-48</code>)。</li><li>同 clip 共享一个焦距;如果输入是变焦视频、混剪或多个相机,把整段当一个 clip 不符合假设。裁剪/缩放图像时,$f_{px}$ 和主点必须同步换算。</li><li>深度是 z 坐标;反投影默认可用图像中心主点,已有标定则用真实 $(c_x,c_y)$。天空可能为 inf 或数公里,必须先裁剪有效范围(<code>README.md:42-48</code>)。</li><li>官方默认权重 H+ 3.5GB,FoV 另 94MB;S/B/L 为 97MB/386MB/1.3GB。磁盘大小不是运行时显存,显存还包括激活、注意力、DPT 和 allocator cache。</li></ul>
+</section>
+<section id="s12"><h2><span class="num">12</span>实验结果与资源账</h2>
+<p>主实验使用 H+，统一喂入每个序列前 50 帧；单目方法独立处理各帧，视频方法按各自官方窗口运行。米制 $\delta_1$ 表示 $\max(\hat Z/Z,Z/\hat Z)&lt;1.25$ 的有效像素比例；Boundary F1 衡量深度不连续边界；Jitter 衡量同一跟踪点的对数深度残差如何跨帧变化，数值乘 $10^2$、越低越好。三种指标不可互相替代。</p>
+<div class="equation">$$e_k(i)=\log\hat Z_i(p_k(i))-\log Z_i(p_k(i)),\qquad \operatorname{Jitter}_k=\operatorname{mean}_i\left|e_k(i+1)-e_k(i)\right|.\tag{式 10}$$</div>
+<h3>12.1 零样本精度:不是“每项都第一”,而是三类指标同时领先</h3>
+<div class="scroll"><table><tr><th>证据</th><th>协议</th><th>H+ 结果</th><th>读法</th></tr><tr><td>Table 3(video)</td><td>KITTI / Sintel / Spring / DyDToF,米制 $\delta_1$,GT 焦距 / 预测焦距</td><td>98.1/97.2;51.2/41.4;51.7/45.0;86.2/94.8;平均 rank 1.0/1.2</td><td class="best">两种焦距条件下平均排名均第一;单看 Sintel 等单项仍有更强基线,不宣称逐数据集全胜</td></tr><tr><td>Table 4(b)</td><td>50 帧视频,Sintel / Spring / DyDToF Boundary F1</td><td class="best">43.4 / 16.8 / 34.4;平均 rank 1.3</td><td>InfiniDepth 的 Sintel 为 44.8,更高;H+ 的优势是三集合综合,而非该项绝对最高</td></tr><tr><td>Table 5</td><td>同一视频只做一组 scale/shift 对齐,沿 GT 点轨迹算 Jitter ×100</td><td class="best">Sintel 1.39,Spring 0.86,平均 rank 1.5</td><td>$\pi^3$ 为 2.13/1.04,VDA-L 为 2.55/0.88;不能把这个数值当作深度误差百分比</td></tr><tr><td>Table 6</td><td>六个照片数据集,FoV $\delta_{25}$</td><td class="best">DDDP 95.0;FiveK 89.0;PPR10K 80.2;RAISE 97.2;SPAQ 86.0;ZOOM 84.5;均值 88.6</td><td>焦距相对误差 &lt;25% 的图像比例,不是深度 $\delta_1$</td></tr></table></div>
+<p>评测协议的隐蔽影响:Boundary F1 和相对 $\delta_1$ 会<strong>逐帧</strong>拟合逆深度 scale/shift,而 Jitter 和 TAE 只对整个视频拟合一组,以保留跨帧尺度漂移。故 F1 高并不证明米制尺度正确,预测焦距的 Table 3 才包含 FoV 误差(附录 F.2–F.4)。</p>
+<h3>12.2 下游应用:把深度接入同一个冻结渲染器</h3>
+<p>RealBokeh 的 220 个测试场景以 $f/22$ 图像为输入,预测米制逆深度驱动固定 BokehMe,与真实 $f/2$ 照片比较;所有方法在 $2000\times1500$ 渲染,不做逐图深度重归一化或拟合。H+ 的 PSNR 23.95 dB、SSIM 0.858、LPIPS 0.291、Boundary LPIPS 0.476、DISTS 0.215,五项均优于表中基线(Table 18)。</p>
+<div class="scroll"><table><tr><th>深度来源</th><th>推理分辨率</th><th>PSNR↑</th><th>SSIM↑</th><th>LPIPS↓</th><th>Boundary LPIPS↓</th></tr><tr><td>DA3-NGL</td><td>$504\times378$</td><td>23.44</td><td>0.848</td><td>0.306</td><td>0.505</td></tr><tr><td>Depth Pro</td><td>$1536\times1536$</td><td>23.20</td><td>0.838</td><td>0.319</td><td>0.530</td></tr><tr class="best"><td>Depth Pro 2-H+</td><td>$2000\times1500$</td><td>23.95</td><td>0.858</td><td>0.291</td><td>0.476</td></tr></table></div>
+<p>相对 504×378 的 DA3-NGL,H+ 提升 0.51 dB(原文写作 0.50 dB,属末位舍入差),LPIPS 与 Boundary LPIPS 分别下降 $(0.306-0.291)/0.306=4.90\%$、$(0.505-0.476)/0.505=5.74\%$。该测试只评估单帧散景效用;Figure 8 的视频为定性展示,不提供视频渲染量化结论。新视角合成则固定 Tiled MPI 渲染器,在 DIS5K 高分辨率图上定性检查细杆、胡须、栏杆和链条(Figure 9),不能据此宣称 NVS 的 PSNR SOTA。</p>
+<h3>12.3 资源账 A:32 帧一次性联合推理(Table 13)</h3>
+<p>同一 Spring 32 帧 clip、B200、bf16、eager PyTorch;单帧方法只计时前 8 帧。下表为 Depth Pro 2 家族,参数量含 23.5M FoV,计时也包含每次 FoV 估计。与 §12.4 的流式协议不同。</p>
+<div class="scroll"><table><tr><th>模型</th><th>参数(M)</th><th>VGA FPS / GiB</th><th>720p FPS / GiB</th><th>1080p FPS / GiB</th><th>4K FPS / GiB</th></tr><tr><td>S</td><td>48</td><td>347.0 / 1.9</td><td>143.9 / 3.8</td><td>44.8 / 8.0</td><td>3.6 / 31.9</td></tr><tr><td>B</td><td>120</td><td>269.7 / 2.6</td><td>82.5 / 6.6</td><td>23.6 / 14.0</td><td>1.8 / 64.8</td></tr><tr><td>L</td><td>357</td><td>150.1 / 4.0</td><td>33.7 / 10.6</td><td>9.1 / 21.7</td><td>0.7 / 82.6</td></tr><tr><td>H+</td><td>896</td><td>95.9 / 8.3</td><td>20.2 / 16.3</td><td class="fail">5.3 / 29.5</td><td class="fail">0.4 / 114.6</td></tr></table></div>
+<p>H+ 1080p 的 <strong>29.5 GiB 已超过 RTX 3090 的 24GB 物理显存</strong>;不能承诺默认 H+ 32 帧联合推理可跑。这里的 GiB 是 PyTorch caching allocator 的峰值 reserved memory,包含权重及 allocator cache,不是单纯张量大小(附录 B.4)。</p>
+<h3>12.4 资源账 B:默认流式与长视频(E.3/F.5)</h3>
+<div class="scroll"><table><tr><th>配置</th><th>输入与焦距</th><th>性能与显存</th><th>质量</th><th>用途</th></tr><tr><td>Buffered,$N=16,K=4$</td><td>H+,720p,GT 焦距</td><td>21.7 FPS;10.0 GiB</td><td>metric $\delta_1$ 99.2%;Jitter 0.291</td><td>长视频质量/显存折中;每窗实际完成 12 帧</td></tr><tr><td>Unbuffered,$C=16$</td><td>H+,720p,GT 焦距</td><td>44 ms/帧;10.6 GiB</td><td>metric $\delta_1$ 99.1%;Boundary F1 57.1;Jitter 0.300</td><td>到帧即出;约 22.7 FPS 是 $1/0.044$ 的换算,不另作实测值</td></tr><tr><td>Unbuffered,$C=32$</td><td>H+,720p,GT 焦距</td><td>62 ms;13.7 GiB</td><td>Jitter 0.289</td><td>再扩窗只换很小稳定性收益</td></tr><tr><td>Full 300 帧联合</td><td>H+,720p,GT 焦距</td><td class="fail">3.5 FPS;151.5 GiB</td><td>Jitter 0.279</td><td>质量上界,不是常规部署配置</td></tr><tr><td>Unbuffered,$C=16$</td><td>S / H+,1080p,GT 焦距</td><td>53 / 8 FPS</td><td>正文只报告吞吐</td><td>Figure 12;S/B 1080p 达 30 FPS,H+ 不适合 30 FPS 相机无丢帧实时</td></tr></table></div>
+<p>Figure 12 的统一协议:B200、PyTorch eager、无 compile、cuDNN attention、backbone/decoder bf16、head fp32、给定焦距且不计 FoV;20 次计时取中位数、2 次预热,整配置三次独立运行再取中位数。Buffered 吞吐明确为 $(N-K)/t_{clip}$;unbuffered 的“延迟”假定 GPU 空闲,若吞吐不足 30 FPS,相机帧只能排队或丢弃(附录 F.5)。</p>
+<div class="callout warn"><h4>本机性能结论</h4><p><strong>尚未在 RTX 3090 上运行模型。</strong>上述全部 FPS、毫秒和 GiB 都来自论文 B200 测试。3090 的 bf16 attention 路径、PyTorch 2.7+ 兼容和实际显存均需单独测量;将 B200 数字按算力线性折算没有依据。<span class="uncertain">【待核实】S/B 在 3090 上的可行窗口、分辨率与吞吐。</span></p></div>
+</section>
+
+<section id="s13"><h2><span class="num">13</span>消融与受控实验</h2>
+<p>Table 19 的基线 A1 是 <strong>ViT-L、8 GPU、100K steps</strong>,三种子均值;其他条件只训练一次。以下列出相对 A1 的差值,不是各变体原始分数。A1 在 Waymo/ARKitScenes 的 metric $\delta_1$ 为 $91.1\pm0.6/77.0\pm3.8$,relative $\delta_1$ 为 $92.8\pm0.1/97.9\pm0.1$,DynamicReplica Boundary F1/Jitter 为 $50.2\pm0.1/0.36\pm0.01$。Jitter 同样乘 $10^2$。</p>
+<div class="scroll"><table><tr><th>编号</th><th>唯一改变</th><th>Δ metric δ1<br>Waymo / ARKit</th><th>Δ relative δ1<br>Waymo / ARKit</th><th>Δ F1</th><th>Δ Jitter</th><th>机制结论</th></tr><tr><td>B1</td><td>S,128 GPU</td><td>−7.4 / −11.9</td><td>−3.0 / −3.9</td><td>−11.7</td><td>+0.09</td><td>小模型省资源,但边界与稳定性代价明确</td></tr><tr><td>B3</td><td>L,128 GPU</td><td>+2.8 / −0.4</td><td>+1.7 / +0.8</td><td>+5.8</td><td>−0.11</td><td>同 L 扩 batch 16× 多数指标获益;不能把增益全归容量</td></tr><tr><td>B4</td><td>H+,128 GPU</td><td>+4.3 / +15.4</td><td>+3.0 / +1.3</td><td>+7.5</td><td>−0.12</td><td>最终质量由大模型、大 batch 与数据共同贡献</td></tr><tr><td>D1</td><td>增加真实数据</td><td>+0.2 / +14.3</td><td>+0.5 / +0.7</td><td class="fail">−1.2</td><td>+0.03</td><td>传感器 GT 提升尺度准确度,却会污染遮挡边界</td></tr><tr><td>D2</td><td>只用合成数据</td><td>−5.5 / −12.3</td><td>−3.0 / −0.5</td><td>+0.4</td><td>−0.01</td><td>边界略锐不等于泛化更好</td></tr><tr><td>D4</td><td>去掉内部数据</td><td>+3.2 / <span class="fail">−45.2</span></td><td>+2.0 / −0.8</td><td>+4.7</td><td>−0.07</td><td>内部数据对未见 ARKitScenes 泛化重要;其余指标改善不能遮蔽这一风险</td></tr><tr><td>E2</td><td>方形、原生尺度 crop</td><td class="fail">−46.6 / −16.2</td><td>−1.1 / −0.2</td><td>−2.1</td><td>+0.06</td><td>多样长宽比/FoV 是米制尺度学习条件,而非只是数据增强</td></tr><tr><td>H1</td><td>DINOv2 替代 DINOv3</td><td>−0.2 / −12.8</td><td>+0.1 / −0.4</td><td>−0.5</td><td>−0.01</td><td>Jitter 微好不抵米制泛化损失</td></tr><tr><td>H2</td><td>冻结 DINOv3</td><td>−13.1 / −29.4</td><td>−4.4 / −6.7</td><td>−7.0</td><td>+0.33</td><td>通用视觉特征不能直接冻结成最佳几何编码器</td></tr><tr><td>I1</td><td>去掉 $\mathcal L_{mvc}$</td><td>+0.9 / +1.2</td><td>+0.4 / +0.1</td><td>+0.1</td><td class="fail">+0.05</td><td>mvc 主要买时序稳定,不保证同时提高逐帧精度</td></tr><tr><td>I2</td><td>Depth Pro 六尺度一阶边界损失</td><td>+0.8 / +1.2</td><td>−0.1 / +0.2</td><td>−3.5</td><td>+0.03</td><td>多尺度数量不是决定因素</td></tr><tr><td>I4</td><td>预测置信度加权逆深度损失</td><td>+1.4 / +1.1</td><td>+0.4 / 0.0</td><td class="fail">−6.8</td><td>+0.07</td><td>置信度可能让模型逃避最难的遮挡边界</td></tr></table></div>
+<h3>13.1 因果证据:随机断开跨帧注意力</h3>
+<p>H+ 在 32 帧 DynamicReplica 上随机断开帧对注意力,各跨帧块共享同一 dropout 图样,重复三次。此处是<strong>推理时干预</strong>,不是训练时 attention dropout。</p>
+<div class="scroll"><table><tr><th>断开连接比例</th><th>metric δ1↑</th><th>relative δ1↑</th><th>Boundary F1↑</th><th>Jitter↓(×100)</th></tr><tr class="best"><td>0%</td><td>98.9</td><td>98.9</td><td>57.7</td><td>0.24</td></tr><tr><td>20%</td><td>98.9±0.1</td><td>98.9±0.1</td><td>57.7±0.1</td><td>0.28±0.01</td></tr><tr><td>40%</td><td>98.9±0.1</td><td>98.9±0.1</td><td>57.5±0.1</td><td>0.33±0.02</td></tr><tr><td>60%</td><td>98.9±0.1</td><td>98.9±0.1</td><td>57.3±0.1</td><td>0.47±0.01</td></tr><tr><td>80%</td><td>98.9±0.1</td><td>98.9±0.1</td><td>56.7±0.1</td><td>0.76±0.02</td></tr><tr class="fail"><td>100%</td><td>98.1</td><td>99.0</td><td>53.4</td><td>0.84</td></tr></table></div>
+<p>Jitter 从 0.24 单调升至 0.84,而 metric $\delta_1$ 到全断开才明显下降,直接支持“跨帧注意力主要负责稳深”的解释。F1 最终降 4.3 点,说明其他帧还提供被遮挡边界的上下文;不能只把它视作 temporal smoother(Table 20)。</p>
+<h3>13.2 分辨率不是免费的资源旋钮</h3>
+<div class="scroll"><table><tr><th>输入短边</th><th>Waymo metric δ1</th><th>ARKit metric δ1</th><th>DynamicReplica F1</th><th>Jitter↓</th></tr><tr><td>360</td><td>94.3</td><td>90.4</td><td class="fail">24.1</td><td>0.33</td></tr><tr><td>540</td><td>95.0</td><td>91.3</td><td>38.0</td><td>0.28</td></tr><tr><td>720</td><td>95.0</td><td>92.5</td><td>57.7</td><td>0.24</td></tr><tr class="best"><td>Native</td><td>95.4</td><td>92.4</td><td>57.7</td><td>0.24</td></tr></table></div>
+<p>DynamicReplica 的 native 恰为 720,Waymo 为 886/1280,ARKitScenes 为 1440。故 720→native 的 F1 不再上升不代表分辨率普遍饱和,而是该边界指标所在数据集已到 720。360→720 使 F1 从 24.1 到 57.7,支持 OOM 时先缩窗口/换型号、最后缩分辨率(Table 21)。</p>
+<h3>13.3 默认窗口与独立 FoV 的证据</h3>
+<ul><li>Buffered 无重叠时,$N=1\to64$ 将 Jitter 从 0.860 降至 0.280,F1 从 53.5 升至 58.0;8 帧已获得超过 85% 的 Jitter 降幅。$N=64$ 后趋平,默认 16 是吞吐、显存与稳定性的折中,而非“越长越好”。</li><li>Unbuffered 的 Jitter 在 $C=16$ 为 0.300,$C=32$ 为 0.289;每多缓存一帧约增加 1.14 ms 和 0.19 GiB(H+、720p、B200)。默认 $C=16$ 与代码一致。</li><li>FoV 使用冻结 S encoder + 1.9M head 仅 74.5% $\delta_{25}$,头扩至 15.1M 也仅 78.8%;冻结 H+ 为 86.5%,独立端到端 ViT-S 为 88.6%(Table 23)。独立模型是精度选择,不只是工程解耦。</li><li>FoV 输入短边 384/512/768/1024 对应 86.9/88.6/87.3/84.9%;官方不上采样小图,是因为 PPR10K 与 iBims 上采样方向相反(+5.6/−6.0 点),不能写成所有输入都应统一放大。</li></ul>
+</section>
+<section id="s14"><h2><span class="num">14</span>🔄 同类方法对比分析</h2>
+<p>先按<strong>输出契约</strong>分组:Depth Pro 2、MoGe-3 是单目几何估计;DA3、VGGT/VGGT-$\Omega$ 是多视角空间恢复;Fast3R 则是论文 Table 13 未纳入的前馈多视角点图方法。它们可以共享 backbone 与训练数据,却不能仅凭一张深度图判定谁“重建更好”。</p>
+<h3>14.1 固定维度横向对比</h3>
+<div class="scroll"><table><tr><th>方法</th><th>年份</th><th>输入假设</th><th>场景表示</th><th>监督信号</th><th>训练数据</th><th>训练时长</th><th>推理耗时</th><th>显存</th><th>关键指标</th><th>开源</th></tr><tr class="best"><td>Depth Pro 2-H+</td><td>2026</td><td>单图/同视频 1–32 帧训练;长视频分窗/缓存;共享焦距</td><td>逐帧米制 z-depth + $f_{px}$;无 pose/point map</td><td>metric/SSI/MGE + GT pose 的 MVC</td><td>19 源,含未公开内部数据</td><td>未披露;128×B200,100K steps</td><td>32 帧 1080p 5.3 FPS;流式 8 FPS(B200)</td><td>32 帧 1080p 29.5 GiB;720p C16 10.6 GiB(B200)</td><td>Sintel/Spring Jitter 1.39/0.86;FoV δ25 88.6%</td><td>推理+权重;训练/评测无;非商业科研许可</td></tr><tr><td><a href="3D-20251113-Depth-Anything-3.html">Depth Anything 3</a></td><td>2025</td><td>任意视图,位姿可选;静态多视角为主</td><td>每视图 depth + ray,可解析相机/点图</td><td>GT + teacher 伪深度;depth-ray 单目标</td><td>主模型 22 源;另 teacher/metric 数据配方</td><td>128×H100,200K steps;wall-clock 未披露</td><td>DA3-NGL 32 帧 1080p 1.0 FPS(B200,Table 13)</td><td>同配置 114.6 GiB;非流式预算</td><td>本文 Table 3 视频 KITTI/Sintel pred δ1 95.7/25.8</td><td>推理+权重;训练无;许可随规格而异</td></tr><tr><td><a href="3D-20260720-MoGe-3.html">MoGe-3-G</a></td><td>2026</td><td>单张开放域图像;无跨帧信息</td><td>米制 affine-invariant 点图/深度 + 法向/mask,稀疏体素细化</td><td>合成+真实混合;refiner 只用合成监督</td><td>17 合成(refine)+8 真实(base)</td><td>16×A100;总时长未披露</td><td>单帧 1080p 3.3 FPS(B200,Table 13)</td><td>单帧 1080p 15.2 GiB(B200)</td><td>单图 Sintel/Spring F1 37.1/9.5;700² K=3 为 121 ms(另一协议)</td><td>训练/推理代码与权重</td></tr><tr><td><a href="3D-20250314-VGGT.html">VGGT-1B</a></td><td>2025</td><td>一张到多张同场景图像,联合 full attention</td><td>相机、深度、点图、跟踪;多任务</td><td>相机/深度/点图/跟踪联合监督</td><td>混合真实/合成;详见库内笔记</td><td>—</td><td>32 帧 1080p 0.9 FPS(B200,Table 13)</td><td>同配置 68.0 GiB</td><td>本文视频 Boundary F1:Sintel/Spring/DyDToF 12.2/4.7/8.1</td><td>代码与权重</td></tr><tr><td><a href="3D-20260514-VGGT-Omega.html">VGGT-$\Omega$-1B</a></td><td>2026</td><td>任意视图;扩展动态场景与长序列</td><td>统一 dense head + 相机/几何;register attention</td><td>15× 监督数据 + 18M 无标注视频自监督</td><td>库内笔记所列 4M 序列级监督与视频</td><td>—</td><td>32 帧 1080p 1.8 FPS(B200,Table 13)</td><td>同配置 36.0 GiB;不可与训练省显存 70% 混用</td><td>本文视频 Sintel/Spring F1 10.8/4.9;位姿是其额外能力</td><td>1B 代码与权重;10B 未开源</td></tr><tr><td>Fast3R</td><td>2025</td><td>多视图一次前馈,面向大规模无序集合</td><td>各视图 point map,Transformer 联合推断</td><td>多视图点图回归监督</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—;本文未测,不搬异协议数值</td><td>代码与权重</td></tr></table></div>
+<p class="small">“—”表示本次核验材料没有可直接对齐的值,而非零成本。Table 13 的跨方法耗时使用相同 Spring clip 与 B200,但 Depth Pro 2 含 FoV、单帧方法只处理 8 帧,InfiniDepth 又排除 MoGe-2 reference;这里只选没有这些额外口径歧义的模型。Fast3R 是<strong>本文 baseline 之外</strong>的补充方法,其监督细节需回到原论文进一步拆解,不能用 DA3 笔记的二手概述充当数值依据。</p>
+<h3>14.2 机制层面的选型结论</h3>
+<div class="grid grid-2"><div class="card"><h4>vs Depth Anything 3:深度锐度 ≠ 世界空间恢复</h4><p>DA3 的 depth-ray 把相机光线与深度分解,能从任意视图恢复视觉空间;Depth Pro 2 只给逐帧 z-depth 和共享焦距,没有外参。DA3-NGL 在本文 32 帧 1080p 下需 114.6 GiB,H+ 为 29.5 GiB,机制原因是两者都对多帧 token 做联合注意力,但 DA3 还承担统一几何解码、模型也更大。<strong>要位姿/点图选 DA3,要高分辨率米制视频深度选 DP2。</strong></p></div><div class="card"><h4>vs VGGT / VGGT-$\Omega$:通用多任务 vs 专门深度</h4><p>VGGT 的多任务头服务位姿、点图、跟踪,适合作为 3D pipeline 前端;DP2 删除这些任务,把全部容量集中在原生分辨率深度与视频一致性。VGGT-$\Omega$ 的 register attention 主要解决训练规模化,不能自动换来高分辨率遮挡边界。若已有 COLMAP/VGGT 位姿,DP2 是互补深度源而非替换。</p></div><div class="card"><h4>vs MoGe-3:跨帧先验 vs 单帧细几何精炼</h4><p>MoGe-3 用自引导稀疏体素 refiner 修复单图细结构,不需要视频,适合任意单张照片和可复现训练;DP2 的细边界来自原生分辨率 DPT 与跨帧证据,时序稳定是额外收益。它俩的输出语义也不完全相同,不能把 MoGe 的点图/法向优势写成 DP2 已具备。</p></div><div class="card"><h4>vs Fast3R:点图并行推断 vs 深度状态流</h4><p>Fast3R 代表把无序多视图直接映射为点图的前馈路线,优势是省掉迭代 SfM;DP2 则用固定窗口与逐层 KV 状态控制长视频成本。前者天然更接近统一场景坐标,后者更易插入已有 RGB-D/深度监督模块;若需要跨窗口全局一致性,DP2 仍须 BA、位姿图或外部对齐。</p></div></div>
+<h3>14.3 与 DINOv3、InfiniDepth 及 3DGS 的关系</h3>
+<ul><li><a href="3D-20250813-DINOv3.html">DINOv3</a> 是初始化与 block 来源,不是深度方法。DP2 的新增工作主要在 token 组织、深度解码、焦距尺度与视频监督;H2 冻结 backbone 全指标退化说明“拿现成 DINOv3 特征”远不等于复现 DP2。</li><li>InfiniDepth 代表任意分辨率隐式深度,单帧 Sintel F1 44.8 高于 DP2 的 43.4,却在 Jitter 上以 7.66 对 1.39 落后。它证明“单帧空间细节”和“跨帧稳定”确实是不同维度,不能用单张边缘特写决定视频模型选型。</li><li><a href="3D-20261014-InfiniSplat-v2.html">InfiniSplat v2</a> 一类“冻结几何 + 学 3DGS 属性”的方法需要统一几何与跨视角约束。DP2 可补深度先验,却不输出 Gaussian 的位置协方差、颜色、不透明度或相机;把它当 3DGS 初始化器还需要位姿、融合与属性学习。</li></ul>
+<h3>14.4 演进定位表</h3>
+<div class="scroll"><table><tr><th>范式</th><th>代表方法</th><th>核心先验</th><th>局限</th></tr><tr><td>单图米制深度</td><td>Depth Pro → MoGe-2/3</td><td>焦距/相机模型 + 大规模单目监督</td><td>逐帧尺度与遮挡边界可能漂移</td></tr><tr><td>视频生成/时序先验</td><td>DepthCrafter → Video Depth Anything</td><td>视频扩散或长时窗口提供时序连续性</td><td>分辨率、推理成本、尺度对齐与窗口衔接</td></tr><tr><td>前馈统一空间重建</td><td>Fast3R → <a href="3D-20250314-VGGT.html">VGGT</a> → <a href="3D-20251113-Depth-Anything-3.html">DA3</a></td><td>多视图联合推理,直接回归几何与相机</td><td>全注意力显存;并非所有输出都保留原生薄结构</td></tr><tr><td>规模化动态几何</td><td><a href="3D-20260514-VGGT-Omega.html">VGGT-$\Omega$</a></td><td>register 降训练成本 + 监督/自监督 scaling</td><td>大模型与数据成本,非专门针对深度锐度</td></tr><tr class="best"><td>原生分辨率多帧深度</td><td><strong>Depth Pro 2</strong></td><td>预训练 ViT 的帧内/跨帧交替 + GT 位姿一致性训练 + 窗口状态</td><td>无位姿/统一世界坐标;焦距与窗口假设;训练闭源</td></tr></table></div>
+</section>
+
+<section id="s15"><h2><span class="num">15</span>🎯 应用场景与落地适配性</h2>
+<h3>15.1 对 vggt_human:适合做辅助几何,不适合替代 3DMM</h3>
+<div class="mermaid">flowchart LR
+ RGB["同机位/已同步 RGB 帧"] --> DP2["Depth Pro 2<br/>q + 共享 f_px"] --> Z["逐帧米制 z-depth"]
+ CAL["COLMAP / VGGT / 标定<br/>R,t,K,c_x,c_y"] --> ALIGN["位姿约束下的点云/重投影"]
+ Z --> ALIGN
+ SAM["SAM3 person/track mask"] --> SPLIT["逐人/场景深度切片"]
+ Z --> SPLIT --> ALIGN
+ ALIGN --> SCENE["scene_gs 初始化/深度 regularizer"]
+ ALIGN --> BODY["body_gs 辅助先验<br/>非刚性需 mask/形变约束"]
+ MHR["MHR 532 id + 235 exp<br/>657 landmarks"] --> HEAD["head_gs 独立拟合"]
+ Z -.仅作粗先验/滤波.-> HEAD
+ style DP2 fill:#ede9fe,stroke:#8b5cf6,color:#312e81
+ style MHR fill:#dcfce7,stroke:#22c55e,color:#14532d</div>
+<p class="small"><strong>图12</strong> 建议接入方式:保留原有相机与 3DMM 主线,DP2 只提供深度证据。虚线表示弱先验,不应直接用人脸单目深度覆盖 MHR 几何。</p>
+<div class="scroll"><table><tr><th>模块</th><th>可承担的角色</th><th>不能直接承担的角色</th><th>建议验收</th></tr><tr><td>scene_gs</td><td>静态背景初始深度、sky/无效区过滤、depth loss</td><td>跨镜头统一尺度/位姿</td><td>用 COLMAP 稀疏点比较 log-depth 残差与边界漏深</td></tr><tr><td>body_gs</td><td>逐 track 身体深度先验、前后层次和遮挡检查</td><td>规范人体空间、关节形变、跨帧身份关联</td><td>先按 SAM3 track 切片;检查手脚轮廓与衣褶是否漂移</td></tr><tr><td>head_gs / MHR</td><td>粗深度范围、明显坏帧排除</td><td>532 维 identity、235 维 expression、657 点对齐</td><td>保留 ExpTracker/MHR 主约束;不得用 DP2 噪声替代 landmark</td></tr><tr><td>位姿/同步</td><td>有标定时跳过 FoV,减少尺度不确定性</td><td>估计外参、同步多相机、解决变焦</td><td>变焦/数字防抖片段先切段;统一相机坐标后再融合</td></tr></table></div>
+<p><strong>动态人体的关键限制:</strong>$\mathcal L_{mvc}$ 训练时用 GT warp 深度差 &gt;2% 的 mask 排除动态区域,说明训练并未把非刚性人体硬解释为静态场景。推理时跨帧注意力仍可能借到其他帧的人体信息,但遮挡、手势与宽松衣物是否改善需实测,不能从静态合成数据的 Jitter 外推。</p>
+<h3>15.2 RTX 3090 验证阶梯:先小模型与窗口,后分辨率</h3>
+<div class="scroll"><table><tr><th>阶梯</th><th>实验设置</th><th>记录内容</th><th>通过/回退条件</th></tr><tr><td>0. 环境与许可</td><td>独立 Python ≥3.11 env;PyTorch ≥2.7,timm ≥1.0.27,&lt;1.1;确认非商业科研用途</td><td>GPU 驱动、PyTorch/CUDA、权重 license、下载哈希</td><td>依赖冲突则不污染 vggt_human 原 env;商业目标则停止直接使用</td></tr><tr><td>1. 数值烟测</td><td>S,单图与 $T=2$,固定焦距;bf16 优先,必要时 fp16 对照</td><td>输出形状、有限值比例、$Z=f/(Wq)$ 一致性、FoV 是否跳过</td><td>有 NaN/inf 只检查预期天空;其他区域异常则排查 dtype/kernel</td></tr><tr><td>2. 流式显存</td><td>S→B,720p;unbuffered $C=8\to16$,再 buffered $N=8,K=2\to N=16,K=4$</td><td><code>max_memory_reserved</code>、每帧 ms、$(N-K)/t_{clip}$ FPS、cache 分配</td><td>预留 2–3GB 工程余量;OOM 先缩 C/N,不立即 resize</td></tr><tr><td>3. 1080p 与质量</td><td>只提升通过阶梯 2 的型号;native 与短边 720 对照</td><td>显存/延迟、头发/手指/衣物的 F1 代理、跟踪点 log-depth Jitter</td><td>若边界明显退化,优先回小模型原生分辨率,而非大模型低分辨率</td></tr><tr><td>4. vggt_human 小样本</td><td>20–50 帧固定机位片段;GT/标定焦距;静态背景与人体 track 分开</td><td>与 COLMAP 深度 scale 残差、跨帧尺度漂移、mask 边缘、3DGS 深度残差</td><td>先作为 regularizer 做 A/B;不通过则不进入统一点云初始化</td></tr></table></div>
+<p class="small"><span class="uncertain">【待核实】</span>上述是实验方案,不是已执行的 3090 结果。由于训练/评测代码未发布,Jitter 的点轨迹构建与官方 Boundary F1 需要自行复刻或替代,报告时必须注明本地协议。</p>
+<h3>15.3 最小集成边界与成本</h3>
+<ul><li><strong>优先走 tensor API:</strong><code>infer()</code> 返回 <code>inverse_depth/depth/focallength_px</code>,便于保留原始 float 深度;不要先写 16-bit PNG 再读回做几何。</li><li><strong>显式传标定:</strong>把 crop/resize 后的 $f_{px}$ 传入,既跳过 FoV,又避免每段焦距不一致;主点另由反投影模块保存。</li><li><strong>逐段建 stream:</strong>同尺寸、同相机、同视频才复用状态;<code>flush()</code> 后不应继续当新视频会话。</li><li><strong>mask 先行:</strong>按 SAM3 track 处理人体与场景,天空/反射/透明/无效深度独立标记;跨帧共享不能修复错误 ID。</li><li><strong>训练成本不可忽略:</strong>19 源含内部数据、128×B200 配方且无训练代码,完整复训不是当前现实路径。可先做冻结推理验证;任何微调还应遵守模型衍生物的非商业限制。</li></ul>
+</section>
+<section id="s16"><h2><span class="num">16</span>可改进方向分析</h2>
+<p>以下按方法、数据与评估、工程实用性展开。“问题”均有论文或代码证据;“建议”是本笔记的分析,不代表作者已有实现。</p>
+<div class="card" style="border-left:4px solid var(--red)"><h4>[高优先级] ① 没有位姿和跨窗口世界坐标,长视频不等于全局重建(方法)</h4><p><b>问题与证据:</b>发布接口只返回 <code>inverse_depth/depth/focallength_px</code>(<code>model.py:280-322</code>);<code>streaming.py</code> 仅在窗口重叠区 cross-fade,缓存也只有固定 $C$ 帧。共享焦距可以稳定尺度,却不能解出 $R,t$,更不能保证隔数百帧重回同一位置时一致。<b>改进建议:</b>保留外部 SLAM/BA 位姿,将 DP2 深度作为带置信度的稠密因子;对回环片段做全局逆深度校正,并输出每段尺度/状态元数据。<span class="uncertain">【推测】</span>这比直接拼接逐帧点云更可能减少长序列漂移,需以轨迹与重投影实验验证。</p></div>
+<div class="card" style="border-left:4px solid var(--red)"><h4>[高优先级] ② 单焦距硬假设无法覆盖变焦与有效视场变化(方法/工程)</h4><p><b>问题与证据:</b>视频把 FoV 角度逐维取中位数后只算一个 <code>f_px</code>(<code>fov.py:159-169</code>);<code>DepthStream</code> 满首窗后固定该值,<code>flush()</code> 不重置(<code>streaming.py:109-132</code>)。光学变焦、动态数字防抖、不同 crop 的混剪均可能改变有效焦距。式3表明焦距误差会等比例进入所有米制深度。<b>改进建议:</b>接入每帧标定/变焦元数据;无元数据时检测 FoV 突变并自动切段,或把焦距作为带时间平滑先验的逐帧变量联合估计,而非全段一个中位数。</p></div>
+<div class="card" style="border-left:4px solid var(--red)"><h4>[高优先级] ③ 训练和评测闭源,阻止完整复现与人体领域适配(工程/数据)</h4><p><b>问题与证据:</b>README 明示“不包含 training or evaluation code”(<code>README.md:13</code>);19 源还含内部数据,完整配方需 128×B200、100K steps。论文虽提供损失定义,但采样帧对、loss switch、trim 实现和评测脚本无法从仓库核实。<b>改进建议:</b>作者至少发布确定性评测、训练配置与数据清单;使用者先开放小规模微调/蒸馏验证,而非复刻全集。对我们的落地,应优先做冻结模型 A/B 与轻量 adapter,不把“复训 DP2”列为前置依赖。</p></div>
+<div class="card" style="border-left:4px solid var(--orange)"><h4>[中优先级] ④ 置换等变不是时间因果先验,开局与遮挡重现已弱化(方法)</h4><p><b>问题与证据:</b>跨帧 RoPE 只有二维坐标,不编码帧号(<code>encoder.py:146-159,238-251</code>);cached 分支的历史 K/V 是旧上下文下的表示,不被新帧重算(<code>encoder.py:71-124</code>)。因此模型本身不显式理解运动方向、速度或长期物体持久性;直播开局没有足够历史,README 也说明首帧较不稳。<b>改进建议:</b>增加轻量时间差编码或运动/轨迹 token,并在 cache 中保存可重写的低层特征与不确定性;以反向视频、遮挡重现和镜头切换单独做压力测试。</p></div>
+<div class="card" style="border-left:4px solid var(--orange)"><h4>[中优先级] ⑤ 固定窗口联合注意力缺少原生稀疏拓扑,资源压力转向用户(工程)</h4><p><b>问题与证据:</b>离线跨帧块将所有 patch reshape 为 $[1,Thw,D]$(<code>encoder.py:206-215</code>),H+ 在 32 帧 1080p 达 29.5 GiB(Table 13);在线 cache 首帧就按满窗分配(<code>encoder.py:86-124</code>)。E.3 又显示长窗收益在 $N=64/C=32$ 才饱和。<b>改进建议:</b>用图像对应或低成本光流引导 top-k attention、空间分层 token 与动态 cache;解码器可批处理 $T$ 帧以减少 Python 循环的 launch。先报告质量—显存曲线,不能只压缩 token 后宣称等价。</p></div>
+<div class="card" style="border-left:4px solid var(--orange)"><h4>[中优先级] ⑥ 真实传感器 GT 提高深度精度却损害边界(数据与评估)</h4><p><b>问题与证据:</b>D1 增加真实数据使 ARKit metric $\delta_1$ +14.3,却令 Boundary F1 −1.2、Jitter +0.03;D2 只用合成数据使边界 +0.4 但多个米制精度显著下降(Table 19)。这揭示了监督标签的“尺度准确”和“边界准确”并非同一来源。<b>改进建议:</b>真实传感器数据只监督内部可靠区,遮挡带由高质量合成/人工边界标签监督;按到遮挡边界的距离分桶训练与报告,而非在整图上用一个数据源统一施加所有损失。</p></div>
+<div class="card" style="border-left:4px solid var(--orange)"><h4>[中优先级] ⑦ 公开指标对动态人体、变焦与感知不确定性覆盖不足(数据与评估)</h4><p><b>问题与证据:</b>Jitter 只在有高质量 GT flow 的合成 Sintel/Spring/DynamicReplica 上计算;长视频结论来自 300 帧 DynamicReplica。训练 mvc 还用 &gt;2% GT warp 差异剔除动态/遮挡,说明动态非刚性不是其一致性监督的强项。<b>改进建议:</b>增加真实多人视频的点轨迹、镜头变焦、头发/手指细结构与长时重现测试;同时预测像素不确定度并检查校准,使下游可拒绝错误深度。<span class="uncertain">【待核实】</span>DP2 在人体 track 上的收益与失效模式需要独立基准。</p></div>
+<div class="card" style="border-left:4px solid var(--yellow)"><h4>[低优先级] ⑧ 输出契约和会话状态容易误用(工程)</h4><p><b>问题与证据:</b>z-depth 不是欧氏距离;16-bit PNG 是按范围量化的逆深度,NPZ 才是原始米制深度(<code>README.md:28-48</code>)。<code>flush()</code> 后最近帧与焦距仍保留,换视频必须新建 stream(<code>README.md:128-130</code>)。<b>改进建议:</b>封装带单位、坐标系、主点、有效 mask、clip/camera ID 的 <code>DepthFrame</code>;会话结束提供真正 reset;量化 PNG 同步写 JSON sidecar,避免后续 3D 模块把可视化当测量值。</p></div>
+<h3>16.1 优先级总览与最关键三点</h3>
+<div class="scroll"><table><tr><th>优先级</th><th>条目</th><th>先做什么</th></tr><tr><td>[高]</td><td>① 无全局位姿;② 单焦距假设;③ 训练/评测闭源</td><td>明确任务边界与许可;外部标定/位姿;先做冻结推理复现链</td></tr><tr><td>[中]</td><td>④ 时间先验弱;⑤ 联合注意力成本;⑥ 真实 GT 边界冲突;⑦ 动态人体评估不足</td><td>补压力测试与数据分桶,再考虑稀疏注意力/时间状态改造</td></tr><tr><td>[低]</td><td>⑧ 单位与会话状态误用</td><td>工程 wrapper 与元数据校验,可立即完成</td></tr></table></div>
+<div class="callout key"><h4>本笔记认为最关键的三点</h4><ol><li><strong>不要把“稳定视频深度”误用为“统一世界坐标重建”。</strong>位姿与全局回环必须外接。</li><li><strong>把焦距当一等几何变量。</strong>有标定就传入,变焦就切段,否则深度再锐也没有可靠米制尺度。</li><li><strong>先建立自己的动态人体评测,再谈微调。</strong>训练与评测闭源且非商业许可,盲目复训的成本和法律风险都高。</li></ol></div>
+</section>
+
+<section id="s17"><h2><span class="num">17</span>总结与演进定位</h2>
+<p class="lead"><strong>Depth Pro 2 的本质不是“又一个更大的单目深度模型”,而是把多帧信息注入高分辨率逐帧预测的专用几何系统。</strong>前 $1/3$ 块保留单帧 DINOv3 特征,后 $2/3$ 块以 token 拼接共享跨帧证据;DPT 恢复细边界,FoV 分支恢复米制尺度,GT 位姿只参与训练期的 MVC 监督。部署时再用 buffered 重叠融合或 unbuffered KV-cache 覆盖长视频。</p>
+<div class="grid grid-3"><div class="card"><h4>真正解决的事</h4><p>在同一 50 帧零样本协议下,H+ 同时取得米制精度、边界 F1 与 Jitter 的最佳平均排名;推理时断开跨帧连接令 Jitter 单调恶化,提供了超出可视化的机制证据。</p></div><div class="card"><h4>没有解决的事</h4><p>不外输相机位姿、点对应、法向、统一世界点图或 3DGS;长窗只提高局部时序稳定,不消除全局重建漂移。动态人体上的实际收益尚无独立量化。</p></div><div class="card"><h4>对我们的合理位置</h4><p>在 vggt_human 中作为 scene/body 的辅助深度先验与 regularizer,保留 COLMAP/VGGT 位姿和 MHR 人脸主线。先 S/B + 标定焦距 + 小窗口做 3090 A/B,再决定是否值得扩大。</p></div></div>
+<p>从 Depth Pro 的单图米制深度,到 VGGT/DA3 的通用多视图几何,再到 Depth Pro 2 的原生分辨率多帧深度,演进并非简单“任务越来越大”,而是出现一次有意的<strong>任务收窄与表示专门化</strong>:牺牲位姿/跟踪等通用输出,把模型容量、监督与推理状态集中用于深度锐度、米制尺度和时序稳定。它因此更适合与通用几何前端组合,而不是取而代之。</p>
+<div class="callout warn"><h4>最终复现与使用边界</h4><p>本笔记核验了 arXiv v1 正文/附录与官方 main 推理源码;没有运行模型,没有 3090 性能数据,也没有复现训练或官方评测。代码与权重许可不同:权重、微调及其他模型衍生物仅允许非商业科研和学术开发;若进入产品,必须另行确认授权。</p></div>
+</section>
+
+<section id="s18"><h2><span class="num">18</span>👥 研究团队与 🔗 资源链接</h2>
+<h3>18.1 团队与来源</h3>
+<p>论文作者依次为 <strong>Peiyun Hu、Marko Mihajlovic、Lyndon Duong、Lahav Lipson、Wei Dong、Amaël Delaunoy、Stephan R. Richter、Vladlen Koltun</strong>,机构为 Apple。arXiv 分类 cs.CV、cs.LG,当前核验版本为 <strong>2611.26603v1(2026-11-19)</strong>;abs comments 未给会议信息,因此不添加会议 badge。实现基于 timm 与 DINOv3,官方另提供 Core ML 导出和 Apple silicon Mac 示例。</p>
+<h3>18.2 一手资源</h3>
+<div class="scroll"><table><tr><th>资源</th><th>链接</th><th>用途/边界</th></tr><tr><td>论文</td><td><a href="https://arxiv.org/abs/2611.26603" target="_blank">arXiv abs</a> · <a href="https://arxiv.org/html/2611.26603v1" target="_blank">HTML v1</a> · <a href="https://arxiv.org/pdf/2611.26603" target="_blank">PDF</a></td><td>方法、训练配方、完整实验与评测协议</td></tr><tr><td>代码</td><td><a href="https://github.com/apple-aiml-research/ml-depth-pro-2" target="_blank">apple-aiml-research/ml-depth-pro-2</a></td><td>PyTorch 推理、CLI、Core ML 导出;无训练/评测代码</td></tr><tr><td>项目主页</td><td><a href="https://apple-aiml-research.github.io/ml-depth-pro-2/" target="_blank">Depth Pro 2 project</a></td><td>官方展示与论文/代码/模型入口</td></tr><tr><td>模型</td><td><a href="https://huggingface.co/apple/DepthPro2" target="_blank">PyTorch 权重</a> · <a href="https://huggingface.co/apple/DepthPro2-coreml/" target="_blank">Core ML 模型</a></td><td>S/B/L/H+ 与共享 FoV;使用时阅读模型许可</td></tr><tr><td>许可</td><td><a href="https://github.com/apple-aiml-research/ml-depth-pro-2/blob/main/LICENSE" target="_blank">代码 LICENSE</a> · <a href="https://github.com/apple-aiml-research/ml-depth-pro-2/blob/main/LICENSE_MODEL" target="_blank">模型 LICENSE_MODEL</a></td><td>代码与权重分开授权;模型限非商业科研/学术开发</td></tr></table></div>
+<h3>18.3 库内延伸阅读</h3>
+<ul><li><a href="3D-20250813-DINOv3.html">DINOv3</a>: backbone 与预训练特征来源;注意 DP2 需要端到端微调。</li><li><a href="3D-20251113-Depth-Anything-3.html">Depth Anything 3</a>: depth-ray 统一任意视图视觉空间,适合与本文比较输出契约。</li><li><a href="3D-20250314-VGGT.html">VGGT</a> 与 <a href="3D-20260514-VGGT-Omega.html">VGGT-$\Omega$</a>: 通用多任务前馈几何及规模化路线。</li><li><a href="3D-20260720-MoGe-3.html">MoGe-3</a>: 单图自引导稀疏体素细化,代表另一条细几何路线。</li><li><a href="3D-20261014-InfiniSplat-v2.html">InfiniSplat v2</a>: 冻结几何后学习 3DGS 属性,帮助判断深度前端与 Gaussian 后端的分界。</li></ul>
+<h3>18.4 引用</h3>
+<pre><code>@article{DepthPro2:2026:arxiv,
+  title   = {Depth Pro 2: Sharp and Temporally Consistent Metric Monocular Depth},
+  author  = {Peiyun Hu and Marko Mihajlovic and Lyndon Duong and Lahav Lipson and Wei Dong and Ama\"{e}l Delaunoy and Stephan R. Richter and Vladlen Koltun},
+  journal = {arXiv preprint arXiv:2611.26603},
+  year    = {2026},
+  url     = {https://arxiv.org/abs/2611.26603}
+}</code></pre>
+<p class="small">来源:官方 README Citation;HTML 中的 <code>\"</code> 是 BibTeX 的 LaTeX 转义,不是作者姓名的额外字符。</p>
+</section>
+</div>
+<div class="footer">📝 阅读笔记 · 生成于 2026-11-23 · 领域:单目米制深度 / 视频几何 / 前馈重建</div>
+<script>mermaid.initialize({startOnLoad:true,theme:'default',flowchart:{curve:'basis',useMaxWidth:true}});</script>
+</body></html>
