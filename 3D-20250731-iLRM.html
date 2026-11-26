@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>iLRM:把前馈 3D 重建改成"每层一次梯度步",用紧凑视点 token 打掉二次复杂度</title>
+<script>MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}}</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+
+<style>
+:root{
+  --bg:#0f1419; --panel:#1a2029; --panel2:#222a36; --accent:#60a5fa; --accent2:#a78bfa;
+  --green:#34d399; --orange:#fb923c; --red:#f87171; --yellow:#fbbf24; --code-bg:#0d1117;
+  --text:#e6edf3; --text-dim:#9aa4b2; --border:#2d3748; --tag-bg:#252f3d;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;line-height:1.7;font-size:16px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px 80px}
+.hero{background:linear-gradient(135deg,#0c1828 0%,#16243a 45%,#1e2d4a 100%);border-bottom:3px solid var(--accent);padding:56px 0 44px;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 85% 15%,rgba(96,165,250,.18),transparent 55%),radial-gradient(circle at 10% 90%,rgba(167,139,250,.14),transparent 50%)}
+.hero .inner{max-width:1080px;margin:0 auto;padding:0 24px;position:relative;z-index:1}
+.badge{display:inline-block;background:rgba(96,165,250,.15);color:var(--accent);border:1px solid rgba(96,165,250,.4);padding:5px 14px;border-radius:20px;font-size:13px;font-weight:600;margin-bottom:18px}
+h1{font-size:30px;font-weight:800;letter-spacing:-.5px;margin-bottom:10px;line-height:1.25}
+.subtitle{color:var(--text-dim);font-size:17px;margin-bottom:20px}
+.authors{color:#c2cad6;font-size:14px;margin-bottom:8px}
+.org{color:var(--accent);font-size:14px;margin-bottom:22px}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+.links a{display:inline-block;background:var(--panel);color:var(--text);border:1px solid var(--border);padding:7px 15px;border-radius:8px;font-size:14px;text-decoration:none;transition:.2s}
+.links a:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-1px)}
+.toc{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px 28px;margin:28px 0}
+.toc h3{font-size:14px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px}
+.toc ol{columns:2;column-gap:40px;padding-left:20px}
+.toc li{margin-bottom:5px;break-inside:avoid}
+.toc a{color:#a9b4c0;text-decoration:none;font-size:14.5px}
+.toc a:hover{color:var(--accent)}
+.section{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:30px 32px;margin:24px 0}
+.section h2{font-size:22px;font-weight:700;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+.num{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#0f1419;border-radius:8px;font-size:15px;font-weight:800;flex-shrink:0}
+.section h3{font-size:17px;font-weight:600;color:#d4dbe6;margin:22px 0 12px;padding-left:12px;border-left:3px solid var(--accent)}
+.section h4{font-size:15px;font-weight:600;color:var(--accent2);margin:16px 0 8px}
+p{margin-bottom:12px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin:18px 0}
+.card{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:18px}
+.card h4{margin-top:0}
+.callout{background:var(--panel2);border-left:4px solid var(--accent);border-radius:8px;padding:14px 18px;margin:16px 0}
+.callout.key{border-left-color:var(--accent)}
+.callout.warn{border-left-color:var(--orange)}
+.callout.tip{border-left-color:var(--green)}
+.callout.red{border-left-color:var(--red)}
+.callout b{color:var(--accent)}
+.callout.warn b{color:var(--orange)}
+.callout.tip b{color:var(--green)}
+.callout.red b{color:var(--red)}
+.equation{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px 20px;margin:14px 0;overflow-x:auto;position:relative}
+.equation .tag{float:right;color:var(--text-dim);font-size:13px;margin-top:4px}
+.stat-row{display:flex;gap:14px;margin:18px 0;flex-wrap:wrap}
+.stat{flex:1;min-width:120px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:16px;text-align:center}
+.stat .v{font-size:26px;font-weight:800;color:var(--accent)}
+.stat .l{font-size:12.5px;color:var(--text-dim);margin-top:3px}
+.tag-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.tag{background:var(--tag-bg);border:1px solid var(--border);color:#b8c2d0;padding:3px 10px;border-radius:14px;font-size:12.5px}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+th{background:var(--panel2);color:#cfd6e0;text-align:left;padding:9px 11px;border-bottom:2px solid var(--border);font-weight:600}
+td{padding:8px 11px;border-bottom:1px solid var(--border);color:#c2cad6}
+tr.best{background:rgba(52,211,153,.10);font-weight:600}
+tr.best td{color:#a7f3d0}
+tr.fail{background:rgba(248,113,113,.08)}
+tr.fail td{color:#fca5a5}
+.mermaid{background:#f8fafc;border-radius:10px;padding:20px;margin:16px 0;text-align:center}
+.figure{margin:18px 0;text-align:center}
+.figure img{max-width:100%;border-radius:10px;border:1px solid var(--border)}
+.figure .caption{font-size:13px;color:var(--text-dim);margin-top:8px;text-align:left;background:var(--panel2);padding:10px 14px;border-radius:8px;border-left:3px solid var(--accent)}
+code{background:var(--code-bg);color:#c9d1d9;padding:1.5px 6px;border-radius:4px;font-family:'SF Mono',Consolas,monospace;font-size:13px}
+pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:14px;overflow-x:auto;font-size:13px;line-height:1.5}
+pre code{background:none;padding:0}
+ul,ol{padding-left:22px;margin-bottom:12px}
+li{margin-bottom:6px}
+.refs{font-size:13px;color:var(--text-dim)}
+.refs a{color:var(--accent);text-decoration:none}
+.refs a:hover{text-decoration:underline}
+.footer{text-align:center;color:var(--text-dim);font-size:13px;padding:40px 0 0;border-top:1px solid var(--border);margin-top:40px}
+.note{font-size:13.5px;color:var(--text-dim);background:var(--code-bg);border-radius:8px;padding:12px 16px;margin:12px 0;border-left:3px solid var(--accent2)}
+.uncertain{display:inline-block;background:rgba(251,191,36,.12);border-left:3px solid var(--yellow);color:#fcd34d;padding:2px 8px;border-radius:4px;font-size:13.5px}
+.hdiag{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap;margin:16px 0}
+.hbox{flex:1;min-width:150px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;text-align:center}
+.hbox b{color:var(--accent);display:block;margin-bottom:4px;font-size:14px}
+.hbox small{color:var(--text-dim);font-size:12px}
+.harrow{align-self:center;color:var(--accent2);font-size:20px;font-weight:700}
+@media(max-width:760px){.grid-2,.grid-3{grid-template-columns:1fr}.toc ol{columns:1}.hero{padding:36px 0 28px}h1{font-size:24px}}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="inner">
+    <span class="badge">arXiv 2507.23277 · 2025-07-31(v1) / 2026-05-31(v3) · 📊 deep · 迭代精修 · 可扩展性</span>
+    <h1>iLRM:把前馈 3D 重建改成"每层一次梯度步",用紧凑视点 token 打掉全注意力的二次复杂度</h1>
+    <div class="subtitle">iLRM: An Iterative Large 3D Reconstruction Model</div>
+    <div class="authors">Gyeongjin Kang<sup>1</sup> · Seungtae Nam<sup>2</sup> · Seungkwon Yang<sup>2</sup> · Xiangyu Sun<sup>1</sup> · Sameh Khamis<sup>3</sup> · Abdelrahman Mohamed<sup>4</sup> · Eunbyung Park<sup>2</sup></div>
+    <div class="org">① 成均馆大学(Sungkyunkwan University) · ② 延世大学(Yonsei University) · ③ Rembrand · ④ Meta</div>
+    <div class="links">
+      <a href="https://arxiv.org/abs/2507.23277" target="_blank">📄 arXiv abs</a>
+      <a href="https://arxiv.org/html/2507.23277v3" target="_blank">🌐 HTML 全文(v3)</a>
+      <a href="https://gynjn.github.io/iLRM/" target="_blank">🌐 项目主页</a>
+      <a href="https://github.com/Gynjn/iLRM" target="_blank">💻 GitHub</a>
+      <a href="https://huggingface.co/Gynjn/iLRM/tree/main" target="_blank">🤗 权重</a>
+    </div>
+    <div class="note" style="margin-top:16px">⚠️ abs 页 <code>comments</code> 只有 <b>"Project page: this https URL"</b>,<b>无会议信息</b> → 按库规范<b>不加会议 badge</b>。但作者仓库 README 的 BibTeX 写的是 <code>booktitle={Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition}, pages={37332--37342}, year={2026}</code>(即 CVPR 2026),<b>与 abs 页不一致,标记【待核实】</b>(2026-11-26 查证)。<br>
+    ✅ <b>代码已开源且分两个分支</b>:<code>main</code>(2 视图全分辨率基线,含 <code>re10k_2view.ckpt</code>)与 <code>wide</code>(32 视图 540×960 宽覆盖,含 <code>ilrm_undistort_dl3dv.pt</code>)——<b>论文里的 token uplifting 只在 <code>wide</code> 分支</b>,mini-batch cross-attention <b>两个分支都没有</b>。§11 的每条结论都标了 <code>file:line</code>。</div>
+  </div>
+</div>
+
+<div class="wrap">
+
+<nav class="toc">
+  <h3>目录</h3>
+  <ol>
+    <li><a href="#s1">论文概要与核心贡献</a></li>
+    <li><a href="#s2">研究背景与动机:三个失败模式</a></li>
+    <li><a href="#s3">算法总体框架与符号表</a></li>
+    <li><a href="#s4">模块①:双路 tokenization</a></li>
+    <li><a href="#s5">模块②:两阶段注意力 update block</a></li>
+    <li><a href="#s6">模块③:token uplifting(k=2)</a></li>
+    <li><a href="#s7">模块④:mini-batch cross-attention</a></li>
+    <li><a href="#s8">模块⑤:高斯解码头与射线反投影</a></li>
+    <li><a href="#s9">损失函数总表</a></li>
+    <li><a href="#s10">训练与推理流程</a></li>
+    <li><a href="#s11">⚙️ 工程实现细节(源码级)</a></li>
+    <li><a href="#s12">实验结果</a></li>
+    <li><a href="#s13">消融实验</a></li>
+    <li><a href="#s14">🔄 同类方法对比分析</a></li>
+    <li><a href="#s15">🎯 应用场景与落地适配性</a></li>
+    <li><a href="#s16">可改进方向分析</a></li>
+    <li><a href="#s17">总结与演进定位</a></li>
+    <li><a href="#s18">👥 研究团队与 🔗 资源链接</a></li>
+  </ol>
+</nav>
+
+<!-- =================== 1 =================== -->
+<section class="section" id="s1">
+<h2><span class="num">1</span>论文概要与核心贡献</h2>
+<p><b>一句话概括:</b>现有前馈高斯重建把「多视角图像 token → 像素对齐高斯」当成一次序列到序列的映射,代价随「视图数 × 分辨率」平方爆炸;而逐场景 3D-GS 优化之所以质量高,是因为它<b>反复渲染、度量误差、再修正</b>。iLRM 把这个环搬进前馈网络:<b>把场景先压成一组紧凑的 viewpoint token</b>(只由相机射线决定、与图像分辨率脱钩),再让这组 token 在 <b>12 个 update layer</b> 里一遍遍与高分辨率图像 token 做 cross-attention,<b>每层相当于一次"证据条件化的梯度步"</b>,最后一次性解码成高斯。</p>
+
+<div class="callout key">
+<b>核心贡献一句话:</b>把 <b>$O(N^2(hw)^2)$</b> 的全注意力,先用「视点 token 降分辨率」压到 <b>$O(N^2(hw)^2/4)$</b>,再用「逐视图 cross-attn + 视点间 self-attn」拆成 <b>$O(N(hw)^2/4 + N^2(hw)^2/16)$</b>;16 视图 256² 输入下相对算力 <b>1 : 1 : 0.25 : 0.08</b>(§3.2、Fig. 2)。换来的是 DL3DV <b>24 视图 PSNR 27.38、显存 2.01 GB、0.123 s</b>(DepthSplat 同设置 22.37 dB / 12.39 GB / 0.371 s,Table 3),以及 <b>256 视图仍能跑</b>(20.92 s,Long-LRM 直接 OOM,Table 13)。
+</div>
+
+<div class="stat-row">
+  <div class="stat"><div class="v">31.57 dB</div><div class="l">RE10K,8 视图 (8,H,F)(Table 1);<b>同表等输入 2 视图为 28.65 dB</b></div></div>
+  <div class="stat"><div class="v">6.2×</div><div class="l">DL3DV 24 视图显存反差:2.01 GB vs DepthSplat 12.39 GB(Table 3,本笔记所算)</div></div>
+  <div class="stat"><div class="v">0.53 s ↔ 8 min</div><div class="l">32 视图 540×960:24.30 dB vs 逐场景 3D-GS 30k 迭代 24.43 dB(Table 5)</div></div>
+  <div class="stat"><div class="v">39.0 GB</div><div class="l">(8,H,F) 训练显存(quarter CA);baseline 62.5 GB(Table 6,H100、无梯度检查点、batch 16)</div></div>
+</div>
+
+<div class="figure">
+  <img src="images/2507.23277/teaser.jpg" loading="lazy" alt="iLRM teaser: 第 6/8/10/12 层的渲染逐步变清晰,下方为视角嵌入经 Update 块迭代后被 3D-GS Head 解码">
+  <div class="caption"><b>图1</b>(论文 Figure 1,取自官方仓库 <code>assets/teaser.jpg</code>;arXiv HTML 里该图的 <code>&lt;img&gt;</code> 为空,是视频拼版)**「逐层变清晰」的直观证据。**上排是同一场景在第 6 / 8 / 10 / 12 层的渲染结果:第 6 层还是一团噪声点,第 10 层结构已成立,第 12 层出现清晰的玻璃幕墙与草地。下排是信息流:<b>视角嵌入(纯几何)→ 每层被多视角图像「读」一次 → 3D-GS Head 一次性解码</b>。这张图是全文论点的全部浓缩——网络不是在「变换特征」,而是在「修正一个正在收敛的场景」。</div>
+</div>
+
+<h3>论文自述的三条核心原则(Abstract)</h3>
+<div class="grid-3">
+  <div class="card"><h4>① 解耦 (Decoupling)</h4><p>场景表示不再由输入像素网格决定。viewpoint token 的分辨率 $H^v\times W^v$ <b>与输入图像分辨率 $H\times W$ 无关</b>,于是高斯数量可以独立于图像分辨率调节(§3.1、Table 16)。</p></div>
+  <div class="card"><h4>② 两阶段注意力 (Two-stage)</h4><p>把「全视图 × 全 token」的全局注意力拆成<b>逐视图 cross-attn</b>(只用自己那张图)+<b>视点间 self-attn</b>(在低分辨率空间里做全局交换)。前者线性于视图数,后者只在紧凑空间里平方。</p></div>
+  <div class="card"><h4>③ 每层注入高分辨率 (HR injection)</h4><p>self-attn 只在紧凑 token 上做,但 <b>cross-attn 的 key/value 始终是全分辨率图像 token</b>,并用 token uplifting 把低分辨率 query 展开,避免「低分辨率表示 + 高分辨率细节」之间的矛盾。</p></div>
+</div>
+
+<div class="callout warn">
+<b>读表须知(本笔记的判断,非论文原话):</b>Table 1 里 iLRM 的 (4,H,F) / (8,H,F) 行是<b>用更多视图换质量</b>——基线的 25.89 / 26.39 / 27.47 dB 都是 <b>2 视图</b>结果,而 iLRM 那两行是 4 / 8 视图。<b>严格等输入的比较是同表的 (2,F,F) 行:28.65 dB</b>(+1.18 vs DepthSplat、+0.55 vs GS-LRM),这才是「同条件更强」的证据;而 (8,H,F) 的 31.57 dB 应读作「<b>在同等甚至更少耗时下,能吃下 4 倍视图</b>」的可扩展性主张(0.028 s vs 基线 0.047–0.101 s)。两类结论不要混着引用。
+</div>
+</section>
+
+<!-- =================== 2 =================== -->
+<section class="section" id="s2">
+<h2><span class="num">2</span>研究背景与动机:三个失败模式</h2>
+<p>论文的动机不是「效果不够好」,而是三个可以写进复杂度公式的<b>具体失败模式</b>:</p>
+
+<div class="grid-3">
+  <div class="card"><h4>失败模式 1:高斯数量被像素数绑架</h4><p>像素对齐模型(pixelSplat / MVSplat / GS-LRM)对每个输入像素出一个高斯,<b>高斯数 = $V\times H\times W$</b>。论文举的例子:1K 分辨率 × 200 视图 → <b>2 亿</b>个高斯,而已有研究表明该量级场景 <b>~50 万</b>个高斯就够(§1)。多出来的全是冗余。</p></div>
+  <div class="card"><h4>失败模式 2:跨视图交互的二次复杂度</h4><p>GS-LRM 对<b>所有视图的所有图像 token</b> 做全注意力 → $O(N^2(hw)^2)$;MVSplat / DepthSplat 为每个视图构代价体,同样随视图数线性叠加。视图数一涨,显存与时延同时爆(Table 3:DepthSplat 24 视图 12.39 GB,12 视图 512×960 直接 OOM)。</p></div>
+  <div class="card"><h4>失败模式 3:一次性生成,没有反馈</h4><p>前馈模型本质是 one-shot 生成器:一次前向定生死。而 3D-GS 之所以强,是因为它<b>反复「渲染 → 量误差 → 更新」</b>。前馈模型缺的正是这个<b>闭环</b>——注意,缺的不是容量,而是「允许修正」的结构。</p></div>
+</div>
+
+<h3>核心洞察:把「层数」重新解释为「优化步数」</h3>
+<p>论文没有去实现一个真的可微渲染闭环(那要每层渲染,代价极高,相关工作是 G3R / Gen-Den,见 §2.1),而是做了一个<b>结构同构</b>的替换:标准 self-attention 是 $S^{(l)}=S^{(l-1)}+f(S^{(l-1)})$(只看自己);iLRM 是 <b>$V^{(l)}=V^{(l-1)}+F(V^{(l-1)},S)$</b>,其中图像 token $S$ <b>固定不变</b>、每层重新参与——形式上就是</p>
+<div class="equation">
+$$V^{(l)}\approx V^{(l-1)}-\eta\nabla_{V}\mathcal{E}(V^{(l-1)};S)$$
+<span class="tag">(式 A,论文 §3.2 "Interpretation")</span>
+</div>
+<p>$\mathcal{E}$ 是一个隐式目标函数(不显式定义)。<b>关键差别在于梯度从哪来</b>:真优化用渲染误差反传,iLRM 用「网络学出来的修正量」。所以它是<b>梯度步的类比,不是梯度步本身</b>——论文自己也在 §2.1 明确把「利用真实梯度」列为未来方向。</p>
+
+<div class="figure">
+  <img src="images/2507.23277/fig2_eff_attn.jpg" loading="lazy" alt="四种架构的复杂度对比:全注意力、解耦、视点降分辨率、cross+self 两阶段">
+  <div class="caption"><b>图2</b>(论文 Figure 2)<b>四个面板就是整篇论文的算力账。</b>(a) GS-LRM 式:高分辨率图像 token 与高分辨率视点 token 全对全,<b>$O(N^2(hw)^2)$</b>;(b) 解耦:视点 token 独立出来,但仍是全对全;(c) 再把视点 token 分辨率降一半($N/2\times N/2$ 查询),代价降到 <b>$1/4$</b>;(d) 最终形态:<b>逐视图 cross-attn</b>(只和自己那张图,复杂度线性于 $N$)+ <b>视点间 self-attn</b>(在降到 1/4 的紧凑空间里)。16 视图、256²、patch 8 时四者相对算力 <b>1 : 1 : 0.25 : 0.08</b>(§3.2 原文)。</div>
+</div>
+
+<h3>作者的三个隐含假设,以及它们在什么条件下失效</h3>
+<table>
+  <tr><th>假设</th><th>依据</th><th>失效条件</th></tr>
+  <tr><td>紧凑 viewpoint token + 固定证据 $S$ 足以逼近梯度下降</td><td>§3.2 的 Interpretation 与 Fig. 8 的注意力可视化(层越深,attended token 越对准几何对应区)</td><td>证据本身有歧义时(弱纹理、镜面、遮挡)没有「误差信号」可依,只是学到了一个更强的先验;论文未做这类专门分析</td></tr>
+  <tr><td>相机位姿准确且场景静态</td><td>§5 Limitations 明写</td><td>位姿有平移扰动时 PSNR 掉幅明显:std=0.005 时 24.30 → <b>21.49</b>(-2.81 dB,Table 12)</td></tr>
+  <tr><td>渲染监督够用,不需要显式几何监督</td><td>§5 自述「recovered geometry may be less accurate than explicit geometry-supervised methods」</td><td>需要度量深度的下游任务;论文只能用 MoGe-2 伪深度做<b>间接</b>评估(Table 9)</td></tr>
+</table>
+
+<div class="callout">
+<b>与 ReSplat 的分野(库内兄弟笔记 <a href="3D-20251009-ReSplat.html">ReSplat</a>):</b>ReSplat 也做「迭代精修」,但它的反馈信号是<b>真渲染出来的 RGB 误差</b>(每轮渲染 → 比较 → 更新高斯),代价是要真渲染;而 iLRM 的反馈信号是<b>图像 token 本身</b>(每层 cross-attn 读一次原图),<b>全程不渲染</b>。前者更接近真优化、后者更快——这正是 iLRM 能把 32 视图压到 0.53 s 的原因,也是它几何精度不如显式方法的原因。
+</div>
+</section>
+
+<!-- =================== 3 =================== -->
+<section class="section" id="s3">
+<h2><span class="num">3</span>算法总体框架与符号表</h2>
+
+<h3>3.1 输入输出定义</h3>
+<p>给定 $N$ 个已标定视图 $\{(C_i,I_i)\}_{i=1}^N$,学一个 $f_\theta$ 直接输出 3D 高斯集合:</p>
+<div class="equation">
+$$f_{\theta}:\{({C}_{i},I_{i})\}_{i=1}^{N}\mapsto\{({\mu}_{k},\alpha_{k},{\Sigma}_{k},{c}_{k})\}^{H^{v}W^{v}N}_{k=1}$$
+<span class="tag">(式 1)</span>
+</div>
+<p>注意上标 <b>$H^vW^vN$</b>:高斯总数 = 视图数 × <b>视点分辨率</b>的像素数。论文特意强调(<b>斜体为原文强调</b>)「<b><i>they do not correspond to the resolution of the input images</i></b>」——这是与像素对齐范式的根本区别。</p>
+
+<h3>3.2 符号表</h3>
+<table>
+  <tr><th>符号</th><th>含义</th><th>取值 / 形状</th></tr>
+  <tr><td>$N$</td><td>输入视图数</td><td>2 / 4 / 8 / 16 / 24 / 32 / 40 / 48(Table 1–5);极端测试到 256(Table 13)</td></tr>
+  <tr><td>$H,W$</td><td>输入图像分辨率</td><td>256×256(RE10K/ACID)、256×448、512×960、540×960(DL3DV)</td></tr>
+  <tr><td>$H^v,W^v$</td><td>视点 token 网格分辨率</td><td>$=H/2$ 与 $W/2$("H" 配置)或 $H/4$ 与 $W/4$("Q" 配置,Table 16)</td></tr>
+  <tr><td>$p$</td><td>patch 边长</td><td>8</td></tr>
+  <tr><td>$d$</td><td>隐藏维</td><td>768</td></tr>
+  <tr><td>$S_i$</td><td>第 $i$ 个视图的图像 token</td><td>$\mathbb{R}^{HW/p^2\times d}$,256² 时 $=1024\times768$</td></tr>
+  <tr><td>$V_i^{(l)}$</td><td>第 $i$ 个视点在第 $l$ 层的 token</td><td>$\mathbb{R}^{H^vW^v/p^2\times d}$,256²/2 时 $=256\times768$</td></tr>
+  <tr><td>$L$</td><td>update layer 数</td><td><b>12</b>(每层 = 1 cross + 1 self);代码里 <code>num_layers</code>=24 指 24 个 transformer block</td></tr>
+  <tr><td>$k$</td><td>token uplifting 展开倍率</td><td>2</td></tr>
+  <tr><td>$L_v,L_i$</td><td>视点 / 图像 token 长度</td><td>附录 E 的算例:$L_v=256$,$L_i=1024$</td></tr>
+  <tr><td>$\lambda$</td><td>感知损失权重</td><td>0.5(式 5;但公开代码里是 0.05,见 §11.5)</td></tr>
+  <tr><td>$\mu,\alpha,\Sigma,c$</td><td>高斯位置 / 不透明度 / 协方差 / 颜色</td><td>由 16 维输出解码,见 §8</td></tr>
+</table>
+
+<h3>3.3 总体数据流</h3>
+<div class="mermaid">
+flowchart TD
+    IN["输入:N 张 RGB 图 + 位姿 C_i"] --> BR{"双路 tokenization"}
+    BR -->|"全分辨率 H×W"| IT["图像 token S_i<br/>RGB(3p²)+Plücker(6p²)=9p² → Linear → d<br/>1024 个/view @256²"]
+    BR -->|"半分辨率 H/2×W/2"| VT["视点 token V_i^(0)<br/>Plücker(6p²) → Linear → d<br/>256 个/view @256²"]
+    VT --> BLK
+    IT -->|"固定不变,每层重复参与"| BLK
+    subgraph BLK["Update Block × 12(参数逐层独立)"]
+        direction TB
+        CA["① 逐视图 Cross-Attn<br/>V_i ← V_i + CA(V_i, S_i)<br/>含 token uplifting k=2"]
+        SA["② 视点间 Self-Attn<br/>V ← V + SA(V)<br/>仅在紧凑视点空间"]
+        MLP["③ 各自接 MLP(GELU,ratio 4)"]
+        CA --> SA --> MLP
+    end
+    BLK --> HEAD["高斯头:Linear → 16 通道/pixel<br/>2 xy-offset + 3 depth + 3 color + 3 scale + 4 rot + 1 opacity"]
+    HEAD --> GS["3D 高斯:(V × H^v × W^v) 个"]
+    GS --> R["gsplat 光栅化 → 新视角 RGB"]
+    GS --> FT["可选:10/20 epoch 后置优化(渲染损失)"]
+    style IN fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style IT fill:#ede9fe,stroke:#8b5cf6,color:#3b1e5f
+    style VT fill:#d1fae5,stroke:#10b981,color:#064e3b
+    style HEAD fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style GS fill:#fee2e2,stroke:#ef4444,color:#7f1d1d
+</div>
+
+<div class="callout tip">
+<b>整条链路里最反直觉的一点:</b>视点 token 的初始化<b>只用了相机射线,一个像素都没读</b>(§3.2 "Plücker coordinates inherently capture spatial variations across pixels and views… As a result, we do not utilize additional positional embeddings")。图像信息是<b>之后每层被 cross-attention 一点点"读进来"的</b>。论文附录 D 的消融还反证了这件事:把初始化换成「低分辨率图像特征」反而更差(29.24 → 28.35,Table 7),作者的解读是——反正每层都会给高分辨率特征,可学习嵌入的自由度更有价值。
+</div>
+</section>
+
+<!-- =================== 4 =================== -->
+<section class="section" id="s4">
+<h2><span class="num">4</span>模块①:双路 tokenization</h2>
+<p>两条 token 通路在<b>分辨率</b>和<b>内容</b>上都被刻意做得不一样,这是整篇论文得以「既省算力又不丢细节」的前提。</p>
+
+<h3>4.1 视点 token(场景的"位姿先验骨架")</h3>
+<p>对每个输入视图,用其位姿构造 <b>Plücker 射线嵌入</b>(6 维:$\mathbf{o}\times\mathbf{d}$ 与 $\mathbf{d}$),按 $p\times p$ 不重叠切块、展平成 1D,再用<b>单层线性</b>投到 $d$ 维:</p>
+<div class="equation">
+$$V_{i}^{(0)}\in\mathbb{R}^{\,(H^vW^v/p^{2})\times d},\qquad \text{输入 patch 维度}=6p^{2}=384\;(p{=}8)$$
+<span class="tag">(§3.2 "Viewpoint tokenization")</span>
+</div>
+<p>论文明确<b>不加位置编码</b>,理由是「Plücker 坐标本身已经编码了像素与视图之间的空间变化,足以区分 patch」。这一点在代码里得到确认:视点通路确实只吃射线(6 通道),没有任何 positional embedding 表。</p>
+
+<h3>4.2 图像 token(每层反复读取的"证据")</h3>
+<div class="equation">
+$$S_{ij}=\text{Linear}\big(\text{concat}(I_{ij},P_{ij})\big)\in\mathbb{R}^{d},\qquad I_{ij}\in\mathbb{R}^{3p^{2}},\;P_{ij}\in\mathbb{R}^{6p^{2}}$$
+<span class="tag">(式 2)</span>
+</div>
+<p>即 RGB patch(192 维)+ Plücker patch(384 维)= 576 维 → 线性 → 768。<b>每个视图的图像 token 数固定为 $HW/p^2$</b>(256² 时 1024 个),<b>不随视图数增加而减少</b>——这正是「每层都能注入高分辨率信息」的物理载体。</p>
+
+<h3>4.3 两条通路的张量账(以 256×256、$p$=8、$d$=768 为例)</h3>
+<table>
+  <tr><th></th><th>视点通路</th><th>图像通路</th></tr>
+  <tr><td>输入通道</td><td>6(Plücker:$\mathbf{o}\times\mathbf{d},\mathbf{d}$)</td><td>9(RGB 3 + Plücker 6)</td></tr>
+  <tr><td>展平维度</td><td>$6p^2=384$</td><td>$9p^2=576$</td></tr>
+  <tr><td>网格</td><td>$H^v/8\times W^v/8=16\times16$(半分辨率配置)</td><td>$H/8\times W/8=32\times32$</td></tr>
+  <tr><td>每视图 token 数</td><td><b>256</b>($=L_v$)</td><td><b>1024</b>($=L_i$)</td></tr>
+  <tr><td>输出高斯数/视图</td><td colspan="2">$H^v\times W^v=128\times128=\mathbf{16{,}384}$(与图像分辨率无关)</td></tr>
+</table>
+
+<div class="callout warn">
+<b>代码与论文的一处"等价但不同名"的实现:</b>论文用 $(H^vW^v/p^2,\;6p^2)$ 描述视点 token 的原始形状;而 <code>main</code> 分支的 <code>Scaler</code> 里把射线拆成 <code>input_image_cam</code>(6 通道)与 <code>support_image_cam</code>(9 通道)两组,分别过 <code>input_tokenizer</code> / <code>support_tokenizer</code>(<code>src/model/encoder/scalable/scaler.py:78,82</code>);<code>wide</code> 分支则把 Plücker 拆成 <code>ray_o</code> / <code>ray_d</code> / <code>o_cross_d</code> 三组共 9 通道(<code>configs/ilrm.yaml</code> 的 <code>viewpoint_tokenizer.in_channels: 9</code>)。<b>两种写法数学等价</b>,只是通道分组习惯不同;文档里读论文公式时不要被 6 / 9 / 12 这几个数字绕住。
+</div>
+</section>
+
+<!-- =================== 5 =================== -->
+<section class="section" id="s5">
+<h2><span class="num">5</span>模块②:两阶段注意力 update block</h2>
+<p>每层由两次注意力组成,<b>参数逐层独立</b>(论文原文 "we use separate model parameters for the update blocks at different layers"):</p>
+<div class="equation">
+$$\tilde{V}_{i}^{(l-1)}=\text{cross-attn}^{(l)}\big(V_{i}^{(l-1)},\,S_{i}\big)$$
+$$\{V_{i}^{(l)}\}_{i=1}^{N}=\text{self-attn}^{(l)}\big(\{\tilde{V}_{i}^{(l-1)}\}_{i=1}^{N}\big)$$
+<span class="tag">(式 3)(式 4)</span>
+</div>
+
+<h3>5.1 为什么必须拆成两步(机制解释,而非复述结构)</h3>
+<ul>
+  <li><b>cross-attn 只做"一对一"</b>:第 $i$ 个视点的 token 只 attend 第 $i$ 张图的 token。这步<b>复杂度线性于视图数</b>,并且天然形成了「视图 ↔ 视图」的硬配对,不需要额外的视图间 mask。</li>
+  <li><b>self-attn 做"全局交换"</b>:此时序列长度是 $N\times H^vW^v/p^2$(24 视图 = 6144 个 token),比全分辨率图像 token 的 $N\times HW/p^2$(24576)小 4 倍;平方项降 16 倍。这是「把二次项挪到便宜的地方去付」。</li>
+  <li><b>反过来做会崩</b>:附录 D 的消融把 self-attn 全换成 cross-attn(保持参数量相当),PSNR 从 <b>29.24 掉到 23.33</b>(-5.91 dB,Table 7)——这是全文掉幅最大的一个消融,说明「视图间信息交换」不是可选项,而是这个架构能收敛的必需品。</li>
+</ul>
+
+<h3>5.2 单个 update block 的结构(源码对应)</h3>
+<div class="mermaid">
+flowchart LR
+    V0["V:B × N·Lv × 768"] --> LN1["LayerNorm(pre-LN)"]
+    LN1 --> Q["q = Linear(768→768)<br/>(wide 分支:768→1536,含 uplift)"]
+    S0["S:B × N·Li × 768"] --> LN2["LayerNorm"]
+    LN2 --> KV["k, v = Linear(768→768)<br/>reshape → (B·N, Li, 12, 64)"]
+    Q --> RQ["reshape → (B·N, Lv·k, 12, 64)<br/>QK-Norm(RMSNorm on head_dim)"]
+    KV --> RKV["QK-Norm(RMSNorm)"]
+    RQ --> FA["xformers memory_efficient_attention<br/>(flash v2)"]
+    RKV --> FA
+    FA --> PJ["proj Linear → V'"]
+    PJ --> RES1["残差:V ← V + V'"]
+    RES1 --> SA["Self-Attn(全对全,跨 N 个视图)"]
+    SA --> RES2["残差:V ← V + SA(V)"]
+    RES2 --> MLP["两层 GELU MLP(ratio 4)<br/>+ 残差"]
+    MLP --> OUT["V^(l) → 下一层"]
+    style V0 fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style S0 fill:#ede9fe,stroke:#8b5cf6,color:#3b1e5f
+    style FA fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style OUT fill:#d1fae5,stroke:#10b981,color:#064e3b
+</div>
+
+<table>
+  <tr><th>项</th><th>论文(§4 Implementation details / 附录 B)</th><th>代码</th></tr>
+  <tr><td>层数</td><td>12 个 update layer(每层 1 cross + 1 self)</td><td><code>config/model/encoder/scale.yaml:6</code> <code>num_layers: 24</code> → <code>["r","s"]*(24//2)</code> 得 12 对(<code>scaler.py:24</code>)</td></tr>
+  <tr><td>头数 / 头维</td><td>12 头,$d$=768</td><td><code>head_dim: 64</code> → <code>num_heads = 768//64 = 12</code>(<code>transformer.py:59</code>)</td></tr>
+  <tr><td>归一化</td><td>pre-LN + QK-Norm(RMSNorm)</td><td><code>RMSNorm</code> 作用在 q/k 的 head_dim 上(<code>transformer.py:66-67,93</code>)</td></tr>
+  <tr><td>FFN</td><td>两个 GELU 激活的线性层</td><td><code>Mlp(mlp_ratio=4., act_layer=nn.GELU, mlp_bias=False)</code>(<code>transformer.py:152-154</code>)</td></tr>
+  <tr><td>注意力后端</td><td>未在正文说明</td><td><code>xops.memory_efficient_attention(..., op=(flash.FwOp, flash.BwOp))</code>(<code>transformer.py:94</code>)→ <b>xformers 是硬依赖</b></td></tr>
+  <tr><td>梯度检查点</td><td>未在正文说明</td><td>默认开启:<code>Processor.forward(..., use_checkpoint=True)</code>,每个 block 包 <code>torch.utils.checkpoint</code>(<code>scaler.py:36-47</code>)</td></tr>
+</table>
+
+<div class="figure">
+  <img src="images/2507.23277/fig3_update.jpg" loading="lazy" alt="iLRM 网络结构图:视点与 Plücker 射线经 Patchify 后进入 Cross-Attn + Self-Attn 堆叠 L 次,再 Linear & Unpatchify 与高斯头">
+  <div class="caption"><b>图3</b>(论文 Figure 3)<b>网络全貌。</b>左侧:4 个视角的「空视点」(灰块)由 Plücker 射线初始化——此时不含任何图像内容;右侧:4 张输入图像经 Patchify & Linear 成为证据 token。中间大框是重复 $L$ 次的单元:<b>每个视点 token 只和"自己那张图"做 Cross-Attn(虚线框内的一对一配对),随后所有视点 token 之间做 Self-Attn</b>。最后 <code>Linear &amp; Unpatchify</code> 把 token 解回像素网格,再由 Gaussian Head 出 16 维属性。<b>注意图中 Cross-Attn 的输入框里,视点块比图像块小</b>——那正是"降分辨率视点 + 全分辨率图像"的解耦设计。</div>
+</div>
+
+<div class="figure">
+  <img src="images/2507.23277/fig8_attention.jpg" loading="lazy" alt="注意力随层数加深逐步对准几何对应区域的可视化">
+  <div class="caption"><b>图4</b>(论文 Figure 8,§4.2)<b>「层 = 优化步」的可视化证据。</b>以第一张输入视图为参考,取 3 个 query patch(红/黄/绿),把它在其他视点 embedding 中 top-3 被注意到的 token 投回图像上。<b>层数越深,被注意的区域越向几何/语义对应处收敛</b>——早期是弥散的、后期是准的。这是论文支撑「迭代精修确实在起作用」的核心定性证据(定量证据见 §13 的 w/o iter. refinement 消融:29.24 → 28.58)。</div>
+</div>
+</section>
+
+<!-- =================== 6 =================== -->
+<section class="section" id="s6">
+<h2><span class="num">6</span>模块③:token uplifting($k$=2)</h2>
+<p><b>要解决的问题:</b>标准 cross-attention 假设 Q 和 K/V 的分辨率相近。这里 Q 是低分辨率的视点 token(256 个),K/V 是全分辨率图像 token(1024 个)。若直接做,低分辨率 query 的"感受野"太粗,难以与细粒度图像区域建立对应。</p>
+
+<h3>6.1 形状流(逐步)</h3>
+<table>
+  <tr><th>#</th><th>操作</th><th>形状(单视图,$d$=768,$k$=2,$p$=8)</th></tr>
+  <tr><td>1</td><td>视点 token 输入</td><td>$256\times768$</td></tr>
+  <tr><td>2</td><td>线性层把特征维扩 $k$ 倍</td><td>$256\times(768k)=256\times1536$</td></tr>
+  <tr><td>3</td><td>reshape 成"每 token → $k$ 个 query"</td><td>$(256k)\times768=512\times768$</td></tr>
+  <tr><td>4</td><td>与 HR 图像 token($1024\times768$)做 cross-attn(Q=512,K/V=1024)</td><td>$512\times768$</td></tr>
+  <tr><td>5</td><td>reshape 回</td><td>$256\times1536$</td></tr>
+  <tr><td>6</td><td>线性投影回原维度</td><td>$256\times768$</td></tr>
+</table>
+<p><b>约束(附录 B):</b>低分辨率视点 token 的长度<b>不得超过</b>高分辨率图像 token 的长度——否则 uplift 后反而更贵,得不偿失。</p>
+
+<h3>6.2 代码里的等价写法</h3>
+<p><code>wide</code> 分支没有单独写"先扩维再 reshape"两步,而是<b>把扩维折进 q 投影</b>:</p>
+<pre><code># transformer.py (wide 分支) CrossAttention.__init__
+self.q = nn.Linear(dim, 2*dim, bias=qkv_bias)     # 768 → 1536
+self.proj = nn.Linear(2*dim, dim, bias=False)     # 1536 → 768
+
+# CrossAttention.forward
+q = self.q(x)
+q = rearrange(q, "b_v l (nh nd s) -> b_v (l s) nh nd", s=2, nh=self.num_heads, nd=C_x//self.num_heads)
+x = xops.memory_efficient_attention(q, k, v, ...)
+x = rearrange(x, "(b v) (l s) nh dh -> b (v l) (nh dh s)", v=V, s=2)
+x = self.proj(x)</code></pre>
+<p>把 1536 维解释为 <code>(nh=12, nd=64, s=2)</code> 后重排成 $(l\cdot s)$ 个长度为 768 的 query——<b>与论文"扩维再 reshape"逐元素等价</b>,只是省掉了中间的显式 reshape。输出侧对称地把 <code>(l·s)</code> 的注意力结果拼回 1536 维再投影,即 Fig. 11 里的 "Contract &amp; Proj"。</p>
+
+<div class="figure">
+  <img src="images/2507.23277/fig11_uplift.jpg" loading="lazy" alt="token uplifting 的结构:LR view tokens 经 Query & Expand 展开成多份 query,与 HR image tokens 的 Key/Value 做逐视图 cross-attn,再 Contract & Proj">
+  <div class="caption"><b>图5</b>(论文 Figure 11,附录 B)<b>uplifting 的四步。</b>左路:低分辨率视点 token → <code>Query &amp; Expand</code>(一份变 $k$=2 份,表现为几个错开的色块叠在一起)→ 变成更长的 query 序列;右路:高分辨率图像 token → <code>Key &amp; Value</code>(同样叠成多份,对应 12 个 head 的多组 K/V)。合并后做<b>逐视图</b> cross-attn,再 <code>Contract &amp; Proj</code> 压回原长度与维度。<b>本质是用"每个视点 token 派出 2 个探子"换取更细的空间对应,而不增加主干序列长度。</b></div>
+</div>
+
+<div class="callout warn">
+<b>消融代价:</b>去掉 uplifting,PSNR 29.24 → <b>28.90</b>、LPIPS 0.109 → 0.113(Table 11)。掉幅不大但方向一致,作者归因为「没有这一步,模型难以捕捉细粒度空间对应」。<b>这也是唯一一项只涨参数不涨序列长度的改进</b>(q/proj 各 768×1536),所以性价比不错。
+</div>
+</section>
+
+<!-- =================== 7 =================== -->
+<section class="section" id="s7">
+<h2><span class="num">7</span>模块④:mini-batch cross-attention</h2>
+<p>即使视点 token 已经降分辨率,<b>cross-attention 的主要开销仍在高分辨率图像 token 的 K/V 上</b>。论文于是借「mini-batch 梯度下降」的直觉:每次只采样<b>一部分图像 token 和对应的视点 token</b> 做注意力。</p>
+
+<h3>7.1 四种方案</h3>
+<table>
+  <tr><th>方案</th><th>做法</th><th>特点</th></tr>
+  <tr><td>(a) Full</td><td>全部图像 token × 全部视点 token</td><td>基线,质量最高</td></tr>  <tr><td>(b) Half</td><td>按<b>列带</b>取一半图像 token,配对应一半视点 token</td><td>结构化采样,易实现</td></tr>
+  <tr><td class="best">(c) Quarter(默认)</td><td>取 1/4 的 token 块(2×2 网格里挑一块)</td><td>论文主用配置,标注为 <b>MC</b></td></tr>
+  <tr><td>(d) Random Quarter</td><td>随机散点采样 1/4</td><td><b>理论上更优,但"难以高效实现"</b>,论文放弃(§3.2 原文)</td></tr>
+</table>
+<p>放弃 (d) 的理由值得记一笔:随机采样在 GPU 上要引入 gather/index 操作,反而吃掉省下的算力,而且合并回原序列时顺序恢复麻烦。论文选择<b>连续条带</b>采样,代价是引入了<b>空间偏置</b>(总在固定位置抽样),这一点论文没有讨论。</p>
+
+<div class="figure">
+  <img src="images/2507.23277/fig4_cross_attn.jpg" loading="lazy" alt="四种 mini-batch cross-attention 采样方案:全量、半量列带、四分之一块、随机四分之一">
+  <div class="caption"><b>图6</b>(论文 Figure 4)<b>四种采样粒度。</b>(a) 全量;(b) 隔列取带(绿/黄);(c) 2×2 网格里取一块(蓝/橙);(d) 随机散点(粉/绿)。<b>(b)(c) 都是"连成一条"的结构化采样</b>,好处是 reshape/slice 就能实现,不需要 gather。论文实验主用 (c)。</div>
+</div>
+
+<h3>7.2 理论 FLOPs 与实测代价</h3>
+<p>附录 E 给出单次逐视图 cross-attn 的 FLOPs(不含 uplifting,因其为常数项):</p>
+<div class="equation">
+$$\text{FLOPs}=4D^{2}(L_{v}+L_{i})+4L_{v}L_{i}D$$
+<span class="tag">(附录 E;TABLE 14)</span>
+</div>
+<p>取 $D$=768、$L_i$=1024、$L_v$=256:baseline <b>3.83 GFLOPs</b> → half <b>1.71</b> → quarter <b>0.81</b>。</p>
+<table>
+  <tr><th>配置</th><th>PSNR ↑</th><th>SSIM ↑</th><th>LPIPS ↓</th><th>迭代耗时 (s) ↓</th><th>显存 (GB) ↓</th><th>FLOPs</th></tr>
+  <tr><td>Baseline(全量)</td><td class="best">30.39</td><td>0.923</td><td>0.095</td><td>1.51</td><td>62.5</td><td>3.83</td></tr>
+  <tr><td>w/ Half Cross-attn</td><td>30.25</td><td>0.922</td><td>0.096</td><td>1.13</td><td>47.4</td><td>1.71</td></tr>
+  <tr><td>w/ Quarter Cross-attn</td><td>30.08</td><td>0.919</td><td>0.098</td><td><b>0.94</b></td><td><b>39.0</b></td><td><b>0.81</b></td></tr>
+</table>
+<p class="refs">来源:Table 6(RE10K,(8,H,F),batch 16,单卡 RTX 4090 测耗时、单卡 H100 测显存且<b>不开梯度检查点</b>)。逐格核对:0.94/1.51 ≈ <b>0.62</b> 的耗时、39.0/62.5 = <b>0.62</b> 的显存、0.81/3.83 ≈ <b>0.21</b> 的 FLOPs——<b>省下来的 FLOPs 只有约三分之一变成了真实墙钟收益</b>(显存也只降 38%,因为参数与激活里还有大量与注意力无关的部分)。这是本笔记的观察,论文未讨论这个 gap。</p>
+
+<div class="callout red">
+<b>⚠️ 这一节的全部实现细节在公开代码里<b>不存在</b>。</b>两个分支(<code>main</code> / <code>wide</code>)的 <code>CrossAttention.forward</code> 都把 <code>support</code> 全量喂进 <code>memory_efficient_attention</code>,<b>没有任何采样/切带逻辑</b>(全文 grep <code>uplift|mini_batch|quarter|half</code> 均无命中)。<b>结论:Table 3/4 里标注 MC 的推理行,只能靠论文数字,无法复现。</b>(好消息:MC 版本的质量本身略低于非 MC,论文自己也把非 MC 作为主结果。)
+</div>
+</section>
+
+<!-- =================== 8 =================== -->
+<section class="section" id="s8">
+<h2><span class="num">8</span>模块⑤:高斯解码头与射线反投影</h2>
+<p>最后一层 self-attn 之后,单个线性层直接把每个视点 token 解成 $p^2$ 个像素 × 16 维属性:</p>
+<table>
+  <tr><th>通道</th><th>含义</th><th>激活 / 约束</th><th>代码对应</th></tr>
+  <tr><td>2</td><td>亚像素 xy 偏移</td><td>限制在视点分辨率的<b>1 个像素内</b></td><td>仅 <code>wide</code> 分支有:<code>offset.sigmoid() - 0.5 ∈ (-0.5, 0.5)</code></td></tr>
+  <tr><td>3</td><td>深度 z</td><td>3 通道取<b>均值</b>后 <code>sigmoid × 500</code></td><td><code>xyz.mean(-1).sigmoid() * 500</code></td></tr>
+  <tr><td>3</td><td>颜色(SH 0 阶)</td><td>不启用高阶球谐</td><td><code>sh_degree: 0</code></td></tr>
+  <tr><td>3</td><td>尺度</td><td><code>s + (-6.9)</code>,再 <code>clamp(max=-1.2)</code></td><td><code>scale_bias: -6.9</code> / <code>scale_max: -1.2</code></td></tr>
+  <tr><td>4</td><td>旋转四元数</td><td>光栅化前归一化</td><td><code>F.normalize(rotation)</code></td></tr>
+  <tr><td>1</td><td>不透明度</td><td><code>o + (-2.0)</code>(logit 偏置)</td><td><code>opacity_bias: -2.0</code></td></tr>
+</table>
+<p>位置不是直接回归 $(x,y,z)$,而是「<b>深度 × 射线 + 光心</b>」——这样可以保证每个高斯<b>严格落在自己那个视点像素的射线上</b>(加上亚像素偏移),几何上更稳:</p>
+<div class="equation">
+$$\mu = d\cdot\mathbf{d}_{\text{offset}} + \mathbf{o},\qquad d=\text{sigmoid}\big(\overline{z}\big)\cdot 500$$
+<span class="tag">(§A "Gaussian representations" + 代码 <code>ilrm.py</code>)</span>
+</div>
+<p>500 这个上限是在<b>归一化后的场景尺度</b>下取的——所有相机外参先被对齐到一个参考系,并把「最大相机间距」缩放到 1(附录 A "Camera pose normalization",与 GS-LRM 同款)。所以 $d\le 500$ 相当于「相机间距的 500 倍」,实际很少触顶。</p>
+
+<div class="callout warn">
+<b>代码与论文的两处差异(逐行核对所得):</b><br>
+① <b>通道数不同</b>:论文说输出 16 维,<code>main</code> 分支实际是 <b>14 维</b>(<code>3+3+3+4+1</code>,<b>没有 xy 偏移</b>,见 <code>scaler.py:96,161-163</code>);<code>wide</code> 分支才是论文的 <b>16 维</b>(<code>2+3+3+3+4+1</code>,见 <code>ilrm.py</code> 里 <code>viewpoint_token_decoder</code>)。合理解释:<code>main</code> 是 (2,F,F) 像素对齐基线,offset 无意义;<code>wide</code> 是 (V,H,F) 解耦版,才需要亚像素补偿。<b>论文正文没提这个分叉,读代码才能发现。</b><br>
+② <b>SH 通道数的写法</b>:<code>main</code> 里写死 <code>(1)**2 * 3</code>,<code>wide</code> 里是 <code>(sh_degree+1)**2*3</code>——后者更通用,前者等于假定 degree 0。
+</div>
+</section>
+
+<!-- =================== 9 =================== -->
+<section class="section" id="s9">
+<h2><span class="num">9</span>损失函数总表</h2>
+<div class="equation">
+$$\mathcal{L}_{\text{total}}=\sum_{t\in\mathcal{T}}\Big[\mathcal{L}_{\text{MSE}}(\hat{I}_{t},I_{t})+\lambda\,\mathcal{L}_{\text{perceptual}}(\hat{I}_{t},I_{t})\Big]$$
+<span class="tag">(式 5)</span>
+</div>
+<table>
+  <tr><th>损失项</th><th>公式 / 实现</th><th>权重(论文)</th><th>权重(代码)</th><th>作用</th></tr>
+  <tr><td>MSE</td><td>渲染图 vs 目标视角 GT</td><td>1.0(未显式写)</td><td><code>loss/mse.yaml: weight 1.0</code></td><td>主监督,像素级</td></tr>
+  <tr><td>Perceptual</td><td>LPIPS(VGG)</td><td><b>$\lambda$=0.5</b>(式 5)</td><td><code>loss/lpips.yaml: weight 0.05</code>,且 <code>apply_after_step: 150_000</code></td><td>高频细节 / 感知质量</td></tr>
+  <tr><td colspan="5" class="fail"><b>⚠️ 两处不一致:</b>① 权重 0.5 vs 0.05(差 10 倍);② 公开的 <code>experiment/re10k.yaml</code> 把 <code>loss</code> 覆盖成 <code>[mse]</code>,<b>LPIPS 根本没被实例化</b>;即便实例化,<code>apply_after_step=150_000</code> 也大于该配置的 <code>max_steps=100_001</code>,<b>永远不会生效</b>。→ 用公开配置复现不出论文的训练损失组合。</td></tr>
+</table>
+<p><b>监督范围:</b>只在<b>目标视角</b>(held-out)上算损失,不做深度/法向监督,也没有对输入视角重建。这是「渲染监督」路线的共同特征,也是 §5 自述「几何精度可能不如显式几何监督方法」的直接原因。</p>
+
+<div class="callout">
+<b>与「真梯度」路线的差别(§2.1 的相关工作段):</b>G3R / Gen-Den 每轮迭代要<b>渲染多张图并反传</b>,代价高但梯度真实;iLRM 的"梯度"是网络学出来的修正量,<b>训练时才渲染一次</b>。所以 iLRM 的 §4.3 能给出 1.51 s/iter 的训练成本,而 Gen-Den 的推理时间在同表是 0.224 s(Table 1,347,072 高斯)。
+</div>
+</section>
+
+<!-- =================== 10 =================== -->
+<section class="section" id="s10">
+<h2><span class="num">10</span>训练与推理流程</h2>
+
+<h3>10.1 训练流程</h3>
+<div class="mermaid">
+flowchart TD
+    A["采样一个场景 + 视图子集<br/>(RE10K 按 pixelSplat 划分;DL3DV 用官方划分)"] --> B["相机位姿归一化<br/>对齐平均位置/朝向 → 最大相机间距缩放到 1"]
+    B --> C["构造两路输入<br/>图像 H×W + 视点 H/2×W/2"]
+    C --> D["双路 tokenize → Linear + LayerNorm"]
+    D --> E["12 × (逐视图 Cross-Attn + 视点间 Self-Attn + MLP)<br/>梯度检查点默认开启"]
+    E --> F["16 维解码 → 高斯 (V × H^v × W^v)"]
+    F --> G["gsplat 光栅化到目标视角"]
+    G --> H["L = MSE + 0.5·LPIPS(论文式 5)"]
+    H -->|"AdamW β=(0.9,0.95),wd 0.05,<br/>peak lr 2e-4,warmup 2500,cosine"| E
+    style A fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style E fill:#ede9fe,stroke:#8b5cf6,color:#3b1e5f
+    style G fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style H fill:#fee2e2,stroke:#ef4444,color:#7f1d1d
+</div>
+
+<table>
+  <tr><th>配置</th><th>GPU / batch / 步数</th><th>说明</th></tr>
+  <tr><td>(8,H,F) 主力</td><td><b>8×H100</b>,batch 256,50k 步</td><td>RE10K;Table 1/2 的 31.57 dB 来自这里</td></tr>
+  <tr><td>(4,H,F)</td><td><b>8×RTX 4090</b>,batch 128,100k 步</td><td><b>消费级卡可训</b>,这是本文最好复现的一个配置</td></tr>
+  <tr><td>(2,F,F) 参考点</td><td>8×H100,200k 步</td><td>与 pixelSplat / MVSplat / DepthSplat 等输入对应的公平基线</td></tr>
+  <tr><td>DL3DV 低分辨率</td><td>8×H100,batch 96,100k(+50k HR)</td><td>从 (8,H,F) 的 RE10K 权重初始化;训练时视图数<b>随机取 6–11</b>;分辨率 256×448 → 再 50k 步升到 512×960</td></tr>
+  <tr><td>DL3DV 宽覆盖(540×960)</td><td><b>8×H200</b></td><td>照 Long-LRM 协议;分辨率课程 256² → 512² → 540×960</td></tr>
+  <tr><td>MC 变体</td><td>同等算力预算</td><td>与对应非 MC 配置对齐,便于公平比较(Table 6)</td></tr>
+</table>
+<p class="refs">来源:附录 A(训练超参与多卡配置)、附录 A 末段(DL3DV 两套协议)。</p>
+
+<h3>10.2 推理流程</h3>
+<div class="mermaid">
+flowchart LR
+    A["N 张图 + 位姿"] --> B["一次前向:<br/>tokenize → 12 层 update → 解码"]
+    B --> C["高斯集合<br/>N × H^v × W^v"]
+    C --> D{"需要更高保真?"}
+    D -->|"否(零样本)"| E["直接光栅化<br/>0.19–0.53 s(16–32 视图 540×960)"]
+    D -->|"是(后置优化)"| F["以预测高斯为初始化<br/>渲染损失优化 10 / 20 epoch<br/>pos lr 6e-4,其他 1e-3"]
+    F --> G["Ours10: 25.67 dB @ 4.5 s<br/>Ours20: 22.85 dB @ 8.6 s(Mip360)"]
+    style A fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style E fill:#d1fae5,stroke:#10b981,color:#064e3b
+    style F fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style G fill:#ede9fe,stroke:#8b5cf6,color:#3b1e5f
+</div>
+<p class="refs">来源:附录 A(post-prediction optimization 学习率)、Table 5 与 Table 11(Ours10 / Ours20 的耗时与指标)。</p>
+
+<div class="callout tip">
+<b>后置优化是被低估的一段:</b>在同一批高斯上只跑 10 个 epoch(4.5 s),就从 24.30 升到 <b>25.67 dB</b>——<b>同一篇论文里,「几秒的微调」比「多加 16 个视图」涨得还多</b>(32 视图零样本 24.30 → 40 视图 24.54)。这提示该架构的<b>零样本上限受先验限制,而初始化质量很好</b>(否则 4.5 s 优化不可能涨 1.37 dB)。也解释了为什么 Table 5 里 Long-LRM 微调后是 11 s / 25.56 dB,而 iLRM 只需 4.5 s——<b>高斯数少 4 倍,优化自然快</b>(§4.1 原文 "Since our approach produces more compact 3D Gaussian representations (4× fewer), the finetuning process is significantly faster")。
+</div>
+</section>
+
+<!-- =================== 11 =================== -->
+<section class="section" id="s11">
+<h2><span class="num">11</span>⚙️ 工程实现细节(源码级)</h2>
+<div class="note">验证方式:2026-11-26 用 <code>curl --noproxy</code> 拉取 GitHub <code>Gynjn/iLRM</code> 的 <code>main</code> 分支 zip(1.9 MB,102 个文件)+ <code>wide</code> 分支的独立文件(tree 18 个),逐行阅读;权重清单来自 HuggingFace API。所有 <code>file:line</code> 均可在对应分支复现。</div>
+
+<h3>11.1 仓库结构:两个分支是两套实现</h3>
+<table>
+  <tr><th></th><th><code>main</code> 分支</th><th><code>wide</code> 分支</th></tr>
+  <tr><td>定位</td><td>2 视图全分辨率基线(README 称 <code>re10k_2view</code>)</td><td>宽覆盖 32 视图 540×960(README 指向 <code>wide branch</code>)</td></tr>
+  <tr><td>框架</td><td>PyTorch Lightning + Hydra / dacite(<code>src/main.py</code>、<code>config/**/*.yaml</code>)</td><td>裸 PyTorch + easydict(<code>inference.py</code> / <code>finetune.py</code> / <code>ilrm.py</code>)</td></tr>
+  <tr><td>视点分辨率</td><td>与图像<b>相同</b>(无 <code>viewpoint_factor</code>)</td><td><code>viewpoint_factor: 2</code>(半分辨率)</td></tr>
+  <tr><td>token uplifting</td><td><b>无</b>(<code>q = Linear(dim,dim)</code>)</td><td><b>有</b>,<code>q = Linear(dim,2*dim)</code> + <code>s=2</code> 重排</td></tr>
+  <tr><td>高斯头</td><td><b>14 维</b>(无 xy 偏移)</td><td><b>16 维</b>(含 2 维 xy 偏移)</td></tr>
+  <tr><td>mini-batch CA</td><td colspan="2"><b>两个分支都没有</b>(全文 grep <code>uplift|mini_batch|quarter|half</code> 无命中)</td></tr>
+  <tr><td>权重</td><td><code>re10k_2view.ckpt</code></td><td><code>ilrm_undistort_dl3dv.pt</code> / <code>ilrm_undistort_dl3dv_16view.pt</code></td></tr>
+</table>
+
+<h3>11.2 超参对照:论文 vs 代码</h3>
+<table>
+  <tr><th>项</th><th>论文</th><th>代码</th><th>一致性</th></tr>
+  <tr><td>patch size</td><td>$p$=8</td><td><code>config/model/encoder/scale.yaml:3</code> <code>patch_size: 8</code></td><td>✅</td></tr>
+  <tr><td>隐藏维 / 头维</td><td>$d$=768,12 头</td><td><code>scale.yaml:4-5</code> <code>dim: 768</code>, <code>head_dim: 64</code></td><td>✅</td></tr>
+  <tr><td>层数</td><td>12 个 update layer</td><td><code>scale.yaml:6</code> <code>num_layers: 24</code> → <code>["r","s"]*12</code></td><td>✅(命名口径不同)</td></tr>
+  <tr><td>优化器</td><td>AdamW $\beta$=(0.9,0.95),wd 0.05(LayerNorm 除外)</td><td><code>model_wrapper.py:481-486</code>:按 <code>param.dim()==1</code>/<code>.bias</code> 分两组,<code>weight_decay=0.05/0.0</code>,<code>betas=(0.9,0.95)</code></td><td>✅</td></tr>
+  <tr><td>峰值学习率</td><td><b>2e-4</b>,warmup 2500,cosine</td><td><code>config/main.yaml</code> <code>optimizer.lr: 4.e-4</code>(experiment 配置未覆盖)</td><td class="fail"><b>⚠️ 差 2×</b></td></tr>
+  <tr><td>感知损失权重</td><td>$\lambda$=0.5</td><td><code>loss/lpips.yaml</code> <code>weight: 0.05</code>、<code>apply_after_step: 150_000</code></td><td class="fail"><b>⚠️ 差 10×,且 100k 步内不生效</b></td></tr>
+  <tr><td>权重初始化</td><td>$\mathcal{N}(0,0.02)$,无 bias</td><td><code>scaler.py:10-14</code> <code>_init_weights</code>:<code>normal_(std=.02)</code>、bias 置 0</td><td>✅</td></tr>
+  <tr><td>深度上限</td><td>未写(只说归一化场景)</td><td><code>scaler.py:170</code> <code>sigmoid * 500.0</code></td><td>—</td></tr>
+  <tr><td>scale / opacity 偏置</td><td>未写</td><td><code>scaler.py:53,58</code> <code>opacity-2.0</code>、<code>(scale-6.9).clamp(max=-1.2)</code></td><td>—(与 GS-LRM 同款)</td></tr>
+</table>
+
+<h3>11.3 资源账(仅列论文/代码可直接支撑的数字)</h3>
+<table>
+  <tr><th>项</th><th>数值</th><th>来源</th></tr>
+  <tr><td>参数量</td><td>171 M(2,F,F)/<b>185 M</b>(4,H,F 与 8,H,F)</td><td>Table 1</td></tr>
+  <tr><td>训练单步耗时</td><td><b>1.51 s</b>(8,H,F),batch 16,<b>单卡 RTX 4090</b></td><td>Table 6</td></tr>
+  <tr><td>训练显存</td><td>62.5 GB(全量 CA)→ 39.0 GB(quarter CA);单卡 H100、batch 16、<b>不开梯度检查点</b></td><td>Table 6</td></tr>
+  <tr><td>推理时延</td><td>0.025 s(2 视图 RE10K)/ 0.123 s(24 视图)/ 0.53 s(32 视图 540×960)/ 20.92 s(256 视图)</td><td>Table 1 / 3 / 5 / 13</td></tr>
+  <tr><td>推理显存</td><td>1.40 GB(6 视图)/ 2.01 GB(24 视图)/ 3.53 GB(12 视图 512×960)</td><td>Table 3 / 4</td></tr>
+  <tr><td>高斯数</td><td>(2,F,F) 131,072;(4,H,F) 65,536;(8,H,F) 131,072;(12,H,F)@512×960 1,474,560</td><td>Table 1 / 4</td></tr>
+  <tr><td>训练总时长</td><td><span class="uncertain">【待核实】</span>论文<b>未给</b>墙钟时长;仅能由 1.51 s/iter(batch 16 / 单 4090)与 50k 步 × batch 256 / 8×H100 粗估,量级不可直接换算,故不写具体数字</td><td>—</td></tr>
+</table>
+
+<h3>11.4 数据预处理与输入约束</h3>
+<ul>
+  <li><b>数据源</b>:README 明写「training and evaluation, we used the dataset preprocessed by <a href="https://github.com/dcharatan/pixelsplat" target="_blank">pixelSplat</a>」;DL3DV 另有一套 undistorted 版本(源自 Long-LRM 的预处理脚本,README 直接链到 <code>arthurhero/Long-LRM/blob/main/data/prosess_dl3dv.py</code>)。</li>
+  <li><b>尺寸约束</b>:<code>encoder_scale.py:89</code> 的 <code>apply_patch_shim(..., patch_size=self.cfg.patch_size*8)</code> = <b>64</b> → 输入图高宽必须是 64 的倍数,否则会被裁。256 / 448 / 960 都满足(448=64×7、960=64×15)。</li>
+  <li><b>位姿归一化</b>(附录 A):先求输入相机的平均位置与平均朝向(forward / down / right)构造参考位姿,把所有外参变换进去,再把<b>最大相机间距缩放到 1</b>。因此深度 500 是归一化尺度下的常数,<b>换数据集不需要调</b>。</li>
+  <li><b>多视图取样的防泄漏</b>:当评测协议只要求 2 视图而模型要用更多视图时,「在两个端点索引之间均匀采样额外视图,<b>保证不与目标索引重叠</b>」(§4 Evaluation、附录 C)。这一条<b>是复现 31.57 dB 的前提</b>——若随手取相邻帧,会因与目标视角高度重叠而虚高。</li>
+  <li><b>宽覆盖的输入选择</b>(附录 C):序列每 8 帧留作测试;剩余帧对<b>相机位置与朝向做 K-means</b> 聚类选输入视图,以保证视野覆盖(沿用 Long-LRM 做法)。<code>wide</code> 分支的 <code>configs/ilrm.yaml</code> 里对应 <code>input_frame_select_type: "kmeans"</code>、<code>num_input_frames: 32</code>、<code>target_uniform_every: 8</code>。</li>
+</ul>
+
+<h3>11.5 落地坑(实测/读码所得)</h3>
+<div class="callout red">
+<b>① 权重比论文旧。</b>HuggingFace 仓库 <code>Gynjn/iLRM</code> 的 <code>lastModified</code> 是 <b>2025-10-19</b>,而 arXiv v3 是 <b>2026-05-31</b>。<b>权重必然是 v1/v2 时期的产物</b>,不含 v3 新增的几何 / 点图 / 鲁棒性实验对应的模型。<span class="uncertain">【待核实】</span>v3 正文指标与 v1 权重是否完全对应,论文未声明。
+</div>
+<div class="callout warn">
+<b>② README 与 HuggingFace 不一致。</b>README 表格只列了 <code>re10k_2view</code> 一行(PSNR 28.65 / SSIM 0.900 / LPIPS 0.110,与论文 Table 1 的 (2,F,F) 行逐项吻合 ✅),并写「We will upload other checkpoints soon」;但 HF 上<b>实际已有 3 个文件</b>(多出 <code>ilrm_undistort_dl3dv.pt</code> 与 <code>..._16view.pt</code>),分别对应 <code>wide</code> 分支的 32 视图 / 16 视图配置(<code>configs/ilrm.yaml</code> 默认 <code>ckpt_path: ilrm_undistort_dl3dv.pt</code>)。
+</div>
+<div class="callout warn">
+<b>③ 硬依赖两处没有写在论文里:</b><code>xformers</code>(<code>transformer.py:8</code>,缺失则 <code>xops=None</code> 直接崩)与 <code>gsplat</code>(<code>requirements.txt</code> 里写的是 <code>git+https://github.com/nerfstudio-project/gsplat.git</code>,<b>无版本 pin</b> → gsplat 的 API 变动会直接打断复现)。
+</div>
+<div class="callout warn">
+<b>④ README 的作者列表只有 6 人</b>(漏了 Seungkwon Yang),论文是 7 人;BibTeX 的会议标注(CVPR 2026)与 abs 页不符 —— 引用时以 abs 页为准。
+</div>
+<div class="callout">
+<b>⑤ 环境门槛低到意外。</b>README 给的安装是 <code>python=3.10</code> + <code>torch cu118</code>,(4,H,F) 版本<b>8 张 4090</b> 就能训;推理端 12 视图 512×960 只需 <b>3.53 GB</b> 显存 → <b>单张 3090/4090 足够跑</b>。这在同类工作里属于相当友好的(对比 §14 表中 8×H100 / 8×A100 起步的工作)。
+</div>
+</section>
+
+<!-- =================== 12 =================== -->
+<section class="section" id="s12">
+<h2><span class="num">12</span>实验结果</h2>
+
+<h3>12.1 RE10K 主表(Table 1,256×256)</h3>
+<table>
+  <tr><th>方法</th><th>#Param (M)</th><th>PSNR ↑</th><th>SSIM ↑</th><th>LPIPS ↓</th><th>#Gaussians</th><th>Time (s) ↓</th></tr>
+  <tr><td>pixelSplat</td><td>125</td><td>25.89</td><td>0.858</td><td>0.142</td><td>131,072</td><td>0.101</td></tr>
+  <tr><td>MVSplat</td><td>12</td><td>26.39</td><td>0.869</td><td>0.128</td><td>131,072</td><td>0.047</td></tr>
+  <tr><td>GS-LRM*</td><td>300</td><td>28.10</td><td>0.892</td><td>0.114</td><td>131,072</td><td>—</td></tr>
+  <tr><td>DepthSplat</td><td>354</td><td>27.47</td><td>0.889</td><td>0.114</td><td>131,072</td><td>0.065</td></tr>
+  <tr><td>Gen-Den</td><td>28</td><td>27.08</td><td>0.879</td><td>0.120</td><td>347,072</td><td>0.224</td></tr>
+  <tr class="best"><td>iLRM (2,F,F)</td><td>171</td><td><b>28.65</b></td><td>0.900</td><td>0.110</td><td>131,072</td><td><b>0.025</b></td></tr>
+  <tr><td>iLRM (4,H,F)</td><td>185</td><td>30.37</td><td>0.923</td><td>0.095</td><td>65,536</td><td>0.027</td></tr>
+  <tr><td>iLRM-MC (4,H,F)</td><td>185</td><td>30.10</td><td>0.919</td><td>0.098</td><td>65,536</td><td>0.027</td></tr>
+  <tr class="best"><td>iLRM (8,H,F)</td><td>185</td><td><b>31.57</b></td><td>0.935</td><td>0.082</td><td>131,072</td><td>0.028</td></tr>
+  <tr><td>iLRM-MC (8,H,F)</td><td>185</td><td>31.24</td><td>0.933</td><td>0.084</td><td>131,072</td><td>0.029</td></tr>
+</table>
+<p class="refs">* 表示闭源(论文表注)。耗时在 <b>RTX 4090</b> 上测。<b>读数要点:只有 (2,F,F) 行与基线等输入</b>;(4/8,H,F) 行是「用更多视图、但仍然更快」的可扩展性主张,不得与 2 视图基线当作同条件对比(§1 已说明)。</p>
+
+<h3>12.2 跨数据集泛化(Table 2,RE10K 训练 → ACID / DL3DV)</h3>
+<table>
+  <tr><th>方法</th><th>ACID PSNR ↑</th><th>ACID SSIM ↑</th><th>DL3DV(256²) PSNR ↑</th><th>DL3DV SSIM ↑</th></tr>
+  <tr><td>MVSplat</td><td>28.15</td><td>0.841</td><td>22.65</td><td>0.737</td></tr>
+  <tr><td>DepthSplat</td><td>28.37</td><td>0.847</td><td>24.28</td><td>0.813</td></tr>
+  <tr><td>Gen-Den</td><td>28.61</td><td>0.847</td><td>22.92</td><td>0.750</td></tr>
+  <tr><td>iLRM (2,F,F)</td><td>29.24</td><td>0.856</td><td>25.35</td><td>0.826</td></tr>
+  <tr class="best"><td>iLRM (8,H,F)</td><td><b>30.96</b></td><td><b>0.894</b></td><td><b>29.56</b></td><td><b>0.907</b></td></tr>
+</table>
+<p class="refs">DL3DV 此处为 256×256、12 帧基线(附录 C)。<b>注意与 12.3 的 256×448 表不是同一套评测</b>,数字不可混用。</p>
+
+<h3>12.3 DL3DV 随视图数扩展(Table 3,256×448,50 帧基线)</h3>
+<table>
+  <tr><th>方法</th><th>视图</th><th>PSNR ↑</th><th>SSIM ↑</th><th>LPIPS ↓</th><th>#Gaussians</th><th>Time (s) ↓</th><th>显存 (GB) ↓</th></tr>
+  <tr><td>MVSplat</td><td>6</td><td>22.93</td><td>0.775</td><td>0.193</td><td>688,128</td><td>0.279</td><td>5.87</td></tr>
+  <tr><td>DepthSplat</td><td>6</td><td>24.19</td><td>0.823</td><td>0.147</td><td>688,128</td><td>0.102</td><td>3.55</td></tr>
+  <tr><td>DepthSplat</td><td>11</td><td>24.28</td><td>0.833</td><td>0.141</td><td>1,261,568</td><td>0.170</td><td>6.01</td></tr>
+  <tr class="fail"><td>DepthSplat</td><td>24</td><td><b>22.37</b>(↓退化)</td><td>0.781</td><td>0.195</td><td>2,752,512</td><td>0.371</td><td>12.39</td></tr>
+  <tr><td>iLRM (6,H,F)</td><td>6</td><td>25.60</td><td>0.830</td><td>0.168</td><td>172,032</td><td><b>0.031</b></td><td><b>1.40</b></td></tr>
+  <tr><td>iLRM (11,H,F)</td><td>11</td><td>26.99</td><td>0.865</td><td>0.140</td><td>315,392</td><td>0.051</td><td>1.59</td></tr>
+  <tr class="best"><td>iLRM (24,H,F)</td><td>24</td><td><b>27.38</b></td><td><b>0.882</b></td><td><b>0.126</b></td><td>688,128</td><td>0.123</td><td><b>2.01</b></td></tr>
+</table>
+<div class="callout key">
+<b>这张表是全文最有说服力的一处对照:</b>DepthSplat 从 11 → 24 视图时 <b>PSNR 不升反降</b>(24.28 → 22.37),显存从 6.01 → 12.39 GB;而 iLRM 在同样 24 视图下 <b>27.38 dB / 2.01 GB / 0.123 s</b>。相对 DepthSplat 的最优点:PSNR <b>+5.01 dB</b>、显存 <b>1/6.2</b>、耗时 <b>1/3</b>(本笔记按表内数值所算)。<b>机制解释:</b>DepthSplat 的代价体随视图数线性叠加、每个视图又要全分辨率特征,视图一多就既爆显存又被冗余观测带偏;iLRM 的视图间交互发生在紧凑 token 空间,加视图只是加 $N$ 行 token。
+</div>
+
+<div class="figure">
+  <img src="images/2507.23277/fig6_dl3dv_lr.jpg" loading="lazy" alt="DL3DV 256×448 定性对比:GT / MVSplat / DepthSplat / Ours(6,H,F)">
+  <div class="caption"><b>图7</b>(论文 Figure 6)<b>对应 12.3 表的定性证据。</b>两行分别是室外建筑与室内房间,列为 GT / MVSplat / DepthSplat / iLRM(6,H,F)。<b>要看的是细结构</b>:室外的树冠与屋檐边缘、室内的窗格与地板高光,两个基线都出现明显的糊边与重影,而 iLRM 的边缘是实的。<b>注意这是 6 视图配置</b>——与表里 6 视图那一行(25.60 vs 24.19 / 22.93)严格对应,不是拿 24 视图的结果去比别人 6 视图。</div>
+</div>
+
+<h3>12.4 高分辨率 / 宽覆盖(Table 4、Table 5,512×960 与 540×960)</h3>
+<table>
+  <tr><th>设置</th><th>方法</th><th>视图</th><th>Time ↓</th><th>PSNR ↑</th><th>SSIM ↑</th><th>LPIPS ↓</th><th>备注</th></tr>
+  <tr><td>100 帧基线 512×960</td><td>DepthSplat</td><td>12</td><td>—</td><td>21.38</td><td>0.739</td><td>0.265</td><td class="fail"><b>OOM</b>(5,898,240 高斯)</td></tr>
+  <tr><td>同上</td><td>iLRM (12,H,F)</td><td>12</td><td>0.415</td><td class="best">24.35</td><td>0.781</td><td>0.256</td><td>3.53 GB / 1,474,560 高斯</td></tr>
+  <tr><td>宽覆盖 540×960</td><td>3D-GS(30k 迭代)</td><td>16</td><td>8 min</td><td>21.48</td><td>0.753</td><td>0.252</td><td>逐场景优化</td></tr>
+  <tr><td>同上</td><td>Long-LRM</td><td>16</td><td>0.50 s</td><td>22.66</td><td>0.740</td><td>0.292</td><td>—</td></tr>
+  <tr><td>同上</td><td>iLRM (16,H,F)</td><td>16</td><td><b>0.19 s</b></td><td class="best">22.91</td><td>0.766</td><td>0.295</td><td>LPIPS 略差于 3D-GS</td></tr>
+  <tr><td>同上</td><td>3D-GS</td><td>32</td><td>8 min</td><td>24.43</td><td>0.827</td><td>0.191</td><td>—</td></tr>
+  <tr><td>同上</td><td>Long-LRM</td><td>32</td><td>0.84 s</td><td>23.97</td><td>0.778</td><td>0.267</td><td>—</td></tr>
+  <tr><td>同上</td><td>iLRM (32,H,F)</td><td>32</td><td><b>0.53 s</b></td><td class="best">24.30</td><td>0.803</td><td>0.256</td><td>Abstract 里「0.5 s vs 8 min」即此</td></tr>
+  <tr><td>+10 epoch 微调</td><td>Long-LRM10</td><td>32</td><td>11 s</td><td>25.56</td><td>0.826</td><td>0.237</td><td>—</td></tr>
+  <tr><td>+10 epoch 微调</td><td>iLRM10</td><td>32</td><td><b>4.5 s</b></td><td class="best">25.67</td><td>0.844</td><td>0.230</td><td>高斯少 4× → 微调快</td></tr>
+  <tr><td>未见视图数</td><td>Long-LRM</td><td>40 / 48</td><td>1.05 / 1.38 s</td><td>24.18 / 24.30</td><td>—</td><td>—</td><td>训练只见过 32 视图</td></tr>
+  <tr><td>未见视图数</td><td>iLRM</td><td>40 / 48</td><td>0.76 / 1.04 s</td><td><b>24.54 / 24.78</b></td><td>0.811 / 0.820</td><td>0.248 / 0.240</td><td>同上</td></tr>
+</table>
+<p class="refs">Table 4、Table 5。Table 5 用 flash attention v3 在 H100 上测。</p>
+
+<h3>12.5 极端视图数(Table 13,540×960 推理时延,s)</h3>
+<table>
+  <tr><th>方法</th><th>16</th><th>32</th><th>64</th><th>96</th><th>128</th><th>256</th></tr>
+  <tr><td>Long-LRM</td><td>0.5</td><td>0.84</td><td>2.08</td><td>3.90</td><td>6.39</td><td class="fail">OOM</td></tr>
+  <tr class="best"><td>iLRM</td><td><b>0.19</b></td><td><b>0.53</b></td><td><b>1.66</b></td><td><b>3.37</b></td><td><b>5.61</b></td><td><b>20.92</b></td></tr>
+</table>
+<p>256 视图仍能出结果,是「解耦 + 两阶段注意力」最硬的证据。<b>但注意 128 → 256 时耗时从 5.61 跳到 20.92 s(接近 4×)</b>——这已经暴露出 self-attention 的 $O(N^2)$ 仍在,只是被压住了(作者在 §5 Limitations 里自认这一点)。</p>
+
+<h3>12.6 几何质量:深度与点图(Table 9 / Table 10)</h3>
+<div class="figure">
+  <img src="images/2507.23277/fig12_depth.jpg" loading="lazy" alt="渲染深度图对比:DL3DV 两行、Tanks&Temples 一行、Mip-NeRF360 两行">
+  <div class="caption"><b>图8</b>(论文 Figure 12,附录 F)<b>渲染深度对比。</b>自上而下:DL3DV(2 行)、Tanks&amp;Temples(第 3 行)、Mip-NeRF360(末 2 行)。论文的定性结论是 iLRM 的深度边界更锐、伪影更少,归因于紧凑表示减少了冗余——<b>但注意这张图没有 GT 深度</b>,比较对象是 MoGe-2 的<b>伪深度</b>(附录 F 原文),只能当间接指标看。</div>
+</div>
+<table>
+  <tr><th>方法</th><th>视图</th><th>DL3DV-Bench AbsRel ↓ / RMSE ↓</th><th>DL3DV-Eval AbsRel ↓ / RMSE ↓</th><th>TNT&amp;Mip360 AbsRel ↓ / RMSE ↓</th></tr>
+  <tr><td>Long-LRM</td><td>16</td><td>0.718 / 1.427</td><td>0.768 / 1.631</td><td>0.603 / 1.199</td></tr>
+  <tr><td>iLRM</td><td>16</td><td class="best">0.670 / 1.174</td><td class="best">0.693 / 1.354</td><td class="best">0.515 / 0.852</td></tr>
+  <tr><td>Long-LRM</td><td>32</td><td>0.759 / 1.571</td><td>0.805 / 1.788</td><td>0.645 / 1.345</td></tr>
+  <tr><td>iLRM</td><td>32</td><td class="best">0.709 / 1.310</td><td class="best">0.739 / 1.513</td><td class="best">0.543 / 0.967</td></tr>
+</table>
+<table>
+  <tr><th>方法</th><th>NRGBD-16 CD ↓ / F1 ↑</th><th>NRGBD-32 CD ↓ / F1 ↑</th><th>ETH3D-16 CD ↓ / F1 ↑</th><th>ETH3D-32 CD ↓ / F1 ↑</th></tr>
+  <tr><td>Long-LRM</td><td>0.53 / 0.52</td><td><b>0.43</b> / 0.59</td><td>2.75 / 0.32</td><td>2.69 / 0.39</td></tr>
+  <tr><td>iLRM</td><td class="best">0.50 / 0.60</td><td class="fail">0.52 / <b>0.69</b></td><td class="best">2.06 / 0.50</td><td class="best">1.15 / 0.54</td></tr>
+</table>
+<div class="callout warn">
+<b>诚实记录一个退化项:</b>NRGBD 32 视图的 Chamfer Distance,iLRM <b>0.52 比 Long-LRM 的 0.43 更差</b>(F1 反而是 0.69 &gt; 0.59)。论文正文只说「iLRM shows better geometry with fewer points」,并未点名这一格。<b>合理解释【推测】:</b>CD 对离群点敏感,视图数增加时紧凑表示的"离群点分布"与 GT 点云下采样的口径不一致(论文把 GT pointmap 下采样一半来对齐);但这是推断,未经作者确认。
+</div>
+
+<h3>12.7 用别人的 backbone 比不了的项,以及持平项(Table 11、Table 12、Table 14)</h3>
+<table>
+  <tr><th>评测</th><th>结论</th><th>数字</th></tr>
+  <tr><td>零样本 TNT / Mip-NeRF360(540×960,32 视图)</td><td><b>与 Long-LRM 基本持平</b>(论文自述 "comparable")</td><td>TNT:18.58 vs 18.59;Mip360:21.09 vs 21.08(3D-GS 分别为 18.48 / 22.95,<b>零样本仍不如逐场景优化</b>)</td></tr>
+  <tr><td>后置优化 10 / 20 epoch</td><td><b>反超</b>,且更快</td><td>TNT:19.42(4.5 s)/ 19.62(8.6 s) vs Long-LRM10 19.23(11 s);Mip360:22.49 / 22.85 vs 22.05</td></tr>
+  <tr><td>位姿平移扰动(Table 12,32 视图)</td><td>比基线更鲁棒,但绝对掉幅仍大</td><td>std 0.001:iLRM 23.82(-0.48)vs Long-LRM 23.27(-0.70);std 0.005:iLRM 21.49(-2.81)vs 20.49(-3.48)</td></tr>
+  <tr><td>视图重叠度分档(Table 14)</td><td>三档全胜</td><td>small / medium / large / 平均:iLRM(8,H,F) 29.44 / 30.51 / 31.77 / <b>30.61</b>;DepthSplat 22.82 / 25.38 / 28.32 / 25.59</td></tr>
+</table>
+<p class="refs">注意 Table 14 的平均 30.61 与 Table 1 的 31.57 <b>不是同一评测集</b>(按重叠度分档重采样),不要混取。</p>
+
+<div class="figure">
+  <img src="images/2507.23277/fig7_dl3dv_hr.jpg" loading="lazy" alt="32 视图 540×960 零样本宽基线定性对比:GT、3D-GS、Long-LRM、iLRM 及渲染深度">
+  <div class="caption"><b>图9</b>(论文 Figure 7)<b>宽基线 + 零样本 + 高分辨率,三个条件叠在一起的定性对比。</b>32 张 540×960 输入、零样本(模型没见过 DL3DV 这个划分)。左起:GT / 逐场景 3D-GS / Long-LRM / iLRM,末列是 iLRM 的渲染深度。<b>看点是 3D-GS 的 8 分钟优化在细结构上仍最锐,而 iLRM 用 0.53 s 把差距压到 PSNR 0.13 dB 以内</b>——这是「前馈 vs 逐场景优化」差距缩到最小的公开结果之一。</div>
+</div>
+
+<div class="figure">
+  <img src="images/2507.23277/fig13_pointmap.jpg" loading="lazy" alt="零样本彩色点云可视化对比">
+  <div class="caption"><b>图10</b>(论文 Figure 13,附录 F)<b>零样本点云顶点可视化。</b>用顶点着色展示几何而非渲染图——这比 PSNR 更接近「几何是否真的对」。配合 Table 10 的 CD / F1 一起看:ETH3D 上 CD 从 2.75 降到 2.06(16 视图)是实打实的几何改善,而 NRGBD 32 视图的 CD 反而变差(见上文退化项)。</div>
+</div>
+
+<div class="figure">
+  <img src="images/2507.23277/fig5_re10k.jpg" loading="lazy" alt="RE10K 定性对比">
+  <div class="caption"><b>图11</b>(论文 Figure 5)<b>RE10K 定性对比(256×256)。</b>除 iLRM 的 (4,H,F) / (8,H,F) 两列外,其余方法都是 2 视图输入——<b>所以这张图同时展示了"同输入更清楚"和"多输入更完整"两种优势,读图时要区分列的输入条件</b>(附录 G 的原图注明确写了这一点)。</div>
+</div>
+</section>
+
+<!-- =================== 13 =================== -->
+<section class="section" id="s13">
+<h2><span class="num">13</span>消融实验</h2>
+<div class="callout warn">
+<b>先记一个坑:消融用的是「小预算模型」。</b>所有架构消融在 (4,H,F)、<b>batch 16、单卡 4090</b> 上训练,基线是 <b>29.24 dB</b>;而 Table 1 里 (4,H,F) 正式模型是 <b>30.37 dB</b>(8×4090、batch 128、100k 步)。<b>两套数字不可混取</b>——消融表只能纵向读"相对变化",不能横向与 Table 1 对绝对值。
+</div>
+
+<h3>13.1 层数 = 优化步数(Table 10)</h3>
+<table>
+  <tr><th>update layers</th><th>#Params</th><th>PSNR ↑</th><th>SSIM ↑</th><th>LPIPS ↓</th></tr>
+  <tr><td>3</td><td>48 M</td><td>28.04</td><td>0.887</td><td>0.126</td></tr>
+  <tr><td>6</td><td>94 M</td><td>28.68</td><td>0.898</td><td>0.116</td></tr>
+  <tr><td>9</td><td>139 M</td><td>29.01</td><td>0.903</td><td>0.112</td></tr>
+  <tr class="best"><td>12(基线)</td><td>185 M</td><td><b>29.24</b></td><td>0.907</td><td>0.109</td></tr>
+</table>
+<p>单调递增但<b>边际收益递减</b>:3→6 层 +0.64 dB,6→9 +0.33,9→12 +0.23。作者的解释是「更多层 = 更多优化步」,与直觉一致。<b>值得注意的空白:论文没做 12 层以上的实验</b>(如 16 / 24 层),而这条曲线的形状恰恰决定了「迭代到底还要不要继续加」——这是 §16 里我列的一个待验证点。</p>
+
+<h3>13.2 三个设计组件(Table 11)</h3>
+<table>
+  <tr><th>变体</th><th>PSNR ↑</th><th>SSIM ↑</th><th>LPIPS ↓</th><th>ΔPSNR</th></tr>
+  <tr><td>Baseline(12 层)</td><td class="best">29.24</td><td>0.907</td><td>0.109</td><td>—</td></tr>
+  <tr class="fail"><td>w/o iter. refinement<br/><small>(只在第 1 层做 cross-attn,后接 23 层 self-attn)</small></td><td>28.58</td><td>0.893</td><td>0.127</td><td><b>-0.66</b>(LPIPS +0.018)</td></tr>
+  <tr class="fail"><td>w/o resolution decoupling<br/><small>(图像特征被压到视点分辨率,即 GS-LRM 式)</small></td><td>28.47</td><td>0.891</td><td>0.123</td><td><b>-0.77</b></td></tr>
+  <tr><td>w/o token uplifting</td><td>28.90</td><td>0.901</td><td>0.113</td><td>-0.34</td></tr>
+</table>
+<p><b>最关键的一点:</b>「每层都读图」这条(iterative refinement)去掉后掉 0.66 dB,<b>而且 LPIPS 掉得最狠</b>(0.109 → 0.127,+16%),说明高频细节最依赖持续性证据注入。<b>这也顺带否证了一种可能的质疑:「12 层堆叠本身就能涨点,每层读图只是冗余」。</b></p>
+
+<h3>13.3 注意力与初始化的其他变体(Table 7,附录 D)</h3>
+<table>
+  <tr><th>变体</th><th>PSNR ↑</th><th>SSIM ↑</th><th>LPIPS ↓</th><th>解读</th></tr>
+  <tr><td>Baseline</td><td class="best">29.24</td><td>0.907</td><td>0.109</td><td>—</td></tr>
+  <tr class="fail"><td>w/o self-attention<br/><small>(全换成 cross-attn,保持参数量相当)</small></td><td><b>23.33</b></td><td>0.755</td><td>0.220</td><td><b>-5.91 dB</b>;视图间全局交换不可省,论文称「poor convergence」</td></tr>
+  <tr><td>w/ group-attention<br/><small>(所有视图 token 与图像 token 拼一起做一次 cross-attn)</small></td><td>29.02</td><td>0.904</td><td>0.112</td><td>-0.22 且复杂度回到 $O(N^2)$;<b>论文称与 VGGT 的 Alternating-Attention 结论一致</b></td></tr>
+  <tr><td>w/ random init<br/><small>(可学习嵌入,零均值 0.02 标准差)</small></td><td>28.90</td><td>0.902</td><td>0.112</td><td>-0.34;<b>这就是正式模型的初始化方式</b>,此行的"w/"对比对象是下面的 LR 特征初始化</td></tr>
+  <tr><td>w/ LR-feature init</td><td>28.35</td><td>0.894</td><td>0.121</td><td>-0.89;低分辨率图像特征初始化<b>反而更差</b>,作者归因于「早期被粗信息带偏」</td></tr>
+</table>
+<div class="callout">
+<b>group-attention 这一行很有信息量:</b>它把「跨视图全局交互」放到 <b>全分辨率</b> token 上做,质量只比基线低 0.22 dB,但复杂度退回 $O(N^2)$。也就是说——<b>两阶段拆分几乎是无损换效率</b>,这比"拆了会掉点"的常规权衡更有说服力。
+</div>
+
+<h3>13.4 视点分辨率 ↔ 高斯数(Table 16)</h3>
+<table>
+  <tr><th>配置</th><th>PSNR ↑</th><th>SSIM ↑</th><th>LPIPS ↓</th><th>#Gaussians</th></tr>
+  <tr class="best"><td>(8,H,F)</td><td>30.39</td><td>0.923</td><td>0.095</td><td>131,072</td></tr>
+  <tr><td>(4,H,F)</td><td>29.24</td><td>0.907</td><td>0.109</td><td>65,536</td></tr>
+  <tr><td>(8,Q,F)</td><td>27.36</td><td>0.868</td><td>0.152</td><td>32,768</td></tr>
+  <tr class="fail"><td>(4,Q,F)</td><td>26.40</td><td>0.843</td><td>0.177</td><td>16,384</td></tr>
+</table>
+<p><b>这是「解耦」最直接的量化:</b>把视点分辨率从 H(1/2)降到 Q(1/4),高斯数减半、PSNR 掉 2–3 dB——<b>密度确实成了可调旋钮</b>,但要付出实打实的质量代价(8 视图:30.39 → 27.36)。换句话说,「紧凑」不是免费的;Table 15 又补了一刀:在<b>同样是 65,536 个高斯</b>时,DepthSplat 28.08 vs iLRM 29.24,说明 iLRM 的优势不只是"高斯少",还在于<b>高斯放得更准</b>。</p>
+<table>
+  <tr><th>方法(均 65,536 高斯)</th><th>PSNR ↑</th><th>SSIM ↑</th><th>LPIPS ↓</th><th>Time (s)</th><th>显存 (GB)</th></tr>
+  <tr><td>MVSplat</td><td>27.53</td><td>0.889</td><td>0.116</td><td>0.048</td><td>0.65</td></tr>
+  <tr><td>DepthSplat</td><td>28.08</td><td>0.898</td><td>0.107</td><td>0.062</td><td>2.49</td></tr>
+  <tr><td>iLRM(4090×1 训练)</td><td class="best">29.24</td><td>0.907</td><td>0.109</td><td><b>0.027</b></td><td>1.22</td></tr>
+  <tr><td>iLRM(4090×2 训练)</td><td class="best">29.82</td><td>0.916</td><td>0.101</td><td>0.027</td><td>1.22</td></tr>
+</table>
+<p class="refs">Table 15。注意最后一行说明<b>该模型对训练算力仍敏感</b>(2 卡比 1 卡 +0.58 dB),也就是说 185 M 参数的模型可能还没饱和——这与 §13.1 层数曲线未探到底相互印证。</p>
+</section>
+
+<!-- =================== 14 =================== -->
+<section class="section" id="s14">
+<h2><span class="num">14</span>🔄 同类方法对比分析</h2>
+<p>下表<b>刻意纳入论文自己 baseline 之外的方法</b>(ReSplat / DensiTok 见于正文讨论),并在最后一行给出跨论文时不能直接比大小的警告。</p>
+
+<table>
+  <tr>
+    <th>方法</th><th>年份</th><th>输入假设</th><th>场景表示</th><th>监督信号</th><th>训练数据</th><th>训练成本</th><th>推理耗时</th><th>推理显存</th><th>关键指标</th><th>开源</th>
+  </tr>
+  <tr>
+    <td>pixelSplat</td><td>2024</td><td>2 视图 + 位姿</td><td>像素对齐 GS(131,072)</td><td>渲染(MSE+LPIPS)</td><td>RE10K</td><td>—</td><td>0.101 s</td><td>—</td><td>RE10K 25.89</td><td>✅</td>
+  </tr>
+  <tr>
+    <td>MVSplat</td><td>2024</td><td>2 视图 + 位姿 + 代价体</td><td>像素对齐 GS(131,072)</td><td>渲染</td><td>RE10K</td><td>—</td><td>0.047 s</td><td>—</td><td>RE10K 26.39</td><td>✅</td>
+  </tr>
+  <tr>
+    <td>GS-LRM</td><td>2024</td><td>2–4 视图,全注意力</td><td>像素对齐 GS(131,072)</td><td>渲染</td><td>RE10K</td><td>—</td><td>—</td><td>—</td><td>RE10K 28.10</td><td>❌ 闭源</td>
+  </tr>
+  <tr>
+    <td>DepthSplat</td><td>2024/25</td><td>2–24 视图 + 预训练单目深度</td><td>像素对齐 GS(<b>2,752,512</b> @24 视图)</td><td>渲染 + 深度先验</td><td>RE10K / DL3DV</td><td>—</td><td>0.065 s(2v)<br/>0.371 s(24v)</td><td>3.55 GB(6v)<br/><b>12.39 GB(24v)</b></td><td>RE10K 27.47<br/>DL3DV 22.37(24v)</td><td>✅</td>
+  </tr>
+  <tr>
+    <td>Gen-Den</td><td>2025</td><td>迭代精修,用<b>真渲染梯度</b></td><td>GS(347,072)</td><td>渲染 + 反传</td><td>RE10K</td><td>每轮需渲染(贵)</td><td>0.224 s</td><td>—</td><td>RE10K 27.08</td><td>—</td>
+  </tr>
+  <tr>
+    <td>Long-LRM</td><td>2025</td><td>16–48 视图,可扩展全注意力<span class="uncertain">【待核实】具体机制</span></td><td>像素对齐 GS</td><td>渲染</td><td>RE10K / DL3DV</td><td>—</td><td>0.50–1.38 s(16–48v)</td><td><b>256 视图 OOM</b></td><td>宽覆盖 32v 23.97</td><td>✅</td>
+  </tr>
+  <tr class="best">
+    <td><b>iLRM</b></td><td>2025</td><td>2–256 视图 + 位姿(必需)</td><td>视点解耦 GS(视点数 × $H^vW^v$)</td><td>渲染(MSE + 感知)</td><td>RE10K → DL3DV 微调</td><td>8×H100 / 50k 步(8,H,F)</td><td><b>0.025–0.53 s</b>(2–32v)</td><td><b>1.40–3.53 GB</b></td><td>RE10K 31.57(8v)<br/>DL3DV 27.38(24v)</td><td>⚠️ 部分</td>
+  </tr>
+  <tr>
+    <td>ReSplat</td><td>2025</td><td>2 视图 + <b>渲染误差反馈</b>(循环更新)</td><td>GS(循环逐步精修)</td><td>渲染 + 感知</td><td>RE10K</td><td>—</td><td>迭代多轮</td><td>—</td><td>—</td><td>✅</td>
+  </tr>
+  <tr>
+    <td>DensiTok</td><td>2026</td><td>3 视图 + 补几何 token(视角缺失场景)</td><td>继承 backbone(AnySplat/DA3…)</td><td>渲染(冻结 backbone)</td><td>RE10K / DL3DV</td><td>小 DiT 单步</td><td>0.267 s</td><td>—</td><td>RE10K $n$=3 24.28</td><td>⚠️</td>
+  </tr>
+</table>
+<p class="refs">数字来源:<b>iLRM 论文 Table 1/3/5/13 内部对齐的一组</b>(同一评测协议,可直接横比);ReSplat / DensiTok 仅作定位,<b>不参与数值比较</b>。<b>跨论文的 PSNR 绝对值不可并列</b>——数据集划分、目标视角采样、分辨率、视图数全部不同。</p>
+
+<h3>14.1 逐条对比结论(机制层面)</h3>
+<ul>
+  <li><b>对 pixelSplat / MVSplat:赢在「表示」而不只是「网络」。</b>这两个方法靠极线采样/代价体把几何做对,参数量只有 12–125 M,推理 0.047 s 已经很快。<b>它们的上限不在网络容量,而在高斯数被绑定到像素:</b>131,072 个高斯(2×256×256)一旦要更高分辨率就得翻倍。iLRM 在同等高斯数(Table 15)下 29.24 vs 28.08,说明「<b>同样数量的高斯,放在视点网格上比放在像素网格上更值</b>」——因为后者在低纹理区浪费了大量图元。</li>
+  <li><b>对 GS-LRM:赢在复杂度。</b>两者都是纯 Transformer、都不用几何先验,差别只有一处:GS-LRM 把视点与图像 token 同等对待做全注意力,iLRM 把视点降分辨率并拆两阶段。<b>代价是 0.55 dB</b>(28.65 vs 28.10 反过来,+0.55;但 GS-LRM 参数量 300 M &gt; 171 M,说明 iLRM 参数效率更高),收益是 24 视图能跑而 GS-LRM 系列跑不动。</li>
+  <li><b>对 DepthSplat:赢在「视图数增加时不退化」。</b>DepthSplat 引入单目深度先验,2 视图时很强(27.47),但它的代价体随视图线性叠加 → 24 视图时显存 12.39 GB 且 PSNR <b>反降到 22.37</b>(Table 3)。<b>这是"加视图反而更差"的典型失败模式</b>,根因是冗余观测与代价体聚合的相互干扰;而 iLRM 的视图间交互发生在紧凑空间,加视图是单调增益(6→11→24:25.60→26.99→27.38)。</li>
+  <li><b>对 Gen-Den / ReSplat:同走"迭代",但付的代价不同。</b>Gen-Den 每轮用<b>真渲染梯度</b>,代价是要真渲染;ReSplat 学一个更新器用<b>渲染误差</b>驱动,梯度自由但仍需渲染;iLRM 用<b>图像 token 作为证据</b>,<b>全程零渲染</b>。所以 iLRM 的迭代几乎不增加推理时延(0.025 s 起),而前两者的迭代是时延的正比项。<b>反过来说,iLRM 也丢掉了"误差信号"这一最直接的监督</b>——它的"梯度"是网络学出来的,几何精度弱于显式方法(§5 自述)。</li>
+  <li><b>对 DensiTok(库内 <a href="3D-20261006-DensiTok.html">笔记</a>):互补而非竞争。</b>DensiTok 解决的是「<b>输入视图太少、证据不足</b>」(在 token 空间补未观测视角),iLRM 解决的是「<b>视图太多、算力不足</b>」。二者的结合点很自然:用 DensiTok 把 3 视图补成 16 视图,再用 iLRM 做 16 视图的高效重建——<b>但两者的 token 空间不同源,目前没有现成接口</b>。</li>
+</ul>
+
+<h3>14.2 演进定位表</h3>
+<table>
+  <tr><th>范式</th><th>代表方法</th><th>核心先验</th><th>局限</th></tr>
+  <tr><td>① 像素对齐(2024)</td><td>pixelSplat / MVSplat / GS-LRM / DepthSplat</td><td>每个输入像素对应一个高斯;几何靠极线/代价体/深度先验</td><td>高斯数 = $V\times H\times W$,交互 $O(N^2h^2w^2)$</td></tr>
+  <tr><td>② 紧凑查询 / 视点解耦(2025–2026)</td><td><b>iLRM</b> / AnchorSplat / CompactSplat / GrapeSplat</td><td>先有一组紧凑锚点/查询,再"长出"高斯;密度与分辨率脱钩</td><td>密度控制仍靠固定网格(见 §16);仍需精确位姿</td></tr>
+  <tr><td>③ 迭代精修·真梯度(2025)</td><td>G3R / Gen-Den</td><td>模拟逐场景优化:渲染 → 误差 → 反传 → 更新</td><td>每轮都要渲染,训练与推理都贵</td></tr>
+  <tr><td>④ 迭代精修·误差反馈(2025)</td><td>ReSplat</td><td>学习一个更新器,用渲染误差驱动,但不显式求梯度</td><td>仍需渲染,时延随轮数增长</td></tr>
+  <tr><td>⑤ 迭代精修·证据注入(2025)</td><td><b>iLRM</b></td><td>"层 = 一次梯度步",但梯度由 cross-attn 从图像 token 里学出来,零渲染</td><td>self-attn 的 $O(N^2)$ 残留;几何精度弱于几何监督方法</td></tr>
+  <tr><td>⑥ 规模化(2025–2026)</td><td>Long-LRM / VGGT-Ω / DA3</td><td>把"能吃多少视图"当作第一性指标,靠架构工程硬推</td><td>显存与时延仍随视图数快速增长</td></tr>
+</table>
+
+<div class="callout key">
+<b>iLRM 在谱系里的位置:它是把「③④ 的迭代思想」和「② 的紧凑表示」<b>第一次拼在一起</b>的工作。</b>在此之前,迭代精修几乎都绑定在"渲染"上(要真渲染才能拿到反馈),而紧凑表示几乎都是 one-shot。iLRM 的贡献不是发明了迭代,而是证明了<b>「不渲染也能迭代」</b>——代价是丢掉误差信号、收益是迭代几乎免费。这条路线后续是否有前途,取决于「<b>网络学出来的修正量能否逼近渲染误差梯度</b>」,而 Table 11 的 w/o iter. refinement(-0.66 dB)只证明了它有用,<b>没有证明它足够</b>。
+</div>
+</section>
+
+<!-- =================== 15 =================== -->
+<section class="section" id="s15">
+<h2><span class="num">15</span>🎯 应用场景与落地适配性</h2>
+<p>以本项目主线(<code>vggt_human</code>:多视角人体 → 3DGS 数字人,链路 COLMAP → 3DGS → HYPIR → SAM3)为参照:</p>
+
+<table>
+  <tr><th>维度</th><th>契合度</th><th>说明</th></tr>
+  <tr><td>位姿来源</td><td class="best">✅ 契合</td><td>iLRM 必需精确位姿;我们 COLMAP 已有。但 Table 12 显示平移扰动 std=0.005 时掉 <b>2.81 dB</b> → <b>COLMAP 的位姿噪声必须先压住</b>,否则前馈结果会明显退化</td></tr>
+  <tr><td>场景动态性</td><td class="fail">❌ 不契合</td><td>§5 明写「reliance on accurate camera poses <b>in static scenarios</b>」。人体有微动/呼吸/发丝,直接套用会把微动当噪声抹平或产生鬼影。<b>只能用于单帧重建或严格静态段</b></td></tr>
+  <tr><td>显存门槛</td><td class="best">✅ 契合</td><td>(12,H,F)@512×960 仅 <b>3.53 GB</b>(Table 4)→ 单张 3090 富余;训练端 (4,H,F) 只要 8×4090,但我们要重训人体域,成本仍高</td></tr>
+  <tr><td>速度</td><td class="best">✅ 强契合</td><td>0.03–0.5 s 出高斯 → 可作为 <b>AvatarGaussian init / BodyGaussian init</b> 的替代(当前 3DGS 初始化要跑 COLMAP 稠密 + 数百次迭代)</td></tr>
+  <tr><td>域差距</td><td class="fail">⚠️ 大</td><td>公开权重训练在 RE10K(室内房产)与 DL3DV(室外场景),<b>无人体数据</b>。人脸/手部的高频细节、近景大尺度、皮肤次表面效应都不在分布内。<span class="uncertain">【推测】</span>零样本直接用在人体上大概率不成立</td></tr>
+  <tr><td>多人/前景分离</td><td class="fail">❌ 无</td><td>iLRM 是<b>场景级</b>方法,没有语义/实例分支。要落到 head_gs / body_gs 的拆分架构,需在解码端加 mask 条件或按 SAM3 mask 分组解码——<b>论文完全没有这块</b></td></tr>
+  <tr><td>几何精度</td><td>⚠️ 中</td><td>渲染监督为主,§5 自述几何弱于显式几何监督;若 <code>body_gs</code> 初始化要求准确几何,可能需要叠加深度监督</td></tr>
+</table>
+
+<h3>15.1 值得直接借用 / 借鉴的两个设计</h3>
+<div class="grid-2">
+  <div class="card">
+    <h4>① "层 = 优化步"的 update block</h4>
+    <p>如果我们的 <code>body_gs</code> 初始化只跑一次前向就定型,精度必然受限。可以把 iLRM 的 <b>「固定证据 + 逐层修正」</b>搬到自有网络上:先由 VGGT 类 backbone 出一组紧凑 query,再用 <b>SAM3 mask 裁剪后的多视角图像 token</b> 逐层 cross-attn 修正。这一步的迁移成本很低(就是一个 cross+self 的 block 栈),<b>不依赖 iLRM 的权重</b>。</p>
+  </div>
+  <div class="card">
+    <h4>② 视点 token 与图像分辨率的解耦</h4>
+    <p>我们的数字人管线里,高分辨率(4K 人脸)与高斯数量是一对矛盾:像素对齐会产出上千万高斯。iLRM 的做法是<b>用低分辨率视点网格决定高斯密度、用全分辨率图像决定外观</b>。对 <code>head_gs</code> 尤其合适——头部区域在图像里占比小,却需要最密的图元,解耦后可以只把头部的视点网格调密。</p>
+  </div>
+</div>
+
+<h3>15.2 若要真跑一次,建议的路径</h3>
+<ol>
+  <li><b>先验环境</b>:下载 <code>re10k_2view.ckpt</code>(HF),按 README 跑评测脚本,确认 28.65 dB 能复现 → 验证 xformers / gsplat 版本兼容(§11.5 坑 ③ 无版本 pin)。</li>
+  <li><b>再用 <code>wide</code> 分支</b>跑 32 视图宽覆盖(需下载 1.5 GB 级权重 <code>ilrm_undistort_dl3dv.pt</code>),观察在自己数据(带 COLMAP 位姿)上的零样本表现。<b>预期失败点是人体域与位姿噪声</b>。</li>
+  <li><b>若要用在人体上</b>:在 (8,H,F) 架构上从头训,数据用我们已有的多视角人体序列;把 <b>LPIPS 权重与生效步数按论文口径改回 0.5 / 0</b>(§11.2 坑),否则训出来会偏糊。</li>
+  <li><b>若要接拆分架构</b>:在解码端按 SAM3 的 person mask 分组,让每个视点只为"该视点可见的人"出高斯——这一步需要改 <code>viewpoint_token_decoder</code> 的输出组织方式,不是配置能解决的。</li>
+</ol>
+
+<div class="callout warn">
+<b>结论(直说):</b>iLRM 对我们<b>不是"拿来即用"的方法,而是"架构参考"</b>。它的三项设计(视点解耦、两阶段注意力、层=梯度步)可以直接借;但权重、静态假设、无实例分支这三条决定了它<b>不能直接嵌进 vggt_human 的多人动态管线</b>。若目标是加速 3DGS 初始化,更现实的路径是<b>借鉴其 update block 结构、自己训一个带 mask 条件的版本</b>,而不是 finetune 公开权重。
+</div>
+</section>
+
+<!-- =================== 16 =================== -->
+<section class="section" id="s16">
+<h2><span class="num">16</span>可改进方向分析</h2>
+
+<div class="card" style="border-left:4px solid var(--red)">
+<h4>[高优先级] ① self-attention 的 $O(N^2)$ 只是被压住,没有被解决</h4>
+<p><b>问题:</b>论文把「视图数可扩展」当作核心卖点,但跨视图交互仍然是一个<b>全对全的 self-attention</b>,序列长度 $=N\times H^vW^v/p^2$。Table 13 已给出直接证据:128 → 256 视图时耗时 <b>5.61 → 20.92 s</b>(<b>3.73×</b>,接近平方);而 Long-LRM 在同一格是 OOM。</p>
+<p><b>代码佐证:</b><code>src/model/encoder/scalable/transformer.py:100-138</code> 的 <code>SelfAttention</code> 对所有视点 token 做一次 <code>memory_efficient_attention</code>,<b>没有任何分组、窗口或稀疏化</b>;序列维度上的 $N$ 与 $H^vW^v$ 是直接拼在一起的(<code>rearrange(x, 'b (v l) d -> (b v) l d', v=V)</code> 只用于 cross-attn,self-attn 见到的是 <code>b (v l) d</code>)。</p>
+<p><b>建议:</b>① 按视点分组做局部注意力(如每 8 个视图一组,组间做一次轻量全局 token 交换)——附录 D 的 group-attention 变体其实已经暗示这条路,只是它放在了 cross-attn 上、代价是 $O(N^2)$;② 或改用线性/状态空间注意力(VGGT-Ω、Long-LRM 都在这一方向),但要注意与本架构的逐层残差结构是否兼容。</p>
+</div>
+
+<div class="card" style="border-left:4px solid var(--red)">
+<h4>[高优先级] ② 高斯密度仍是"固定视点网格",不是 content-adaptive</h4>
+<p><b>问题:</b>论文反复强调"compact representation",但<b>每个高斯仍然严格落在自己视点的规则网格上</b>(式 1:$V\times H^v\times W^v$ 个)。也就是说,所谓"解耦"只解耦了<b>分辨率</b>,没有解耦<b>分布</b>——低纹理区(天空、白墙)和边缘区拿到的高斯数一模一样。</p>
+<p><b>代码佐证:</b><code>scaler.py:157-160</code></p>
+<pre><code>gaussians = rearrange(gaussians, "b (v hh ww) (ph pw d) -> b v (hh ph ww pw) d",
+                      v=V, hh=hh, ww=ww, ph=patch_size, pw=patch_size)</code></pre>
+<p>输出被 reshape 回 <b>规则的 <code>hh × ww</code> 网格 × patch</b>,没有可学习的"图元该放在哪"的机制。<b>对比:</b>库内调研的 CompactSplat / AnchorSplat / GrapeSplat 那一类做的是<b>内容自适应分配</b>(按重要性/锚点增删高斯基元),与 iLRM 不是同一件事——iLRM 属于"降分辨率",不属于"按内容分配"。</p>
+<p><b>建议:</b>在解码端加一路<b>可学习的密度/存在性 logit</b>(类似 3D-GS 的 densification),或做<b>分层视点网格</b>(根据 SAM3 之类的分割先验,把头部/手部区域的视点网格调密、背景调疏)。后者对我们的人体场景收益最直接。</p>
+</div>
+
+<div class="card" style="border-left:4px solid var(--orange)">
+<h4>[中优先级] ③ 密度与质量是硬权衡,没有自适应折中</h4>
+<p><b>问题:</b>Table 16 显示视点分辨率从 H 降到 Q,高斯数减半但 PSNR 掉 <b>2–3 dB</b>(8 视图:30.39 → 27.36)。这说明"紧凑"是有明确代价的,而论文把它表述为"灵活控制密度",<b>没有给出如何在质量约束下自动选密度的方法</b>。</p>
+<p><b>建议:</b>做一次简单的<b>质量–高斯数 Pareto 扫描</b>(H / Q / 更细的 3/4 分辨率),给出"给定显存预算下的最优配置"曲线。这类曲线在选型时比单点指标有用得多(库内 <a href="3D-20260814-三维重建质量速度Pareto全谱调研.html">质量-速度 Pareto 全谱调研</a> 就是这个思路)。</p>
+</div>
+
+<div class="card" style="border-left:4px solid var(--orange)">
+<h4>[中优先级] ④ 公开代码与论文有四处对不上,复现有系统性摩擦</h4>
+<p>已在 §11.2 / §11.5 逐条列过,这里汇总:<br>
+① 峰值学习率 <b>4e-4(代码)</b> vs 2e-4(论文);<br>
+② LPIPS 权重 <b>0.05(代码)</b> vs 0.5(论文),且公开配置的 <code>apply_after_step=150_000 &gt; max_steps=100_001</code> → <b>永不生效</b>;<br>
+③ 高斯头 <b>14 维(main)</b> vs 16 维(论文);<br>
+④ <b>mini-batch cross-attention 完全未开源</b>。</p>
+<p><b>影响:</b>想复现 31.57 dB 不能只下载 <code>re10k_2view.ckpt</code>——那个权重对应的是 28.65 dB 的 (2,F,F) 模型。<b>建议:</b>若要用,先按 §11.2 的三处差异改配置,再评估是否需要重训。</p>
+</div>
+
+<div class="card" style="border-left:4px solid var(--orange)">
+<h4>[中优先级] ⑤ 位姿鲁棒性够用但不够好,且没有位姿联合优化</h4>
+<p><b>问题:</b>Table 12 的平移扰动实验里,std=0.005 时 PSNR 24.30 → <b>21.49(-2.81 dB)</b>,LPIPS 0.256 → 0.352。虽然比 Long-LRM(-3.48)好,但<b>绝对掉幅仍然显著</b>;而论文的 §5 把"位姿精修/无位姿变体"列为未来方向,说明当前版本没有任何位姿纠错机制。</p>
+<p><b>建议:</b>在 update block 之后加一层<b>位姿残差回归</b>(每视图 6 DoF),用渲染损失联合优化——架构上只需多一个 head,且与"层 = 梯度步"的叙事一致(把位姿也当成被优化的变量)。</p>
+</div>
+
+<div class="card" style="border-left:4px solid var(--yellow)">
+<h4>[低优先级] ⑥ 几何精度缺少 GT 深度评测</h4>
+<p><b>问题:</b>Table 9 的深度评测用 <b>MoGe-2 伪深度</b> 当 GT(附录 F 明写),属于间接指标;Table 10 的点图评测里 NRGBD-32 的 CD 还<b>退化</b>(0.43 → 0.52)。<b>没有在有 GT 深度的数据集(如 ScanNet / Replica / DTU)上做评测。</b></p>
+<p><b>建议:</b>补一组真 GT 深度评测,否则"几何可用"这个结论在选型时无法采信——尤其对我们这种要拿它初始化 <code>body_gs</code> 的场景。</p>
+</div>
+
+<h3>16.1 优先级总览</h3>
+<table>
+  <tr><th>#</th><th>方向</th><th>优先级</th><th>改动成本</th><th>潜在收益</th></tr>
+  <tr><td>①</td><td>self-attn 的 $O(N^2)$</td><td><b>高</b></td><td>架构级(换注意力)</td><td>真正打开 256+ 视图的可用性</td></tr>
+  <tr><td>②</td><td>内容自适应密度</td><td><b>高</b></td><td>解码端 + 训练策略</td><td>同等高斯数下显著涨点;对我们的人体部件尤其有价值</td></tr>
+  <tr><td>③</td><td>质量–密度 Pareto</td><td>中</td><td>纯实验</td><td>选型直接可用</td></tr>
+  <tr><td>④</td><td>代码/论文对齐</td><td>中</td><td>配置 + 少量代码</td><td>复现成本大降</td></tr>
+  <tr><td>⑤</td><td>位姿联合优化</td><td>中</td><td>加 head + 改 loss</td><td>吃下 COLMAP 噪声</td></tr>
+  <tr><td>⑥</td><td>GT 深度评测</td><td>低</td><td>纯实验</td><td>几何结论可信</td></tr>
+</table>
+
+<div class="callout key">
+<b>个人认为最关键的三点:</b><br>
+<b>1) self-attn 是唯一的 scalability 天花板</b>——256 视图 20.92 s 已经不实用,而这是论文宣称的"可扩展"的最远端。任何后续工作想超过它,必须动这里。<br>
+<b>2) "紧凑"被高估了</b>——Table 15 证明 iLRM 在<b>同等高斯数</b>下也只赢 1.16 dB,说明它的优势主要来自<b>表示的位置</b>(视点网格优于像素网格),而不是"高斯更少"。真正的密度自适应(②)才是下一个数量级。<br>
+<b>3) 迭代的价值被证明"有用",但没被证明"够"</b>——w/o iter. refinement 只掉 0.66 dB,说明 12 层里大部分层在做的可能只是"特征精修"而非"误差修正"。要让人相信"层 = 梯度步",需要的是<b>误差随层单调下降的曲线</b>(如每层的渲染 PSNR),而论文给的是注意力可视化。
+</div>
+</section>
+
+<!-- =================== 17 =================== -->
+<section class="section" id="s17">
+<h2><span class="num">17</span>总结与演进定位</h2>
+<p><b>一句话:</b>iLRM 用「视点 token 与图像分辨率解耦 + 逐视图 cross-attn/视点间 self-attn 两阶段 + 每层注入高分辨率证据」三招,把前馈高斯重建从「一次性、二次复杂度」推向「迭代式、近线性」;在 RE10K / DL3DV 上同时赢下质量与效率,并把可用视图数从个位数推到 256。</p>
+
+<h3>17.1 它到底解决了什么</h3>
+<div class="hdiag">
+  <div class="hbox"><b>复杂度</b><small>$O(N^2(hw)^2)$ → $O(N(hw)^2/4 + N^2(hw)^2/16)$</small></div>
+  <div class="harrow">→</div>
+  <div class="hbox"><b>高斯数</b><small>从「$V\times H\times W$ 像素对齐」→「$V\times H^v\times W^v$ 可调」</small></div>
+  <div class="harrow">→</div>
+  <div class="hbox"><b>生成方式</b><small>从 one-shot → 12 层「证据条件化修正」</small></div>
+</div>
+
+<h3>17.2 它没有解决什么</h3>
+<ul>
+  <li><b>没有解决视图间交互的平方项</b>,只是把它挪到了小 4 倍的序列上(128→256 视图 3.73× 耗时)。</li>
+  <li><b>没有解决高斯分布的合理性</b>,只解决了数量可控。密度仍是规则网格,和"按内容放图元"是两回事。</li>
+  <li><b>没有解决几何精度</b>,渲染监督的本质限制还在;作者自述几何"可能弱于显式几何监督方法"。</li>
+  <li><b>没有解决动态场景</b>,静态假设是硬前提(§5)。</li>
+</ul>
+
+<h3>17.3 三个判断(本笔记观点)</h3>
+<ol>
+  <li><b>它的最强贡献是"证明了一件事可以这么做",而非某个具体模块。</b>"不渲染也能迭代"此前没有干净的先例;一旦成立,后续所有"迭代式前馈重建"都可以不必付渲染代价。</li>
+  <li><b>它的工程价值大于学术价值。</b>开源、8×4090 可训、单卡可推理、3.53 GB@512×960——这些数字让它比同期多数工作更容易被人真正用起来。但两条分支割裂、mini-batch 未开源、LPIPS 配置失效又实实在在拉高了复现门槛。</li>
+  <li><b>它的天花板已经可见。</b>self-attn 与固定网格是两个明确的、有代码佐证的瓶颈(§16 ①②)。如果 2026 下半年出现"iLRM + 内容自适应密度 + 稀疏跨视图注意力"的组合,大概率就是这条线的下一步——<b>而这两件事,恰好在库内调研的 CompactSplat / AnchorSplat 与 VGGT-Ω / Long-LRM 里分别被做过了</b>。</li>
+</ol>
+</section>
+
+<!-- =================== 18 =================== -->
+<section class="section" id="s18">
+<h2><span class="num">18</span>👥 研究团队与 🔗 资源链接</h2>
+
+<h3>18.1 作者与分工线索</h3>
+<table>
+  <tr><th>作者</th><th>机构</th><th>备注</th></tr>
+  <tr><td>Gyeongjin Kang</td><td>成均馆大学</td><td>一作;项目页 <a href="https://gynjn.github.io/info/" target="_blank">gynjn.github.io</a>,GitHub <code>Gynjn</code>(仓库 owner)</td></tr>
+  <tr><td>Seungtae Nam</td><td>延世大学</td><td>GitHub <code>stnamjef</code></td></tr>
+  <tr><td>Seungkwon Yang</td><td>延世大学</td><td>GitHub <code>yang-gwon2</code>;<b>README 作者列表里漏了他</b></td></tr>
+  <tr><td>Xiangyu Sun</td><td>成均馆大学</td><td>—</td></tr>
+  <tr><td>Sameh Khamis</td><td>Rembrand</td><td>—</td></tr>
+  <tr><td>Abdelrahman Mohamed</td><td>Meta</td><td>脚注 1:<b>"Work done while at Rembrand"</b>(即该工作完成于其在 Rembrand 期间)</td></tr>
+  <tr><td>Eunbyung Park</td><td>延世大学</td><td>通讯;GitHub <code>silverbottlep</code></td></tr>
+</table>
+<p class="refs">机构信息取自 arXiv HTML v3 首页的 <code>Affiliation</code> 字段,逐个核对(不是从项目页推断)。致谢:IITP grant(RS-2025-02653113,韩国 MSIT),2 PFLOPS 级 AI 计算基础设施支持。</p>
+
+<h3>18.2 资源链接</h3>
+<div class="refs">
+<ul>
+  <li>📄 <a href="https://arxiv.org/abs/2507.23277" target="_blank">arXiv abs</a>(v1 2025-07-31 / v2 2025-10-17 / v3 2026-05-31)</li>
+  <li>🌐 <a href="https://arxiv.org/html/2507.23277v3" target="_blank">HTML 全文 v3</a> / <a href="https://arxiv.org/pdf/2507.23277" target="_blank">PDF</a></li>
+  <li>🌐 <a href="https://gynjn.github.io/iLRM/" target="_blank">项目主页</a>(含演示视频与对比)</li>
+  <li>💻 <a href="https://github.com/Gynjn/iLRM" target="_blank">GitHub 主仓</a>(<code>main</code> / <code>wide</code> / <code>website</code> 三分支)</li>
+  <li>🤗 <a href="https://huggingface.co/Gynjn/iLRM/tree/main" target="_blank">HuggingFace 权重</a>(<code>re10k_2view.ckpt</code>、<code>ilrm_undistort_dl3dv.pt</code>、<code>ilrm_undistort_dl3dv_16view.pt</code>;最后更新 2025-10-19)</li>
+  <li>📦 依赖:<a href="https://github.com/nerfstudio-project/gsplat" target="_blank">gsplat</a>(光栅化)、<a href="https://github.com/facebookresearch/xformers" target="_blank">xformers</a>(flash attention)</li>
+</ul>
+</div>
+
+<h3>18.3 库内交叉链接</h3>
+<ul class="refs">
+  <li><a href="3D-20231110-前馈3D重建模型综述.html">前馈 3D 重建模型综述</a> — LRM / GS-LRM / Long-LRM / CRM / GRM / Instant3D 的整体脉络,iLRM 的直接前身</li>
+  <li><a href="3D-20251009-ReSplat.html">ReSplat</a> — 同样做迭代精修,但用<b>渲染误差</b>驱动而非图像 token(§2 有对比)</li>
+  <li><a href="3D-20261006-DensiTok.html">DensiTok</a> — 在 token 空间<b>补视角</b>,与 iLRM 的「高效吃视角」互补</li>
+  <li><a href="3D-20261015-前馈式高斯重建2026下半年调研.html">前馈式高斯重建 2026 下半年调研</a> — iLRM 在该综述里被归入「去像素耦合」路线(§6.2)</li>
+  <li><a href="3D-20260814-三维重建质量速度Pareto全谱调研.html">三维重建质量-速度 Pareto 全谱调研</a> — 想判断 iLRM 在速度-质量平面上的位置看这篇</li>
+  <li><a href="3D-20260514-VGGT-Omega.html">VGGT-Ω</a> — 附录 D 明确提到 iLRM 的两阶段注意力与 VGGT 的 Alternating-Attention 结论一致</li>
+  <li><a href="3D-20260326-LGTM.html">LGTM</a> — 另一个"解耦密度与分辨率"的思路(4K 纹理化高斯),可作对照</li>
+</ul>
+
+<h3>18.4 引用格式(照作者 README 原文)</h3>
+<pre><code>@inproceedings{kang2026ilrm,
+  title={ilrm: An iterative large 3d reconstruction model},
+  author={Kang, Gyeongjin and Nam, Seungtae and Yang, Seungkwon and Sun, Xiangyu
+          and Khamis, Sameh and Mohamed, Abdelrahman and Park, Eunbyung},
+  booktitle={Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition},
+  pages={37332--37342},
+  year={2026}
+}</code></pre>
+<p class="refs"><b>注意:</b>该 BibTeX 的会议信息<b>不见于 arXiv abs 页的 comments 字段</b>,按库规范本笔记<b>未加会议 badge</b>。引用前建议以 CVF 官方 proceedings 页面再核实一次。<span class="uncertain">【待核实】</span></p>
+
+<div class="callout">
+<b>本笔记的核对范围:</b>正文与附录 A–G 全部小节已通读;Table 1–16 逐格抄录并复算了 §1 / §7.2 / §12.3 / §12.7 里的相对增量与倍数;<code>main</code> 分支 102 个文件与 <code>wide</code> 分支 18 个文件均已过目,引用行号可在对应分支复现;<b>未验证</b>的部分已在文中逐条标注(<span class="uncertain">【待核实】</span> / <span class="uncertain">【推测】</span>)。
+</div>
+</section>
+
+</div>
+
+<div class="footer">iLRM 调研笔记 · arXiv 2507.23277v3(2026-05-31) · 生成于 2026-11-26 · 遵循 media_paper AGENTS.md 规范 · 数字均可回论文 Table 1-16 / Appendix A-G 核对;工程细节已用 <code>main</code> + <code>wide</code> 两分支源码交叉验证</div>
+
+<script>mermaid.initialize({startOnLoad:true, theme:'default', flowchart:{curve:'basis', useMaxWidth:true}});</script>
+</body>
+</html>

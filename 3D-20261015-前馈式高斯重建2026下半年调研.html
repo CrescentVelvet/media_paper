@@ -162,7 +162,7 @@
   <tr><th>主线</th><th>本报告覆盖的方法</th><th>共同焦点</th></tr>
   <tr><td><strong>通用 / 场景</strong></td><td>InfiniSplat v2、DeltaSplat、DensiTok、CompactSplat、GrapeSplat</td><td>稀疏/无位姿场景下的前馈质量与效率</td></tr>
   <tr><td><strong>人物重建</strong></td><td>Tele360、HumanGS、VFAvatar、FFAvatar、SpatialAvatar-0、FiCA</td><td>稀疏多视图 / 少样本肖像 → 可动画高斯 avatar</td></tr>
-  <tr><td><strong>物体重建</strong></td><td>ParticleSplat、F-RNG、iLRM（+ 相邻的生成式 LRM 系：TripoSG / TRELLIS.2 / Hunyuan3D 2.1）</td><td>物体级前馈重建、可重光照、以物体为中心</td></tr>
+  <tr><td><strong>物体重建</strong></td><td>ParticleSplat、F-RNG（+ 相邻的生成式 LRM 系：TripoSG / TRELLIS.2 / Hunyuan3D 2.1）</td><td>物体级前馈重建、可重光照、以物体为中心</td></tr>
 </table>
 <p>对照基线为逐场景优化的 3DGS / 2DGS 与第一代前馈方法（pixelSplat、MVSplat、GS-LRM 等），库内对应笔记见 <a href="3D-20231110-前馈3D重建模型综述.html">前馈 3D 重建模型综述</a> 与 <a href="3D-20241002-EVA-Gaussian.html">EVA-Gaussian</a>。</p>
 <p>需要先明确一层前置：上述方法大多<strong>不从零学几何</strong>，而是站在<strong>几何基座模型</strong>（VGGT / π³ / VGGT-Ω / DA3）之上 —— 基座负责位姿与稠密几何，前馈头只负责「翻译成高斯」。基座谱系、输出契约与它们在本报告中的具体用法（冻结 / 蒸馏 / 插件式替换）见 <strong>§3.4</strong>。</p>
@@ -761,6 +761,9 @@ $$\mathcal{L}=\mathcal{L}_{recon}+\lambda_{reg}\mathcal{L}_{reg},\quad \mathcal{
 <div class="callout warn">
 <p><strong>局限</strong>：① 需准确相机位姿且仅限静态场景；② 视角数很大时自注意力仍是瓶颈；③ 以渲染监督为主，<strong>几何精度可能弱于显式几何监督方法</strong>。与 §4.4 的 CompactSplat、GrapeSplat 同属<strong>去像素耦合</strong>思路：把「每个像素一个高斯」改成「先有一组紧凑 3D 锚点/查询，再长出高斯」。</p>
 </div>
+<div class="callout red">
+<p><strong>⚠️ 归类更正（2026-11-26 补，据原文与源码核对）：</strong>iLRM 是<strong>场景级</strong>方法（RE10K 室内、DL3DV 室外，32–256 视图，输出整场景高斯），<strong>不属于物体线</strong>，本应归入 §4 场景线；上面「物体重建」那一行已把它移出。另有一处措辞需要收紧：iLRM 的「紧凑」来自<strong>降分辨率的视点网格</strong>（高斯数 = 视点数 × $H^vW^v$，仍是规则网格），<strong>不是</strong> CompactSplat / AnchorSplat 那种「锚点 / 内容自适应」的密度控制——两者常被混为一谈，实际是「降分辨率」与「按内容放图元」两件不同的事（源码佐证：<code>scaler.py</code> 把输出 reshape 回固定 <code>hh×ww</code> 网格，无可学习密度）。详细论证与本笔记的逐行核对见 <a href="3D-20250731-iLRM.html">iLRM 精读笔记</a>。</p>
+</div>
 
 <h3>6.3 可重光照:F-RNG</h3>
 <p><strong>F-RNG</strong>（arXiv:2605.25975v2，2026-05-25 首版 / 05-28 修订，<strong>南开 + 南大 + NVIDIA</strong>：Guangming Fu† / Jiahui Fan† / Jian Yang / Miloš Hašan / Beibei Wang‡）解决前馈高斯的一个实用缺口：<strong>光照烘焙死</strong>，无法重打光。</p>
@@ -797,7 +800,7 @@ $$\mathcal{L}=\mathcal{L}_{recon}+\lambda_{reg}\mathcal{L}_{reg},\quad \mathcal{
 <p><span class="uncertain">【待核实】</span>上表许可与显存取自社区汇总页与各项目 README，未逐一回官方文档核对；<strong>库内已有</strong>相关笔记：<a href="3D-20241202-TRELLIS.html">TRELLIS</a>、<a href="3D-20250121-Hunyuan3D.html">Hunyuan3D</a>、<a href="3D-20260508-TripoSplat.html">TripoSplat</a>。</p>
 
 <h3>6.5 物体线小结</h3>
-<p>物体线的「前馈高斯重建」体量明显小于场景线与人物线：<strong>ParticleSplat</strong>（以物体为中心的语义分解）、<strong>iLRM</strong>（可扩展性）、<strong>F-RNG</strong>（可重光照）分别代表了「语义 / 规模 / 材质」三个正交方向。真正的「物体级前馈高斯重建」在 2026 下半年更多以 <strong>场景级方法的小场景变体</strong>（GrapeSplat 的 DTU 实验即为一例）出现，而非独立范式。</p>
+<p>物体线的「前馈高斯重建」体量明显小于场景线与人物线：<strong>ParticleSplat</strong>（以物体为中心的语义分解）与 <strong>F-RNG</strong>（可重光照）分别代表「语义 / 材质」两个正交方向（本节的 iLRM 属<b>场景级</b>可扩展性工作，归 §4，见 6.2 的归类更正）。真正的「物体级前馈高斯重建」在 2026 下半年更多以 <strong>场景级方法的小场景变体</strong>（GrapeSplat 的 DTU 实验即为一例）出现，而非独立范式。</p>
 </section>
 
 <section id="loss">

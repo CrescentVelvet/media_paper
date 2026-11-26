@@ -5853,6 +5853,77 @@
         "s17",
         "s18"
       ]
+    },
+    {
+      "title": "iLRM:把前馈 3D 重建改成「每层一次梯度步」,用紧凑视点 token 打掉全注意力的二次复杂度",
+      "meta": [
+        "📄 arXiv: 2507.23277",
+        "📅 2025-07-31(v3 2026-05-31)",
+        "🏢 成均馆大学 / 延世大学 / Rembrand / Meta",
+        "✅ 已开源(main + wide 双分支,含 3 个权重)"
+      ],
+      "tags": [
+        "3DGS",
+        "前馈重建",
+        "迭代精修",
+        "视点 token",
+        "可扩展性",
+        "Plücker 射线",
+        "token uplifting",
+        "高分辨率"
+      ],
+      "summary": "把逐场景优化的「渲染 → 度量误差 → 更新」闭环换成结构同构的前馈替代:场景先压成一组只由相机射线决定的紧凑 viewpoint token(与图像分辨率脱钩,式 1 的高斯数 = 视点数 × H^v·W^v),再在 12 个 update layer 里逐层与固定不变的全分辨率图像 token 做逐视图 cross-attention、随后在紧凑空间做视点间 self-attention——每层相当于一次「证据条件化的梯度步」。复杂度从全注意力 <strong>O(N²(hw)²)</strong> 压到 <strong>O(N(hw)²/4 + N²(hw)²/16)</strong>,16 视图 256² 下相对算力 1 : 1 : 0.25 : 0.08。配套三个可插拔件:token uplifting(k=2,把低分辨率 query 展开成 2 份)、mini-batch cross-attention(half/quarter 采样,FLOPs 3.83 → 0.81 GFLOPs)、16 维高斯头(含亚像素 xy 偏移)。结果:RE10K 等输入 2 视图 <strong>28.65 dB</strong>(+1.18 vs DepthSplat),8 视图 <strong>31.57 dB</strong> 且仍只要 0.028 s;DL3DV 24 视图 <strong>27.38 dB / 2.01 GB / 0.123 s</strong>,而 DepthSplat 同设置反降到 22.37 dB 且占 12.39 GB;540×960 宽覆盖 32 视图 <strong>0.53 s / 24.30 dB</strong>(逐场景 3D-GS 要 8 分钟、24.43 dB);256 视图 Long-LRM 直接 OOM 而 iLRM 仍能跑(20.92 s)。诚实的边界:128 → 256 视图耗时涨 3.73×,说明 self-attention 的平方项只是被压住;高斯仍落在固定视点网格上、非内容自适应(Table 15 证明它的优势主要来自「放在视点网格上」而非「高斯更少」);公开代码与论文有四处不一致(峰值 lr 4e-4 vs 2e-4、LPIPS 0.05 且 150k 步才生效、main 分支高斯头 14 维、mini-batch CA 完全未开源);几何只用 MoGe-2 伪深度间接评估,NRGBD-32 的 CD 还退化了。笔记含 11 张配图、main 与 wide 两分支源码逐行核对(每条结论标 file:line)、Table 1–16 逐格抄录与相对量复算,并厘清「消融用小预算模型 29.24 dB」与「正式模型 30.37 dB」两套数字不可混取。",
+      "links": [
+        {
+          "href": "3D-20250731-iLRM.html",
+          "text": "📖 阅读笔记"
+        },
+        {
+          "href": "https://arxiv.org/abs/2507.23277",
+          "text": "📄 arXiv"
+        },
+        {
+          "href": "https://gynjn.github.io/iLRM/",
+          "text": "🌐 项目主页"
+        },
+        {
+          "href": "https://github.com/Gynjn/iLRM",
+          "text": "💻 GitHub"
+        },
+        {
+          "href": "https://huggingface.co/Gynjn/iLRM/tree/main",
+          "text": "🤗 权重"
+        }
+      ],
+      "file": "3D-20250731-iLRM.html",
+      "section": "3d",
+      "kind": "note",
+      "depth": "deep",
+      "topics": [
+        "前馈式大重建模型",
+        "稀疏与少视角重建",
+        "质量速度权衡与实时"
+      ],
+      "anchors": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8",
+        "s9",
+        "s10",
+        "s11",
+        "s12",
+        "s13",
+        "s14",
+        "s15",
+        "s16",
+        "s17",
+        "s18"
+      ]
     }
   ]
 }
