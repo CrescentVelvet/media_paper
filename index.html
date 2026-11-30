@@ -257,8 +257,8 @@ tr:nth-child(even) { background: var(--code-bg); }
 <div class="container">
 <div class="filter-bar" id="filterBar">
     <input type="search" id="q" placeholder="搜索标题 / 标签 / 摘要…">
-    <div class="chips"><span class="chip active" data-k="kind" data-v="all">全部类型 </span><span class="chip" data-k="kind" data-v="note">论文笔记 96</span><span class="chip" data-k="kind" data-v="survey">调研综述 14</span><span class="chip" data-k="kind" data-v="pipeline">工程方案 4</span><span class="chip" data-k="kind" data-v="methodology">方法论 1</span></div>
-    <div class="chips"><span class="chip active" data-k="depth" data-v="all">全部深度 </span><span class="chip" data-k="depth" data-v="deep">深度 63</span><span class="chip" data-k="depth" data-v="standard">标准 40</span><span class="chip" data-k="depth" data-v="brief">速览 12</span></div>
+    <div class="chips"><span class="chip active" data-k="kind" data-v="all">全部类型 </span><span class="chip" data-k="kind" data-v="note">论文笔记 97</span><span class="chip" data-k="kind" data-v="survey">调研综述 14</span><span class="chip" data-k="kind" data-v="pipeline">工程方案 4</span><span class="chip" data-k="kind" data-v="methodology">方法论 1</span></div>
+    <div class="chips"><span class="chip active" data-k="depth" data-v="all">全部深度 </span><span class="chip" data-k="depth" data-v="deep">深度 64</span><span class="chip" data-k="depth" data-v="standard">标准 40</span><span class="chip" data-k="depth" data-v="brief">速览 12</span></div>
     <select id="topic"><option value="all">全部主题</option><option value="微动与非刚性人体重建">微动与非刚性人体重建</option><option value="人体先验与参数化模型">人体先验与参数化模型</option><option value="数字人 Pipeline 工程">数字人 Pipeline 工程</option><option value="人脸手部细节与增强">人脸手部细节与增强</option><option value="稀疏与少视角重建">稀疏与少视角重建</option><option value="前馈式大重建模型">前馈式大重建模型</option><option value="表面与几何重建">表面与几何重建</option><option value="3D 生成">3D 生成</option><option value="视频扩散先验用于 3D">视频扩散先验用于 3D</option><option value="质量速度权衡与实时">质量速度权衡与实时</option><option value="鲁棒性与干扰过滤">鲁棒性与干扰过滤</option><option value="相机控制与位姿条件">相机控制与位姿条件</option><option value="几何与时序一致性">几何与时序一致性</option><option value="视频生成模型谱系">视频生成模型谱系</option></select>
     <button type="button" class="chip chip-clear" id="clear">✕ 清除筛选</button>
     <span class="result-count" id="cnt"></span>
@@ -3228,6 +3228,41 @@ tr:nth-child(even) { background: var(--code-bg); }
             <a href="https://huggingface.co/Gynjn/iLRM/tree/main" target="_blank">🤗 权重</a>
         </div>
 
+        <div class="note-card" data-file="3D-20261018-FineSplat.html" data-kind="note" data-depth="deep"
+              data-topics="前馈式大重建模型|稀疏与少视角重建|质量速度权衡与实时" data-search="FineSplat:细 patch、局部组、细节 splat — 4×4 子块绑点 + 双分组与误差反馈的两段式前馈 3DGS 前馈 3DGS patch 对齐子像素高斯 视角分组注意力 三维空间分组 序列化注意力 误差反馈迭代精修 DA3 位姿初始化 EPA 位姿精修 无深度监督 紧凑高斯表示 贡献剪枝 场景尺度归一化 把「紧凑表示」与「迭代精修」两条各自成熟的路线首次装进同一个前馈权重,并用一个折中粒度把两者接起来:Stage 1 在 4×4 细 token 上做 view-wise grouping(组大小固定为 2)预测高斯,每个 token 出 4 个高斯、各绑一个 2×2 子块,并给 ±1 像素的有界偏移(offset_px = 0.5·stride·tanh(Δ),stride=2),于是同为 4×4 patch 却能比像素对齐方法少 4 倍高斯;Stage 2 把 token 提升为点云、用 space-filling curve 序列化后做 4 步 3D 邻域注意力,把「源视角直接误差 e^self」与「跨视角可见性聚合误差 e^agg」注入 token 特征反复精修。结果:DL3DV 6 视图 27.325 dB(相对直接父方法 MVP 24.314 提升 +3.01 dB,而高斯数只有 75K vs 301K,4.01× 更少),Stage 2 单独贡献 +1.22 dB(6v)并随视角数增至 +1.46 dB(24v);全库首个零深度监督的前馈 3DGS(场景尺度只用相机位姿做归一化,s = max‖R̄ᵀ(c−c̄)‖∞),跨域到 RE10K / Mip-NeRF 360 / ScanNet++ 全部零样本。诚实的边界:三处落后全部落在 pose-free(RE10K 6v 26.554 输 2Xplat 27.239;ScanNet++ 32v/64v 输 ZipSplat),posed 设定下全胜——差距在位姿不在表示;论文自评的关键消融里,作为核心卖点之一的「打破视角分组」效应量只有 0.04–0.17 dB,而 Stage 2 的 1.22 dB 里 约 70% 来自第一步(+0.850),卖点与效应量明显错配;论文未给任何绝对耗时(秒)或显存值,效率只有三条相对陈述且 24v 时已不是最快。笔记含 13 张配图(含 3 张附录全量对比,逐张给出读法)、25 条相对提升百分比逐一手算复核(全部吻合,未发现论文算术错误)、p/k 两列语义反解(Table 1/2/3/5/9 表头无任何定义)、main 与 Stage1/Stage2 源码逐行核对(每条标 file:line)、以及论文未写而源码挖出的四处实现真相(双渲染、先剪枝再 EPA、DPT head 融合三层、Stage 2 head dim 仅 16)。">
+            <h3>112. FineSplat:细 patch、局部组、细节 splat — 4×4 子块绑点 + 双分组与误差反馈的两段式前馈 3DGS</h3>
+            <div class="meta">
+                <span>📄 arXiv: 2610.25011</span>
+                <span>📅 2026-10-18(v1)</span>
+                <span>🏢 Yonsei University</span>
+                <span>📌 abs comments 为空(不标会议徽章)</span>
+                <span>✅ 已开源(训练 + 推理 + 3 权重 + 数据集)</span>
+            </div>
+            <div class="tags">
+                <span class="tag tag-kind">论文笔记</span>
+                <span class="tag tag-depth">深度</span>
+                <span class="tag">前馈 3DGS</span>
+                <span class="tag">patch 对齐子像素高斯</span>
+                <span class="tag">视角分组注意力</span>
+                <span class="tag">三维空间分组</span>
+                <span class="tag">序列化注意力</span>
+                <span class="tag">误差反馈迭代精修</span>
+                <span class="tag">DA3 位姿初始化</span>
+                <span class="tag">EPA 位姿精修</span>
+                <span class="tag">无深度监督</span>
+                <span class="tag">紧凑高斯表示</span>
+                <span class="tag">贡献剪枝</span>
+                <span class="tag">场景尺度归一化</span>
+            </div>
+            <p>把「紧凑表示」与「迭代精修」两条各自成熟的路线首次装进同一个前馈权重,并用一个折中粒度把两者接起来:Stage 1 在 <strong>4×4</strong> 细 token 上做 view-wise grouping(组大小固定为 2)预测高斯,每个 token 出 <strong>4 个高斯</strong>、各绑一个 <strong>2×2</strong> 子块,并给 <strong>±1 像素</strong>的有界偏移(offset_px = 0.5·stride·tanh(Δ),stride=2),于是同为 4×4 patch 却能比像素对齐方法<strong>少 4 倍高斯</strong>;Stage 2 把 token 提升为点云、用 space-filling curve 序列化后做 <strong>4 步</strong> 3D 邻域注意力,把「源视角直接误差 e^self」与「跨视角可见性聚合误差 e^agg」注入 token 特征反复精修。结果:DL3DV 6 视图 <strong>27.325 dB</strong>(相对直接父方法 MVP 24.314 提升 <strong>+3.01 dB</strong>,而高斯数只有 75K vs 301K,<strong>4.01×</strong> 更少),Stage 2 单独贡献 <strong>+1.22 dB</strong>(6v)并随视角数增至 <strong>+1.46 dB</strong>(24v);全库首个<strong>零深度监督</strong>的前馈 3DGS(场景尺度只用相机位姿做归一化,s = max‖R̄ᵀ(c−c̄)‖∞),跨域到 RE10K / Mip-NeRF 360 / ScanNet++ 全部零样本。诚实的边界:三处落后<strong>全部</strong>落在 pose-free(RE10K 6v 26.554 输 2Xplat 27.239;ScanNet++ 32v/64v 输 ZipSplat),posed 设定下全胜——差距在位姿不在表示;论文自评的关键消融里,作为核心卖点之一的「打破视角分组」效应量只有 <strong>0.04–0.17 dB</strong>,而 Stage 2 的 1.22 dB 里 <strong>约 70%</strong> 来自第一步(+0.850),卖点与效应量明显错配;论文<strong>未给任何绝对耗时(秒)或显存值</strong>,效率只有三条相对陈述且 24v 时已不是最快。笔记含 <strong>13 张配图</strong>(含 3 张附录全量对比,逐张给出读法)、25 条相对提升百分比逐一手算复核(全部吻合,未发现论文算术错误)、p/k 两列语义反解(Table 1/2/3/5/9 表头<strong>无任何定义</strong>)、main 与 Stage1/Stage2 源码逐行核对(每条标 file:line)、以及论文未写而源码挖出的四处实现真相(双渲染、先剪枝再 EPA、DPT head 融合三层、Stage 2 head dim 仅 16)。</p>
+            <a href="3D-20261018-FineSplat.html">📖 阅读笔记</a>
+            <a href="https://arxiv.org/abs/2610.25011" target="_blank">📄 arXiv</a>
+            <a href="https://hyebinny.github.io/FineSplat/" target="_blank">🌐 项目主页</a>
+            <a href="https://github.com/hyebinny/FineSplat" target="_blank">💻 GitHub</a>
+            <a href="https://huggingface.co/HyebinKim/FineSplat" target="_blank">🤗 权重</a>
+            <a href="https://huggingface.co/datasets/HwasikJeong/FineSplat_Datasets" target="_blank">🗂 数据集</a>
+        </div>
+
     </div>
 
 <div class="section" data-sid="3d-compare" data-static="1">
@@ -3306,7 +3341,7 @@ tr:nth-child(even) { background: var(--code-bg); }
 
         <div class="note-card" data-file="SR-20260629-RealISR-Evolution.html" data-kind="note" data-depth="standard"
               data-topics="人脸手部细节与增强" data-search="Real-ISR 技术演进调研：从 ESRGAN 到 OSEDiff 及未来方向 Super-Resolution GAN → Diffusion → One-Step Blind SR DiT 从 ESRGAN (2018) 到 OSEDiff (2024) 及最新方法 (TEASR/SANA-SR/FRAMER/ODTSR, 2025-2026) 的完整技术演进路线。三大范式转变：GAN→Diffusion、多步→单步、U-Net→DiT。涵盖退化建模、扩散先验利用、语义感知、频率对齐等核心方向。">
-            <h3>112. Real-ISR 技术演进调研：从 ESRGAN 到 OSEDiff 及未来方向</h3>
+            <h3>113. Real-ISR 技术演进调研：从 ESRGAN 到 OSEDiff 及未来方向</h3>
             <div class="meta">
                 <span>📄 综述: ESRGAN → BSRGAN → Real-ESRGAN → StableSR → DiffBIR → SeeSR → OSEDiff → TEASR</span>
                 <span>📅 2018-2026</span>
@@ -3329,7 +3364,7 @@ tr:nth-child(even) { background: var(--code-bg); }
 
         <div class="note-card" data-file="SR-20250728-HYPIR.html" data-kind="note" data-depth="standard"
               data-topics="人脸手部细节与增强" data-search="HYPIR: Harnessing Diffusion-Yielded Score Priors for Image Restoration Image Restoration Diffusion Prior Score Distillation One-Step GAN Discriminator 利用预训练扩散模型 yielded 的 score priors 进行通用图像复原（去模糊/去噪/超分等）。一步推理即可达到多步扩散方法的质量，并引入判别器提升感知质量。支持用户控制复原强度，理论分析给出 score distillation 的误差界。覆盖三类方法定位与消融实验。">
-            <h3>113. HYPIR: Harnessing Diffusion-Yielded Score Priors for Image Restoration</h3>
+            <h3>114. HYPIR: Harnessing Diffusion-Yielded Score Priors for Image Restoration</h3>
             <div class="meta">
                 <span>📄 arXiv: 2507.20590</span>
                 <span>📅 2025-07-28</span>
@@ -3352,7 +3387,7 @@ tr:nth-child(even) { background: var(--code-bg); }
 
         <div class="note-card" data-file="SR-20240220-RetouchFormer.html" data-kind="note" data-depth="standard"
               data-topics="人脸手部细节与增强" data-search="RetouchFormer: 半监督高质量人脸修图 Transformer Face Retouching Semi-Supervised Prior-Based Selective Self-Attention Inpainting Semi-Supervised High-Quality Face Retouching Transformer with Prior-Based Selective Self-Attention。人脸修图是在保留图像内容的前提下美化人脸——去除痘印、斑点、皱纹等瑕疵并用正常皮肤填充。RetouchFormer 将其视为图像修复（inpainting）的广义「软」版本，在单一网络中联合完成瑕疵定位与内容合成，不同于先检测后修复的两阶段硬修复方案。">
-            <h3>114. RetouchFormer: 半监督高质量人脸修图 Transformer</h3>
+            <h3>115. RetouchFormer: 半监督高质量人脸修图 Transformer</h3>
             <div class="meta">
                 <span>📅 2024-02-20</span>
                 <span>🏆 AAAI 2024</span>
@@ -3378,7 +3413,7 @@ tr:nth-child(even) { background: var(--code-bg); }
 
         <div class="note-card" data-file="Meta-20260813-用AI做论文调研经验分享.html" data-kind="methodology" data-depth="deep"
               data-topics="" data-search="用 AI 做论文调研：从链接到深度分析笔记的工作流 5 步调研工作流 AGENTS.md 规范 统一高端格式 子代理协作 框图演进 知识资产 基于本知识库真实协作沉淀的方法论文档，讲清楚怎么把「读论文」从一次性消耗战变成可累积、可检索、可复用的知识资产。核心定位：AI 是知识资产的「生产线」，人是「产品经理 + 质检员」——你不必逐字读论文，但必须决定调研什么、产出什么形态、什么质量算合格。涵盖 5 步调研工作流、AGENTS.md 规范编写、子代理协作、框图演进与真实案例剖析。">
-            <h3>115. 用 AI 做论文调研：从链接到深度分析笔记的工作流</h3>
+            <h3>116. 用 AI 做论文调研：从链接到深度分析笔记的工作流</h3>
             <div class="meta">
                 <span>📅 2026-08-13</span>
                 <span>📂 方法论 / 元文档</span>
@@ -3421,7 +3456,7 @@ tr:nth-child(even) { background: var(--code-bg); }
 
 </div>
 <div class="footer">
-    📝 调研索引 · 更新于 2026-11-26 · 涵盖 115 篇笔记 · 由 build_index.py 从 papers.json 生成(勿手改本文件)
+    📝 调研索引 · 更新于 2026-11-30 · 涵盖 116 篇笔记 · 由 build_index.py 从 papers.json 生成(勿手改本文件)
 </div>
 <script>
 (function(){

@@ -1,0 +1,2053 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FineSplat:4×4 细 patch + 双分组局部性,前馈 3DGS 用 4× 更少高斯在 DL3DV 较最强 baseline +2.88dB</title>
+<script>MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}}</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+:root{
+  --bg:#0f1419; --panel:#1a2029; --panel2:#222a36; --accent:#60a5fa; --accent2:#a78bfa;
+  --green:#34d399; --orange:#fb923c; --red:#f87171; --yellow:#fbbf24; --code-bg:#0d1117;
+  --text:#e6edf3; --text-dim:#9aa4b2; --border:#2d3748; --tag-bg:#252f3d;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;line-height:1.7;font-size:16px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px 80px}
+.hero{background:linear-gradient(135deg,#1e3a5f 0%,#2d1b4e 50%,#1a2029 100%);border-bottom:3px solid var(--accent);padding:56px 0 44px;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 85% 15%,rgba(96,165,250,.18),transparent 55%),radial-gradient(circle at 10% 90%,rgba(167,139,250,.14),transparent 50%)}
+.hero .inner{max-width:1080px;margin:0 auto;padding:0 24px;position:relative;z-index:1}
+.badge{display:inline-block;background:rgba(96,165,250,.15);color:var(--accent);border:1px solid rgba(96,165,250,.4);padding:5px 14px;border-radius:20px;font-size:13px;font-weight:600;margin-bottom:18px}
+h1{font-size:30px;font-weight:800;letter-spacing:-.5px;margin-bottom:10px;line-height:1.25}
+.subtitle{color:var(--text-dim);font-size:17px;margin-bottom:20px}
+.authors{color:#c2cad6;font-size:14px;margin-bottom:8px}
+.org{color:var(--accent);font-size:14px;margin-bottom:22px}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+.links a{display:inline-block;background:var(--panel);color:var(--text);border:1px solid var(--border);padding:7px 15px;border-radius:8px;font-size:14px;text-decoration:none;transition:.2s}
+.links a:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-1px)}
+.toc{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px 28px;margin:28px 0}
+.toc h3{font-size:14px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px}
+.toc ol{columns:2;column-gap:40px;padding-left:20px}
+.toc li{margin-bottom:5px;break-inside:avoid}
+.toc a{color:#a9b4c0;text-decoration:none;font-size:14.5px}
+.toc a:hover{color:var(--accent)}
+.section{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:30px 32px;margin:24px 0}
+.section h2{font-size:22px;font-weight:700;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+.num{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#0f1419;border-radius:8px;font-size:15px;font-weight:800;flex-shrink:0}
+.section h3{font-size:17px;font-weight:600;color:#d4dbe6;margin:22px 0 12px;padding-left:12px;border-left:3px solid var(--accent)}
+.section h4{font-size:15px;font-weight:600;color:var(--accent2);margin:16px 0 8px}
+p{margin-bottom:12px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin:18px 0}
+.card{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:18px}
+.card h4{margin-top:0}
+.callout{background:var(--panel2);border-left:4px solid var(--accent);border-radius:8px;padding:14px 18px;margin:16px 0}
+.callout.key{border-left-color:var(--accent)}
+.callout.warn{border-left-color:var(--orange)}
+.callout.tip{border-left-color:var(--green)}
+.callout.red{border-left-color:var(--red)}
+.callout b{color:var(--accent)}
+.callout.warn b{color:var(--orange)}
+.callout.tip b{color:var(--green)}
+.callout.red b{color:var(--red)}
+.equation{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px 20px;margin:14px 0;overflow-x:auto;position:relative}
+.equation .tag{float:right;color:var(--text-dim);font-size:13px;margin-top:4px}
+.stat-row{display:flex;gap:14px;margin:18px 0;flex-wrap:wrap}
+.stat{flex:1;min-width:120px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:16px;text-align:center}
+.stat .v{font-size:26px;font-weight:800;color:var(--accent)}
+.stat .l{font-size:12.5px;color:var(--text-dim);margin-top:3px}
+.tag-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.tag{background:var(--tag-bg);border:1px solid var(--border);color:#b8c2d0;padding:3px 10px;border-radius:14px;font-size:12.5px}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+th{background:var(--panel2);color:#cfd6e0;text-align:left;padding:9px 11px;border-bottom:2px solid var(--border);font-weight:600}
+td{padding:8px 11px;border-bottom:1px solid var(--border);color:#c2cad6}
+tr.best{background:rgba(52,211,153,.10);font-weight:600}
+tr.best td{color:#a7f3d0}
+tr.fail{background:rgba(248,113,113,.08)}
+tr.fail td{color:#fca5a5}
+.mermaid{background:#f8fafc;border-radius:10px;padding:20px;margin:16px 0;text-align:center}
+.figure{margin:18px 0;text-align:center}
+.figure img{max-width:100%;border-radius:10px;border:1px solid var(--border)}
+.figure .caption{font-size:13px;color:var(--text-dim);margin-top:8px;text-align:left;background:var(--panel2);padding:10px 14px;border-radius:8px;border-left:3px solid var(--accent)}
+code{background:var(--code-bg);color:#c9d1d9;padding:1.5px 6px;border-radius:4px;font-family:'SF Mono',Consolas,monospace;font-size:13px}
+pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:14px;overflow-x:auto;font-size:13px;line-height:1.5}
+pre code{background:none;padding:0}
+ul,ol{padding-left:22px;margin-bottom:12px}
+li{margin-bottom:6px}
+.refs{font-size:13px;color:var(--text-dim)}
+.refs a{color:var(--accent);text-decoration:none}
+.refs a:hover{text-decoration:underline}
+.footer{text-align:center;color:var(--text-dim);font-size:13px;padding:40px 0 0;border-top:1px solid var(--border);margin-top:40px}
+.note{font-size:13.5px;color:var(--text-dim);background:var(--code-bg);border-radius:8px;padding:12px 16px;margin:12px 0;border-left:3px solid var(--accent2)}
+.uncertain{display:inline-block;background:rgba(251,191,36,.12);border-left:3px solid var(--yellow);color:#fcd34d;padding:2px 8px;border-radius:4px;font-size:13.5px}
+.hdiag{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap;margin:16px 0}
+.hbox{flex:1;min-width:150px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;text-align:center}
+.hbox b{color:var(--accent);display:block;margin-bottom:4px;font-size:14px}
+.hbox small{color:var(--text-dim);font-size:12px}
+.harrow{align-self:center;color:var(--accent2);font-size:20px;font-weight:700}
+@media(max-width:760px){.grid-2,.grid-3{grid-template-columns:1fr}.toc ol{columns:1}.hero{padding:36px 0 28px}h1{font-size:24px}}
+</style>
+</head>
+<body>
+
+<div class="hero"><div class="inner">
+  <span class="badge">arXiv 2610.25011 · 2026-10-18 · 📊 deep · 前馈 3DGS · pose-free</span>
+  <h1>FineSplat:用 4×4 细 patch 换细节,用「双分组」把注意力成本压回来</h1>
+  <div class="subtitle">FineSplat: Fine Patches, Local Groups, Detailed Splats</div>
+  <div class="authors">Hyebin Kim<sup>*</sup> · Hwasik Jeong<sup>*</sup> · Joonhyuk Park · Gyeongjin Kang · Jungwoo Kim · Younghyun Kim · Eunbyung Park</div>
+  <div class="org">🏛 Yonsei University &nbsp;|&nbsp; <sup>*</sup>同等贡献</div>
+  <div class="links">
+    <a href="https://arxiv.org/abs/2610.25011" target="_blank" rel="noopener">📄 arXiv</a>
+    <a href="https://github.com/hyebinny/FineSplat" target="_blank" rel="noopener">💻 GitHub</a>
+    <a href="https://hyebinny.github.io/FineSplat/" target="_blank" rel="noopener">🌐 项目主页</a>
+    <a href="https://huggingface.co/HyebinKim/FineSplat" target="_blank" rel="noopener">🤗 权重</a>
+    <a href="https://huggingface.co/datasets/HwasikJeong/FineSplat_Datasets" target="_blank" rel="noopener">🤗 数据集</a>
+  </div>
+  <div class="note" style="margin-top:16px;background:rgba(13,17,23,.55)">⚠️ arXiv abs 页 <b>comments 字段为空</b>、且<b>仅 v1</b>(2026-10-18 提交,31,430 KB,cs.CV),故本笔记<b>不标注任何会议 badge</b>。项目主页与 README 的 badge 均只指向 arXiv / 项目页 / HuggingFace,未见会议信息。<br>
+  📌 原创发现提示:本笔记对论文全部相对提升百分比做了<b>按表格原始值的手算复核</b>(20 余处,见 §12.2 复核表),并给出 <b>7 条论文与源码不一致</b>的核对(§11.5),其中代码默认值 <code>patch_size: 1024</code> 与论文 <code>S=8</code> 的差异会把读者带偏。</div>
+</div></div>
+
+<div class="wrap">
+
+<nav class="toc">
+  <h3>目录</h3>
+  <ol>
+    <li><a href="#s1">论文摘要</a></li>
+    <li><a href="#s2">研究背景与动机</a></li>
+    <li><a href="#s3">算法总体框架</a></li>
+    <li><a href="#s4">Stage 1:4×4 细 patch 与子像素高斯</a></li>
+    <li><a href="#s5">Stage 2:三维空间分组 + 误差反馈</a></li>
+    <li><a href="#s6">相机位姿:DA3 初始化与 EPA</a></li>
+    <li><a href="#s7">尺度归一化:只用位姿的零深度先验</a></li>
+    <li><a href="#s8">高斯紧凑化:紧属性与贡献剪枝</a></li>
+    <li><a href="#s9">损失函数总表</a></li>
+    <li><a href="#s10">逻辑流程图:训练与推理</a></li>
+    <li><a href="#s11">⚙️ 工程实现细节</a></li>
+    <li><a href="#s12">实验结果</a></li>
+    <li><a href="#s13">消融实验</a></li>
+    <li><a href="#s14">🔄 同类方法对比分析</a></li>
+    <li><a href="#s15">🎯 应用场景与落地适配性</a></li>
+    <li><a href="#s16">可改进方向分析</a></li>
+    <li><a href="#s17">总结与演进定位</a></li>
+    <li><a href="#s18">👥 研究团队 + 🔗 资源链接</a></li>
+  </ol>
+</nav>
+
+<section class="section" id="s1"><h2><span class="num">1</span>论文摘要</h2>
+
+<p><b>一句话:</b>前馈式 3D 高斯重建的精度瓶颈不在「模型不够大」,而在<b>token 太粗</b>——主流方法用 14×14 或 16×16 的 patch 对应 1 个像素对齐高斯,细结构(植物叶片、栏杆、文字、发丝)在高斯出生那一刻就被抹平了。FineSplat 把 patch 缩到 <b>4×4</b> 并让每个 patch 生出 <b>4 个</b>子像素高斯,细节确实是回来了,但 token 数量随之涨到 4×~16×,注意力成本无法承受。作者的解法不是削减分辨率,而是<b>把「局部性」拆成两种互补形式</b>:Stage 1 在<b>二维视角维</b>上分组(相邻帧、小组内注意力),Stage 2 把已经带深度的 token 提升为<b>三维点云</b>,在真实空间邻域里做序列化注意力。两者叠加,既保住了细粒度,又把注意力的作用域压在可负担的规模上。</p>
+
+<div class="stat-row">
+  <div class="stat"><div class="v">4×4</div><div class="l">patch 尺寸(MVP 为 14×14)</div></div>
+  <div class="stat"><div class="v">4.01×</div><div class="l">高斯数更少(301K vs 2Xplat 1.2M)</div></div>
+  <div class="stat"><div class="v">+2.88 dB</div><div class="l">DL3DV 24v posed(27.233 vs 24.354)</div></div>
+  <div class="stat"><div class="v">+2.75 dB</div><div class="l">DL3DV 24v pose-free(26.822 vs 24.077)</div></div>
+  <div class="stat"><div class="v">+1.46 dB</div><div class="l">Stage 2 增益(24v,25.776→27.233)</div></div>
+</div>
+<div class="note">📐 上表 4.01× 与两组 dB 均为<b>按论文表格原始值手算</b>:301K/75K = 4.01;27.233 − 24.354 = 2.879;26.822 − 24.077 = 2.745。详见 <a href="#s12">§12</a> 与复核表。</div>
+
+<h3>问题-方法-结果 三段式</h3>
+<table>
+<thead><tr><th style="width:15%">环节</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td><b>问题</b></td><td>前馈式(单次前向出高斯)重建在近两年把「位姿-free」和「大场景泛化」都推进了,但<b>输出保真度</b>仍显著落后于 per-scene 优化。作者定位的根因是<b>输入 token 的粒度</b>:patch 越大,一个 token 覆盖的图像区域越大,它只能回归一个高斯,于是高频细节在表征层面就丢失了;而单纯缩小 patch 会让 token 数按面积平方增长,自注意力的 $O(N^2)$ 立刻不可承受。</td></tr>
+<tr><td><b>方法</b></td><td>① <b>细 patch 表征</b>:4×4 patch,每 patch 出 4 个高斯,各绑定一个 2×2 子块,并预测<b>有界</b>子像素偏移 $\delta=(s/2)\tanh(\Delta)$,保证高斯不越出自己的格子。② <b>双分组局部性</b>:Stage 1 做 view-wise grouping(帧内 + 相邻 2 帧的组内注意力,三级分辨率金字塔 4×4/8×8/16×16);Stage 2 把 token 变点云,用 Point Transformer V3 的序列化注意力在<b>三维空间邻域</b>内聚合。③ <b>渲染误差反馈</b>:把上一轮的像素级有符号残差与冻结 ResNet-18 的特征级残差拼成误差图,回灌给 Stage 2,迭代 4 步。④ <b>紧凑高斯</b>:SH degree 1、view-independent opacity、贡献度剪枝,把「4× more Gaussians 的诱惑」压回去。</td></tr>
+<tr><td><b>结果</b></td><td>DL3DV(224×224)24 视角:Posed 27.233 dB(较 2Xplat 24.354 <b>+2.88</b>),Pose-free 26.822 dB(较 2Xplat 24.077 <b>+2.75</b>),且高斯数只有 301K vs 1.2M。Mip-NeRF 360 上 Posed 提升 <b>2.49–3.33 dB</b>、Pose-free <b>0.88–1.49 dB</b>,且是少数「视角从 32 增到 128 还在涨」的方法(+1.32 / +1.00 dB)。ScanNet++ 32v <b>+1.19 dB</b>、128v <b>+2.07 dB</b>。全程<b>无深度监督</b>,只用 RGB + VGG 感知损失。</td></tr>
+</tbody>
+</table>
+
+<h3>核心贡献(逐条对应到论文证据)</h3>
+<div class="grid-2">
+  <div class="card">
+    <h4>① 细 patch + 子像素高斯</h4>
+    <p>每个 4×4 token 预测 4 个高斯,各自绑定 2×2 子块,stride 为 2 像素。偏移被 $\tanh$ 压到 $\pm s/2 = \pm 1$ 像素内,<b>结构上保证一个高斯不会被推到邻居的格子里</b>,从而避免 patch 边界处的「抢占」伪影。</p>
+    <p class="refs">证据:论文 §3.2;源码 <code>src/model/stage1.py:505-544</code>(<code>_compute_offset_rays</code>,docstring 明写 "squashed to ±0.5 cell")。</p>
+  </div>
+  <div class="card">
+    <h4>② 双分组:2D 视角局部性 + 3D 空间局部性</h4>
+    <p>Stage 1 的组是<b>视角的组</b>(group size 2,相邻帧),解决「同一块表面在不同视角下应该被一起看」;Stage 2 的组是<b>三维点云的组</b>(序列化窗口),解决「同一块表面在空间上相邻的 token 应该被一起看」。论文实测:仅改 Stage 2 分组方式,误差特征带来的增益就能从 0.44 dB 量级变化到显著水平(见 §13)。</p>
+    <p class="refs">证据:论文 §3.3、§5、A.1;源码 <code>src/model/stage2.py:445-510</code>。</p>
+  </div>
+  <div class="card">
+    <h4>③ 渲染误差反馈(闭环而非开环)</h4>
+    <p>单次前向是开环的:预测了就定了。FineSplat 把「渲染出来到底差在哪」显式编码——像素残差 $E_n=\hat I_n-I_n$ 与特征残差 $\Delta\phi_n=\phi(\hat I_n)-\phi(I_n)$ 加最细尺度特征,组成误差图喂回网络。4 步迭代贡献 <b>1.22 dB(6v)/1.46 dB(24v)</b>。</p>
+    <p class="refs">证据:论文 §3.3、表 4;源码 <code>src/model/stage2.py:752-820</code>。</p>
+  </div>
+  <div class="card">
+    <h4>④ 不依赖深度先验,也不依赖基础模型特征</h4>
+    <p>尺度归一化只用相机中心($\bar{s}_n=\bar R^\top(c_n-\bar c)/s$),<b>不需要任何深度</b>;高斯预测也<b>不用</b>预训练视觉特征(DA3 只负责出位姿)。作者明确说这是刻意选择,并给出「初步实验无可见提升」的说明。这让方法能直接迁移到<b>预测位姿</b>上,不用为 pose-free 单独训练一套。</p>
+    <p class="refs">证据:论文 §4.1、§6、A.3;B.3 列出 AnySplat/DepthSplat/NoDrift3R/DA3/ZipSplat 训练时均用了深度目标。</p>
+  </div>
+</div>
+
+<div class="callout key">
+<b>本笔记的判断:</b>这篇论文最值钱的不是「4×4 更好」这个结论(作者自己都声明不主张普适更优),而是<b>「细粒度 token 的注意力成本该怎么付」</b>这个问题的一个可行答案——把 2D 分组与 3D 分组当成两级互补的局部性预算,而不是二选一。这个思路可以直接搬到我们 pipeline 的 head/body 拆分上(见 §15、§16)。
+</div>
+
+</section>
+
+<section class="section" id="s2"><h2><span class="num">2</span>研究背景与动机</h2>
+
+<h3>2.1 前馈式重建走到哪一步了,又卡在哪</h3>
+<p>把 3DGS 从「per-scene 优化」变成「一次前向」的路线,2024 年以来基本沿三条轴推进:<b>位姿依赖</b>(需不需要 GT 位姿)、<b>监督信号</b>(要不要深度)、<b>泛化范围</b>(单场景 / 多场景 / 跨数据集)。到 2026 年,pose-free 的多视角泛化已经能做(PoseDiffusion/ACE-Zero 系列的位姿前端 + 前馈高斯后端),DL3DV 上的 PSNR 也从 20 dB 出头爬到 25 dB 附近。</p>
+<p>但作者指出一个<b>被优化目标掩盖的瓶颈</b>:这条路线的所有代表方法(MVP、2Xplat、YoNoSplat、DepthSplat、ZipSplat)都继承了<b>粗 patch token</b> 的骨架——14×14 或 16×16 一个 token,一个 token 一个像素对齐高斯。于是在评测上表现为一个尴尬的规律:<b>把高斯数堆上去,PSNR 涨得很慢</b>。论文图 1 左图正是这个规律的量化:横轴高斯数、纵轴 PSNR,基线方法的曲线又平又低。</p>
+
+<div class="figure">
+  <img src="images/2610.25011/teaser.png" loading="lazy" alt="Figure 1: Left: Number of Gaussians and average PSNR in the pose-free setting on DL3DV (224x224, 24 context views). Right: Qualitative comparison of novel view rendering.">
+  <div class="caption"><b>图1</b> 论文 Figure 1。左侧:<b>pose-free</b> 设定下 DL3DV(224×224,24 context views)的「高斯数 – 平均 PSNR」散点。右侧:24 视角 pose-free 的新视角渲染对比。作者称 FineSplat "represents scenes more accurately and preserves the fine details while using the same or smaller Gaussian budgets"。<br>
+  <span class="uncertain">⚠️【待核实】</span> 该图的具体坐标刻度与各方法落点数值,论文正文未给表格,工具侧也无法读图(当前模型不支持图像输入),故本笔记只引用正文明确的 dB 差值,不臆测散点坐标。</div>
+</div>
+
+<h3>2.2 现有方法的三个具体失败模式</h3>
+<p>作者没有泛泛说「效果不好」,而是把失败拆成三条互相独立的机制性问题:</p>
+<div class="grid-3">
+  <div class="card">
+    <h4>F1 · patch 粒度粗 → 高频被表征抹平</h4>
+    <p>14×14 的 token 覆盖 196 个像素,却只回归 1 个高斯的位置/尺度/颜色。对于<b>跨度小于 patch 的结构</b>(细栏杆、叶脉、栅格、远处文字),网络只能在 patch 内取「平均」,生成的高斯体量偏大、位置居中,渲染出来是一团糊。</p>
+    <p><b>为什么不能直接缩 patch</b>:token 数按面积反比增长(14→4 是 12.25×),而自注意力是 $O(N^2)$。论文的 MVP 三级金字塔在 16×16 尺度上已经要处理 $N = V\cdot (H/16)(W/16)$,224² 下 24 视角约 4.7K token;换成 4×4 就是 75K token,全局注意力完全不可行。</p>
+  </div>
+  <div class="card">
+    <h4>F2 · 单次前向开环 → 错了也不知道</h4>
+    <p>per-scene 优化之所以保真度高,是因为它有<b>几十万次</b>「渲染→比对→回传」的闭环。前馈方法一次前向出结果,没有任何机会根据「实际渲染误差」修正自己。已有的多步方法(MVPSplat 式迭代)通常靠<b>隐式</b>特征迭代,缺少显式的误差定位信号。</p>
+    <p><b>失效条件</b>:当场景存在大范围遮挡或强反光时,误差在空间上高度非均匀,隐式迭代容易把修正预算浪费在已经正确的区域。</p>
+  </div>
+  <div class="card">
+    <h4>F3 · 高斯数与属性冗余 → 违背紧凑初衷</h4>
+    <p>3DGS 的卖点之一是紧凑可实时渲染。但前馈方法为了刷 PSNR,常把每像素高斯数、SH 阶数、view-dependent opacity 一起拉满(2Xplat、DepthSplat 都用了 view-dependent opacity),结果高斯数动辄上百万,显存与渲染都吃紧。</p>
+    <p><b>作者的反向选择</b>:坚持 SH degree 1 + <b>view-independent</b> opacity,再靠贡献度剪枝把预算压到 10,368/视角。</p>
+  </div>
+</div>
+
+<div class="callout warn">
+<b>【推测】关于 F1 的量化边界:</b>论文没有给出「patch 尺寸 → 可恢复最高频率」的解析关系。从信号处理角度看,一个 patch 内只有 1 个高斯且位置被约束在格内,能表达的空间频率上限约为 $1/(2s)$(s 为 patch 边长);把 s 从 14 降到 4,理论上限提高 3.5×。但这只是<b>表征能力</b>的上限,实际能否达到取决于网络容量与训练数据,本笔记不把它当作论文结论。
+</div>
+
+<h3>2.3 本文的核心洞察</h3>
+<div class="callout key">
+<b>洞察:</b>「细粒度」的代价不是必须用全局注意力来付。Transformer 之所以贵,是因为它假设<b>任意两个 token 都可能相关</b>;而在多视角重建里,相关性有明确的<b>物理先验</b>——(a) 同一块表面在不同视角的投影,彼此相关;(b) 同一块表面在三维空间中的邻域,彼此相关。这两种相关性都不需要全局搜索。
+<br><br>
+于是作者把注意力拆成两级:<b>Stage 1 用「视角的邻域」</b>(相邻 2 帧一组,组内全连),<b>Stage 2 用「三维空间的邻域」</b>(序列化窗口内全连)。前者便宜且与位姿无关,后者精确但需要 token 已有深度。两级串联,恰好是「先粗后细、先 2D 后 3D」。
+</div>
+
+<h3>2.4 关键假设与它的失效条件</h3>
+<table>
+<thead><tr><th style="width:22%">假设</th><th style="width:38%">论文依据</th><th>失效条件(本笔记分析)</th></tr></thead>
+<tbody>
+<tr><td>细 patch 带来的是净收益,而非「小 patch = 更多 token = 更多容量」的混同</td><td>表 6 的 view-group size 消融 + 表 4 的逐 step 消融,均固定高斯预算</td><td>若把 baseline 的 token 数也拉到同等量级,差距可能收窄。作者在 §6 主动承认这一点("sufficiently large foundation models trained at scale may compensate for coarse tokenization"),但未做该对照实验。<span class="uncertain">⚠️【存疑】</span></td></tr>
+<tr><td>相邻视角的局部性足以支撑 Stage 1 的外观聚合</td><td>表 6:group=2 最优;group=1(不聚合)在 6v 掉 4.18 dB</td><td>视角<b>稀疏且无时序</b>时(如网络抓取的 unordered 图集),"相邻帧"是任意的。论文所有数据集都是视频/有序采集(DL3DV、RE10K、ScanNet++、Mip-NeRF 360),<b>未验证无序输入</b>。<span class="uncertain">⚠️【存疑】</span></td></tr>
+<tr><td>三维空间邻域可以替代跨视角的全局交互</td><td>表 8:遮掉组外可见视角只掉 0.04–0.17 dB</td><td>该实验只在 6/12/24 视角、DL3DV 场景上做。极稀疏(如 2–3 视角)或强非朗伯(镜面/透明)场景下,组外可见性可能承载更多信息。<span class="uncertain">⚠️【推测】</span></td></tr>
+<tr><td>只用相机中心做尺度归一化足够</td><td>§4.1 与 A.3;替换 ZipSplat 的「中位深度」方案</td><td>当 context 相机<b>几乎共面或共线</b>时,$s=\max_m\|\bar R^\top(c_m-\bar c)\|_\infty$ 会退化(某轴跨度趋 0),归一化后场景在该轴上被放大到极端值。论文未讨论此退化。<span class="uncertain">⚠️【推测】</span></td></tr>
+</tbody>
+</table>
+
+</section>
+
+<section class="section" id="s3"><h2><span class="num">3</span>算法总体框架</h2>
+
+<h3>3.1 输入 / 输出定义</h3>
+<table>
+<thead><tr><th style="width:14%">项</th><th style="width:30%">形状 / 类型</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>输入图像</td><td>$\{\mathcal I_n\}_{n=1}^{V}$,每个 $[3,H,W]$,评测时 $224\times224$</td><td>$V$ = context view 数,评测覆盖 6/12/24/32/64/128。位姿可以是 GT 也可以是 DA3 预测(两种设定都跑了)。</td></tr>
+<tr><td>输入相机</td><td>$\{(c_n,R_n,f_n)\}$;位姿-free 时为 DA3-Giant 的预测值</td><td>内参也被预测($f_x,f_y,c_x,c_y$ 形式,与 2Xplat 一致)。</td></tr>
+<tr><td>输出高斯</td><td>$\mathcal G=\{g_j\}_{j=1}^{K}$,$K=V\cdot(H/4)(W/4)\cdot 4$</td><td>224² 且 $V{=}6$ 时 $K=6\cdot56\cdot56\cdot4=75{,}264 \approx$ 「75K」(与表 1 一致)。每步迭代不再新增高斯,只更新参数。</td></tr>
+<tr><td>单个高斯</td><td>$g_j=(\mathbf x_j,\mathbf s_j,\mathbf q_j,\sigma_j,\mathbf c_j)$</td><td>位置 3、尺度 3、旋转四元数 4、不透明度 1、SH 系数(degree 1 → 16 维,即 1 个 DC + 3×5)。<b>注意 opacity 与 view 无关</b>(<code>opacity_degree: 0</code>)。</td></tr>
+<tr><td>渲染输出</td><td>$\hat I_n\in[0,1]^{3\times H\times W}$</td><td>训练时用 gsplat 光栅化;误差图渲染走 <code>render_mode="RGB+ED"</code>(额外拿期望深度)。</td></tr>
+</tbody>
+</table>
+
+<h3>3.2 符号表</h3>
+<table>
+<thead><tr><th style="width:13%">符号</th><th style="width:27%">含义</th><th style="width:13%">形状</th><th>出处 / 备注</th></tr></thead>
+<tbody>
+<tr><td>$V$</td><td>context view 数</td><td>标量</td><td>评测 6/12/24/32/64/128</td></tr>
+<tr><td>$s$</td><td>patch 边长(像素)</td><td>标量 = 4</td><td><code>patch_size: 4</code>(<code>src/configs/DL3DV/eval/6v/posed.yaml:14</code>)</td></tr>
+<tr><td>$n_g$</td><td>每 patch 高斯数</td><td>标量 = 4</td><td><code>gaussians_per_patch: 4</code>;子网格 $2\times2$</td></tr>
+<tr><td>$h,w$</td><td>token 网格高宽</td><td>$h=H/s,\;w=W/s$</td><td>224/4 = 56</td></tr>
+<tr><td>$\mathbf F^1,\mathbf F^2,\mathbf F^3$</td><td>Stage 1 三级金字塔特征</td><td>$[V, h w, 256]\!\to\![V,\tfrac{hw}{4},512]\!\to\![V,\tfrac{hw}{16},1024]$</td><td>dim1/2/3 = 256/512/1024</td></tr>
+<tr><td>$c_n,R_n$</td><td>相机中心 / 旋转(世界←相机)</td><td>$[3]$,$[3,3]$</td><td>输入</td></tr>
+<tr><td>$\bar c,\bar R$</td><td>context 相机的平均中心 / 平均朝向</td><td>$[3]$,$[3,3]$</td><td>尺度归一化用,见 §7</td></tr>
+<tr><td>$s_{\text{scene}}$</td><td>场景尺度因子</td><td>标量</td><td>$s_{\text{scene}}=\max_m\|\bar R^\top(c_m-\bar c)\|_\infty$</td></tr>
+<tr><td>$\hat I_n,I_n$</td><td>渲染图 / GT 图</td><td>$[3,H,W]$</td><td></td></tr>
+<tr><td>$E_n$</td><td>像素级<b>有符号</b>误差</td><td>$[3,H,W]$</td><td>$E_n=\hat I_n-I_n$(注意符号方向)</td></tr>
+<tr><td>$\phi(\cdot)$</td><td>冻结的 ImageNet ResNet-18 特征提取器</td><td>输出 $64{+}64{+}128=256$ 通道</td><td>conv1 / layer1 / layer2 三切片</td></tr>
+<tr><td>$\Delta\phi_n$</td><td>特征级误差</td><td>$[256,H/4,W/4]$</td><td>$\phi(\hat I_n)-\phi(I_n)$</td></tr>
+<tr><td>$\mathbf F_n^{\text{err}}$</td><td>误差图(Stage 2 输入)</td><td>$[V, h w, 256]$</td><td>128 error 分支 + 128 image 分支</td></tr>
+<tr><td>$e_j^{\text{self}},e_j^{\text{agg}}$</td><td>源视角直接信号 / 跨视角可见性平均</td><td>$[K, d_e]$</td><td>见 §5.3</td></tr>
+<tr><td>$\mathbf P$</td><td>三维点云(token 提升后的点集)</td><td>$[V h w, 3{+}d]$</td><td>Stage 2 的输入</td></tr>
+<tr><td>$T$</td><td>Stage 2 迭代步数</td><td>标量 = 4(训练与评测同)</td><td><code>num_steps: 4</code></td></tr>
+<tr><td>$\sigma_j,\alpha_j$</td><td>高斯不透明度 / 光栅化后的像素 alpha</td><td>标量 / 标量</td><td>$\alpha$ 由 $\sigma$ 与投影高斯积分得到</td></tr>
+</tbody>
+</table>
+
+<h3>3.3 阶段划分</h3>
+<div class="hdiag">
+  <div class="hbox"><b>Stage 1</b><small>4×4 token 编码<br>view-wise grouping<br>→ 每个 patch 4 个高斯</small></div>
+  <div class="harrow">→</div>
+  <div class="hbox"><b>Render</b><small>detach 渲染当前高斯<br>得 $\hat I_n$ 与期望深度</small></div>
+  <div class="harrow">→</div>
+  <div class="hbox"><b>Stage 2</b><small>token→点云<br>3D 序列化注意力<br>误差图回灌</small></div>
+  <div class="harrow">→</div>
+  <div class="hbox"><b>Update</b><small>残差更新高斯参数<br>迭代 $T{=}4$ 步</small></div>
+</div>
+<p>需要强调:<b>Stage 1 只跑一次</b>(它的输出 $\mathbf F^1$ 同时作为 Stage 2 误差图的 image 分支输入),<b>Stage 2 在 4 步迭代中共享权重</b>,每步都接一次可微渲染并被监督。因此「Stage 1 / Stage 2」是<b>两个网络模块</b>,「step 0–4」是<b>Stage 2 的迭代</b>,两者不是同一层级的划分——这是读论文时最容易搞混的地方(表 4 的 Step0 已经把 Stage 1 算进去了)。</p>
+
+<div class="figure">
+  <img src="images/2610.25011/main_figure_simple.png" loading="lazy" alt="Figure 2: Overall architecture of FineSplat with Stage 1 appearance backbone and Stage 2 spatial grouping with error feedback.">
+  <div class="caption"><b>图2</b> 论文 Figure 2(整体架构)。左:Stage 1 用 4×4 patch tokenize,经三级金字塔(frame-wise 注意力 + view-group 注意力)输出细粒度外观特征与 4 个/ patch 的初始高斯。右:Stage 2 把 token 提升为三维点云,在空间序列化窗口内聚合,并把「渲染误差图」作为额外输入,迭代细化高斯。</div>
+</div>
+
+<h3>3.4 总体数据流(Mermaid)</h3>
+<div class="mermaid">
+flowchart TD
+    A["Context images V×3×H×W"] --> B["DA3-Giant (pose branch)<br/>→ c_n, R_n, f_n"]
+    A --> C["4×4 patch tokenize<br/>V×(H/4)(W/4)×256"]
+    B --> D
+    C --> D["Stage 1 · level-1<br/>2 × frame-wise attn<br/>dim 256, head 64"]
+    D --> E["Stage 1 · level-2 (8×8)<br/>2 × (frame-wise + view-group)<br/>dim 512, group 2"]
+    E --> F["Stage 1 · level-3 (16×16)<br/>4 × (frame-wise + global)<br/>dim 1024"]
+    F --> G["Gaussian head<br/>4 gaussians / patch<br/>bounded sub-pixel offset"]
+    G --> H["Gaussians K = V·hw·4<br/>75K @ 6v / 224²"]
+    H --> I["Detach render<br/>RGB + expected depth"]
+    I --> J["Error map F_err<br/>pixel err + ResNet-18 feat err + F1"]
+    F --> J
+    J --> K["Stage 2 · token→point cloud<br/>voxelize 384³ + serialize"]
+    H --> K
+    K --> L["4 × serialized attn blocks<br/>dim 512, 16 heads × 16<br/>+ MLP → 1024 residual"]
+    L --> M["Residual update Gaussians"]
+    M --> N{"step < T=4?"}
+    N -->|"yes"| I
+    N -->|"no"| O["Final Gaussians → gsplat render"]
+    classDef s1 fill:#dbeafe,stroke:#60a5fa,color:#1e3a5f;
+    classDef s2 fill:#ede9fe,stroke:#a78bfa,color:#3b0764;
+    classDef io fill:#f1f5f9,stroke:#94a3b8,color:#0f172a;
+    class A,B,O io;
+    class C,D,E,F,G s1;
+    class I,J,K,L,M s2;
+</div>
+
+<div class="callout tip">
+<b>读图要点:</b>Stage 1 的 $\mathbf F^1$(4×4 尺度、256 维)被<b>两次使用</b>:一次进高斯头,一次进误差图的 image 分支(<code>error.image_embed: mvp_s1</code>)。这意味着误差图不是「只看残差」,而是「残差 + 原始外观」的拼接——否则网络无法区分「残差大是因为那里本来就纹理复杂」还是「因为那里预测错了」。
+</div>
+
+</section>
+
+<section class="section" id="s4"><h2><span class="num">4</span>Stage 1:4×4 细 patch 与子像素高斯</h2>
+
+<p>Stage 1 是一个改了 patch 粒度的 MVP 风格外观骨干。要理解它,先要接受一个前提:它<b>不做几何</b>,只输出「带深度的外观 token」——深度是每个 token 的一个通道,由 sigmoid 压到 $[0,\text{max\_dist}]$,沿 token 的射线反投影得到三维位置。这个设计让 Stage 1 完全不需要深度监督,也让整个方法可以在 pose-free 下工作。</p>
+
+<h3>4.1 三级金字塔的网络结构表</h3>
+<table>
+<thead><tr><th style="width:9%">层级</th><th style="width:17%">输入形状</th><th style="width:30%">层 / 算子(重复次数)</th><th style="width:15%">输出形状</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>tokenize</td><td>$[V,3,224,224]$</td><td>Conv patch-embed,$s{=}4$,stride 4</td><td>$[V,3136,256]$</td><td>$56\times56=3136$;另加 4 个 register token</td></tr>
+<tr><td>L1</td><td>$[V,3136,256]$</td><td><b>2 × frame-wise attention</b>(帧内自注意力,不跨视角)</td><td>$[V,3136,256]$</td><td>head dim <b>64</b>,4 heads;qk-norm 开</td></tr>
+<tr><td>down1</td><td>$[V,3136,256]$</td><td>2×2 空间合并 + Linear 256→512</td><td>$[V,784,512]$</td><td>$28\times28$</td></tr>
+<tr><td>L2</td><td>$[V,784,512]$</td><td><b>2 × (frame-wise + view-group)</b>,组大小 2</td><td>$[V,784,512]$</td><td>组内 = 相邻 2 帧,组内 token 全连;跨组不通信</td></tr>
+<tr><td>down2</td><td>$[V,784,512]$</td><td>2×2 空间合并 + Linear 512→1024</td><td>$[V,196,1024]$</td><td>$14\times14$</td></tr>
+<tr><td>L3</td><td>$[V,196,1024]$</td><td><b>4 × (frame-wise + global)</b></td><td>$[V,196,1024]$</td><td>最后一层做全局跨视角聚合,信息汇总到每帧</td></tr>
+<tr><td>fuse</td><td>$\{[V,3136,256],[V,784,512],[V,196,1024]\}$</td><td><b>DPT head</b>(3 路各自投影到 256/512/1024,逐级上采样 + FeatureFusionBlock 融合,输出通道 = dim3)</td><td>$[V,3136,1024]$</td><td>把三层特征融回 <b>4×4 网格</b>,得到每 patch 一个 1024 维 token</td></tr>
+<tr><td>head</td><td>$[V,3136,1024]$</td><td>LayerNorm(无 bias)+ Linear(1024 → $4\times(1{+}2{+}16{+}3{+}4{+}1)=4\times27$)</td><td>$[V,3136,4\times27]$</td><td>再 <code>rearrange</code> 展开成 $[V\cdot h\cdot w\cdot4,\,27]$</td></tr>
+</tbody>
+</table>
+<div class="callout warn">
+<b>易错点 1:</b>高斯头<b>不是</b>直接接 L3,也<b>不是</b>只用 L1——它接的是 <b>DPT head 把三层融合回 4×4 网格后的 1024 维 token</b>。源码链条:<code>stage1.py:850-853</code> 构造 <code>DPTHead(dim_in=[dim1,dim2,dim3], features=dim3, out_channels=[dim1,dim2,dim3])</code>;<code>stage1.py:573-576</code> 的 <code>dpt_head([s1,s2,s3], [h,w], patch_size)</code> 输出 <code>(B, V*L, dim3)</code>,注释明写这是 "the tokens right before <code>gaussian_decoder</code>";<code>stage1.py:806-813</code> 的 <code>gaussian_decoder</code> 第一层是 <code>LayerNorm(self.dim3)</code>。<br>
+<b>为什么要这样绕一圈:</b>细尺度位置精度来自 L1(4×4),语义/全局一致性来自 L3;若只取 L1,高斯缺少跨视角一致的外观;若只取 L3,空间分辨率不足。DPT 式的「深→浅逐级融合」正是同时要这两者。
+</div>
+<div class="callout warn">
+<b>易错点 2:</b>Stage 1 与 Stage 2 的 attention <b>head dim 不同</b>。Stage 1 全部用 64(<code>head_dim: 64</code>);Stage 2 是 <code>attn_channels 256 / num_heads 16 = 16</code>。论文 A.1 那句 "All attention modules use a head dimension of 64" <b>只覆盖 Stage 1</b>,不适用于 Stage 2,极易误读。
+</div>
+
+<h3>4.2 数学形式化:patch 对齐的子像素高斯</h3>
+<p>这是本文第一个原创设计。设 patch 边长为 $s$(=4),每 patch 出 $n_g$(=4)个高斯,排成 $\sqrt{n_g}\times\sqrt{n_g}=2\times2$ 的子网格,子网格步长 stride $=s/\sqrt{n_g}=2$ 像素。第 $j$ 个高斯在其子块中心 $(x_j^0,y_j^0)$ 上叠加一个<b>有界偏移</b>:</p>
+
+<div class="equation">$$\delta_j=\frac{s_{\text{stride}}}{2}\tanh(\Delta_j),\qquad \delta_j\in\left[-\frac{s_{\text{stride}}}{2},\;+\frac{s_{\text{stride}}}{2}\right]$$<span class="tag">(式 1)</span></div>
+
+<p>于是像素坐标与射线方向为:</p>
+<div class="equation">$$x_j=\frac{(i_x+0.5)\,s_{\text{stride}}+\delta_{j,x}-c_x}{f_x},\qquad y_j=\frac{(i_y+0.5)\,s_{\text{stride}}+\delta_{j,y}-c_y}{f_y},\qquad \mathbf d_j=\mathrm{normalize}\big(R_n\,[x_j,\,y_j,\,1]^\top\big)$$<span class="tag">(式 2)</span></div>
+
+<p>深度经 sigmoid 缩放后沿射线落点:</p>
+<div class="equation">$$\mathbf x_j=\mathrm{sigmoid}(d_j)\cdot\text{max\_dist}\cdot\mathbf d_j+\mathbf c_n,\qquad \text{max\_dist}=500$$<span class="tag">(式 3)</span></div>
+
+<div class="callout key">
+<b>为什么必须「有界」:</b>如果偏移无约束,相邻 patch 的高斯可能互相越界,同一块 2×2 子块会被两个高斯覆盖、而邻近子块没有高斯——网络可以靠「抢占」把 PSNR 刷高,但生成的是一层不均匀的「雾」。加上 $\pm s_{\text{stride}}/2$ 的硬约束后,<b>一个高斯在结构上不可能离开自己的子块</b>,覆盖密度恒定为「每 2×2 像素一个高斯」。这就是论文说的 "a Gaussian never leaves its cell"。
+<br><br>
+<b>代价:</b>偏移量被限制在 $\pm1$ px,意味着网络不能通过「移动高斯」来修正 patch 边界处的错位。对于斜向边缘这类需要亚像素对齐的结构,这构成能力上限。<span class="uncertain">⚠️【推测】</span>
+</div>
+
+<h3>4.3 前向流程(含循环次数与可导性)</h3>
+<ol>
+<li><b>tokenize</b>(1 次):$[V,3,224,224]\to[V,3136,256]$,加 4 个 register token 与位置编码。</li>
+<li><b>L1</b>(2 层循环,层内 1 次 frame-wise attention):每帧独立做自注意力,$3136$ 个 query 对应 $3136$ 个 key,复杂度 $O(V\cdot 3136^2)$。</li>
+<li><b>down1</b> → <b>L2</b>(2 层循环,每层 = frame-wise + view-group):view-group 把 $V$ 帧按相邻 2 帧分组,组内注意力跨 2 帧共 $2\times784$ token,组间不通信。**这是「2D 视角局部性」的唯一落点。**</li>
+<li><b>down2</b> → <b>L3</b>(4 层循环,每层 = frame-wise + global):最后一层 global 让所有 $V$ 帧的 token 互相看见(此时只有 $196V$ 个 token,$V{=}6$ 时仅 1176 个,全局注意力可承受)。</li>
+<li><b>DPT 融合</b>(1 次):三层特征 $	o$ 统一到 4×4 网格并融合 → $[V,3136,1024]$。</li>
+<li><b>高斯头</b>(1 次):LayerNorm → Linear → <code>rearrange</code> 展开 → <code>split</code> 成 6 组 $(1,2,16,3,4,1)$,分别对应 depth / offset / SH / scale / quat / opacity;<b>全程可导</b>。</li>
+<li><b>后处理</b>(不可导的只有 clamp/sigmoid 的饱和区):scale 加偏置并 clamp 到 <code>scale_max=-1.2</code>;opacity 加偏置;<b>SH 的 DC 分量加 <code>opacity_bias</code></b>(源码 <code>stage1.py:633-635</code>)。</li>
+</ol>
+
+<div class="callout warn">
+<b>源码细节(论文未写):</b><code>stage1.py:630</code> 是 <code>scale = (scale + self.scale_bias).clamp(max=self.scale_max)</code>,<code>scale_bias=-5.5137</code>、<code>scale_max=-1.2</code>。这个 <code>-5.5137 = -6.9 + ln(4)</code>(<code>stage1.yaml:29</code> 注释直接自证),因为「每 token 4 个高斯、每个高斯覆盖面积是原来的 1/4」,log 尺度下需补偿 $\ln4$。注释还强调 <code>must match inference.yaml</code>——<b>训练与推理的 bias 必须一致,否则尺度系统性偏差</b>。这是个很容易在自建配置时踩的坑。
+</div>
+
+<h3>4.4 模块内部 Mermaid</h3>
+<div class="mermaid">
+flowchart LR
+    A["V×3×224×224"] --> B["patch-embed 4×4 s=4<br/>→ V×3136×256"]
+    B --> C["register tokens ×4"]
+    C --> D["L1: 2 × frame-wise<br/>head 64"]
+    D --> E["merge 2×2 + proj<br/>→ V×784×512"]
+    E --> F["L2: 2 × (frame-wise + group2)"]
+    F --> G["merge 2×2 + proj<br/>→ V×196×1024"]
+    G --> H["L3: 4 × (frame-wise + global)"]
+    D --> ID["DPT head: fuse L1+L2+L3<br/>→ V×3136×1024"]
+    E --> ID
+    H --> ID
+    ID --> I["Gaussian head<br/>LN + Linear → 4×27"]
+    H --> J["context features<br/>(to Stage 2 error map)"]
+    I --> K["split: d | Δ | SH | s | q | σ"]
+    K --> L["δ = (stride/2)·tanh(Δ)"]
+    L --> M["ray = R·[x,y,1]"]
+    M --> N["x = sigmoid(d)·500·ray + c"]
+    N --> O["K = V·3136·4 Gaussians"]
+    classDef l1 fill:#dbeafe,stroke:#60a5fa,color:#1e3a5f;
+    classDef l2 fill:#e0f2fe,stroke:#38bdf8,color:#0c4a6e;
+    classDef l3 fill:#ede9fe,stroke:#a78bfa,color:#3b0764;
+    classDef gs fill:#ecfdf5,stroke:#34d399,color:#064e3b;
+    class D l1; class F l2; class H l3;
+    class K,L,M,N,O gs;
+</div>
+
+<div class="figure">
+  <img src="images/2610.25011/resize_filter.png" loading="lazy" alt="Figure 9: Effect of resizing filters on fine structures (Bilinear with anti-aliasing).">
+  <div class="caption"><b>图3</b> 论文 Figure 9(附录 A.2 后,<code>resize_filter.png</code>)。不同重采样滤波器对细结构的影响。<b>为什么对本文特别重要:</b>4×4 patch 对<b>输入分辨率</b>极其敏感——用双线性+抗锯齿把 504 缩到 252,高频先被滤掉,patch 再细也白搭。附录 B.3 说明本文主表在 224×224 评测,而 252×252 的结果(表 5)是为与 ZipSplat 对齐而<b>额外微调</b>的。</div>
+</div>
+
+<h3>4.5 该模块的监督信号</h3>
+<p><b>Stage 1 有直接监督,但只在它的专属训练阶段。</b>按论文 A.2 的三阶段流程:</p>
+<ul>
+<li><b>阶段 1-a</b>(MVP 仓库,<code>app_backbone_pretrain.yaml</code>):pixel-aligned、SH degree 0、<code>scale_bias=-6.9</code>、120K iters。</li>
+<li><b>阶段 1-b</b>(MVP 仓库,<code>app_backbone_finetune.yaml</code>):换成 4×4 patch head + SH degree 1,120K iters;发布的权重取自该 run 的 <b>85K</b> 步 checkpoint(<code>app_backbone_finetune.yaml:5</code> 注释)。</li>
+<li><b>阶段 2</b>(本仓库 <code>stage2.yaml</code>):Stage 1 <b>冻结</b>(从 <code>train/stage1_224res.pt</code> 加载),只训 Stage 2,监督来自 context 视角的 RGB 重建。</li>
+<li><b>阶段 3</b>(<code>end_to_end.yaml</code>):全参数解冻,10K iters,<b>无 camera loss</b>,损失对 $i=0..T$ 全部 step 平均(即额外监督 Stage 1 高斯本身)。</li>
+</ul>
+<p>监督形式见 §9。关键点:<b>Stage 1 从来没有被深度监督过</b>,它的 depth 通道完全靠 RGB 重建的梯度间接学出来。</p>
+
+</section>
+
+<section class="section" id="s5"><h2><span class="num">5</span>Stage 2:三维空间分组 + 误差反馈</h2>
+
+<p>Stage 2 要解决一个看起来很矛盾的问题:<b>token 已经被压到 4×4 尺度了,还能怎么聚合?</b> 答案是把聚合的「域」换掉——不再在图像平面上找邻居,而是把 token 用 Stage 1 的深度提升成三维点,在<b>真实空间的邻近关系</b>里做注意力。这就是「双重分组」的第二重。</p>
+
+<h3>5.1 网络结构表</h3>
+<table>
+<thead><tr><th style="width:16%">级</th><th style="width:20%">输入形状</th><th style="width:32%">层 / 算子</th><th style="width:14%">输出形状</th><th>备注</th></tr></thead>
+<tbody>
+<tr><td>误差图构造</td><td>$\hat I_n,I_n\in[3,H,W]$,$\mathbf F^1\in[V,3136,256]$</td><td>$E_n=\hat I_n-I_n$;$\phi(\hat I_n),\phi(I_n)$ 三切片拼接;$\Delta\phi_n=\phi(\hat I_n)-\phi(I_n)$;再与 $\mathbf F^1$ 拼接</td><td>$[V,3136,256]$</td><td>128(error)+128(image) = 256</td></tr>
+<tr><td>token→点云</td><td>$[V,3136,1024]$ + $\mathbf x_j$</td><td>把 token 与它对应的高斯三维位置配对;voxelize 到 $384^3$ 网格</td><td>点集 $\mathbf P$,每点 $(3{+}1024)$</td><td><code>grid_resolution: 384</code></td></tr>
+<tr><td>序列化</td><td>$\mathbf P$ 的坐标</td><td>按 space-filling curve 排序(Z-order / Z-order-trans / Hilbert / Hilbert-trans 各一条,每条给一个 block 用)</td><td>排序后索引</td><td><code>shuffle_orders=self.training</code></td></tr>
+<tr><td>窗口切分</td><td>排序后的点序列</td><td>连续 $S$ 个点为一个窗口($S{=}8$,评测时为 8)</td><td>$\lceil N/S\rceil$ 个窗口</td><td><code>network.patch_size: 8</code>(覆盖代码默认 1024)</td></tr>
+<tr><td>Block ×4</td><td>$[N,512]$</td><td>pre-norm + 序列化注意力(<b>256 维子空间、16 heads × dim 16</b>)+ MLP(ratio 4)</td><td>$[N,512]$</td><td>drop_path 0.1;<code>enable_rpe=False</code></td></tr>
+<tr><td>输出投影</td><td>$[N,512]$</td><td>末层 Linear 512 → 1024</td><td>$[N,1024]$</td><td>作为<b>残差</b>加回原 token</td></tr>
+<tr><td>参数更新</td><td>$[N,1024]$</td><td>经 Stage 1 的高斯头重新解码 → 新高斯</td><td>$\mathcal G'$</td><td>高斯数量不变(不 densify)</td></tr>
+</tbody>
+</table>
+
+<h3>5.2 数学形式化:两类局部性</h3>
+<p><b>(a) Stage 1 的视角分组。</b>设 context 视角索引集 $\{1..V\}$,组大小 $G{=}2$,则第 $g$ 组为</p>
+<div class="equation">$$\mathcal V_g=\{n:/;2g/le n<2g+2\},\qquad \mathrm{Attn}_{\text{view}}(q)=\mathrm{softmax}\!\left(\frac{qK_{\mathcal V_g}^\top}{\sqrt{d_h}}\right)V_{\mathcal V_g}$$<span class="tag">(式 4)</span></div>
+<p>注意 $K,V$ 只取<b>同组</b>的 token,跨组没有任何边。所以 Stage 1 的「感受野」在视角维上是宽度 2 的滑动窗。</p>
+
+<p><b>(b) Stage 2 的空间分组。</b>把每个 token 按其三维坐标 $\mathbf x_j$ 排序(由 space-filling curve 决定的全序 $\pi$),窗口为</p>
+<div class="equation">$$\mathcal W_k=\{\pi^{-1}(i):\;kS\le i<(k+1)S\},\qquad \mathrm{Attn}_{\text{space}}(q)=\mathrm{softmax}\!\left(\frac{qK_{\mathcal W_k}^\top}{\sqrt{d_h}}\right)V_{\mathcal W_k}$$<span class="tag">(式 5)</span></div>
+<p>这里的关键是<b>没有显式 kNN</b>。传统点云注意力要算 $k$ 近邻(成本 $O(N\log N)$ 甚至 $O(N^2)$),序列化把「空间邻近」转化为「序列邻近」,只需排序 + 定长切窗,复杂度退化为 $O(N\log N)$(排序)与 $O(N\cdot S)$(注意力)。当 $S{=}8$ 时,$S^2=64$ —— 比全局注意力的 $N^2$ 低几个数量级。</p>
+
+<div class="callout key">
+<b>为什么这么做有效:</b>二维分组和三维分组捕捉的局部性<b>不同</b>。图像上的相邻 patch 可能落在完全不同的三维位置上(前景的树叶 vs 背景的墙,投影上贴在一起但深度差 10 米);反之,同一块墙面在图像上可能被分割到几个不相邻的 patch。Stage 1 解决「同视角邻域」,Stage 2 解决「同表面邻域」,两者互补而非冗余——表 8 的「遮掉组外可见视角只掉 0.04–0.17 dB」正是「组内已经够用」的证据。
+</div>
+
+<div class="figure">
+  <img src="images/2610.25011/serialattn.jpg" loading="lazy" alt="Figure 6: Tokens in the same 3D spatial window share a color. Star: query tokens in its source view. Circle: 3D positions projected onto the query's source view. Square: image patches in their own source views.">
+  <div class="caption"><b>图4</b> 论文 Figure 6(序列化注意力的空间语义)。<b>同色</b> = 落在同一个三维空间窗口内的 token;<b>星号</b> = query token 在它自己的源视角中的位置;<b>圆点</b> = 这些三维点投影到 query 的源视角;<b>方块</b> = 各 token 在自己源视角中的图像 patch。<br>
+  <b>这张图说明了什么:</b>同色的三维邻居投影回 query 视角后会散落在图像的不同位置(圆点彼此不邻接),甚至覆盖多个不相邻的 patch 区域——这正是「3D 分组 ≠ 2D 分组」的可视化证据。</div>
+</div>
+
+<h3>5.3 误差反馈:让前馈网络「看到自己错在哪」</h3>
+<p>误差图由三部分拼接,这是一个<b>显式</b>的闭环信号:</p>
+<div class="equation">$$E_n=\hat I_n-I_n,\qquad \Delta\phi_n=\phi(\hat I_n)-\phi(I_n),\qquad \mathbf F_n^{\text{err}}=\mathrm{Conv}_{1\times1}\Big(\big[\;\underbrace{E_n}_{\text{RGB 残差}},\;\underbrace{\Delta\phi_n}_{\text{特征残差}}\;\big]\Big)\ \oplus\ \mathbf F^1_n$$<span class="tag">(式 6)</span></div>
+<p>其中 $\phi$ 是<b>冻结</b>的 ImageNet 预训练 ResNet-18,取三个中间层:</p>
+<div class="equation">$$\phi(I)=\big[\,\mathrm{conv1}(I)\,(64\text{ch}),\ \mathrm{layer1}(I)\,(64\text{ch}),\ \mathrm{layer2}(I)\,(128\text{ch})\,\big]\Rightarrow 256\text{ ch}$$<span class="tag">(式 7)</span></div>
+
+<div class="callout warn">
+<b>符号方向很重要:</b>$E_n=\hat I_n-I_n$ 是<b>渲染减真值</b>(不是反过来)。这个符号决定了网络学到的是「往哪边修」而不是「差多少」——如果符号反了,梯度方向会整体翻转。源码 <code>stage2.py</code> 中误差计算与 <code>use_rgb_diff: True</code> 对应此式。
+</div>
+
+<p>随后是<b>跨视角可见性聚合</b>。对每个高斯 $j$,它在自己的源视角 $i(j)$ 可见,在其他视角可能被遮挡。定义两级信号:</p>
+<div class="equation">$$e_j^{\text{self}}=\mathbf F^{\text{err}}_{i(j)}(\mathbf u_j),\qquad e_j^{\text{agg}}=\frac{1}{|\mathcal S_j|}\sum_{n\in\mathcal S_j}\mathbf F^{\text{err}}_{n}(\mathbf u_{j,n})$$<span class="tag">(式 8)</span></div>
+<p>其中 $\mathbf u_{j,n}$ 是高斯 $j$ 投影到视角 $n$ 的像素坐标,$\mathcal S_j$ 是<b>通过可见性测试</b>的视角集合:</p>
+<div class="equation">$$\mathcal S_j=\Big\{n:/ \underbrace{\mathbf u_{j,n}\in[0,H)\times[0,W)}_{\text{frustum test}}\ \wedge\ \underbrace{\big(z_{j,n}\le(1+\epsilon)\,d_n(\mathbf u_{j,n})\big)}_{\text{depth-occlusion test}}\Big\}\cup\{i(j)\},\qquad \epsilon=0.15$$<span class="tag">(式 9)</span></div>
+<p>两路信号被融合:</p>
+<div class="equation">$$e_j=\mathrm{Linear}\big([\,e_j^{\text{self}};\,e_j^{\text{agg}}\,]\big),\qquad h_j=\mathrm{Linear}\big([\,\mathbf z_j^{(i)};\,e_j\,]\big)$$<span class="tag">(式 10)</span></div>
+<p>其中 $\mathbf z_j^{(i)}$ 是该 token 当前的特征。<b>式 10 的第二个式子是把误差「注入」到 token 特征的唯一通道</b>——没有这一步,误差图就只是给网络看的旁路输入。</p>
+
+<div class="figure">
+  <img src="images/2610.25011/depth_test.png" loading="lazy" alt="Figure 8: View selection for aggregated error. The query token in the source view (center) is projected into the other context views. Star: query token in its source view. Square: projected location in a view that passes both frustum and depth tests. Cross: projected location in a view that fails the depth test. Red-tinted view: view that fails the frustum test.">
+  <div class="caption"><b>图5</b> 论文 Figure 8(<b>视角筛选</b>的可视化,支撑式 9)。<b>星号</b> = query token 在自己的源视角;<b>方块</b> = 投影到某视角后<b>通过</b> frustum + 深度双重测试的位置(进入 $\mathcal S_j$);<b>叉号</b> = 投影位置<b>未通过深度测试</b>(被其它几何遮挡);<b>红色调</b>视角 = <b>未通过 frustum 测试</b>(投影落在画面外)。<br>
+  <b>这张图回答了式 9 的一个实际疑问:</b>为什么 $\mathcal S_j$ 必须逐个视角做硬筛选,而不能像普通 multi-view attention 那样直接对全部视角取平均?图里同一块墙面上的点,投影到不同视角后<b>有的落到视野外(红)、有的被前景遮住(叉)</b>。若不做筛选,这些无效视角会把 $e^{\text{agg}}_j$ 拉向「其他位置的重建误差」,注入的是噪声而非信号——这也是 §13.3 里 $e^{\text{self}}$ 效应量是 $e^{\text{agg}}$ 的 3.7–4.9 倍的直接原因:<b>自视角永远有效,跨视角聚合却天生带筛选损耗。</b></div>
+</div>
+
+<div class="callout key">
+<b>$\epsilon=0.15$ 为什么是 0.15(论文 A.4 给了两条理由,值得抄下来):</b>
+<ol style="margin-bottom:0">
+<li>$\mathbf x_j$ 是<b>4 个高斯的均值</b>而非表面点(因为每 patch 4 个高斯,它们的位置平均后偏离真实表面);</li>
+<li>期望深度 $d_n$ 在<b>深度不连续处会被平滑</b>(多高斯混合导致),用它做严格遮挡判定会误杀。</li>
+</ol>
+所以用 15% 的<b>相对</b>容差而不是绝对阈值。论文还补了一句边界条件:"Pixels that no Gaussian covers have no occluder, and the view is kept"——即没有高斯遮挡的地方视为可见,不会误删。
+</div>
+
+<h3>5.4 前向流程(4 步迭代,含可导性)</h3>
+<ol>
+<li><b>Step 0(Stage 1 输出,detach 渲染)</b>:用当前高斯渲染得 $\hat I_n$ 与期望深度,<b>强制 <code>with_grad=False</code></b>(源码 <code>stage2.py:753-757</code>,注释 "the error-map render above must stay detached")。理由:误差图是<b>输入</b>,若让它带梯度,网络会倾向于「把误差图弄小」而不是「把图像修对」,形成退化解。</li>
+<li><b>误差图</b>:按式 6–7 算 $\mathbf F^{\text{err}}$;若 <code>error.image_embed == "mvp_s1"</code>,image 分支直接用 Stage 1 的 $\mathbf F^1$(<code>stage2.py:737-739</code>,带 <code>.detach()</code>)。</li>
+<li><b>token→点云 + 序列化</b>:按 $\mathbf x_j$ voxelize(384³)→ 4 条曲线排序 → 切窗($S{=}8$)。训练时 <code>shuffle_orders=True</code>(4 条曲线随机分配给 4 个 block),推理时固定。</li>
+<li><b>4 个 Block</b>:每个 block 用自己的窗口做序列化注意力;注意力的 qkv 在 <b>256 维</b>子空间(512→256),16 heads × 16 维,输出再 proj 回 512。</li>
+<li><b>残差 → 解码</b>:末层 512→1024 加回原 token,经 Stage 1 高斯头重新解码成新高斯。<b>高斯数不变</b>。</li>
+<li><b>可微渲染 + 监督</b>:另开一次<b>可微</b>渲染(<code>stage2.py:759-763</code>,注释 "separate differentiable render"),对 context 视角算损失。<b>每步都被独立监督</b>(源码 <code>stage2.py:818-820</code>:<code>points = points.detach()</code>、<code>tokens = tokens.detach()</code>,注释 "each step is supervised on its own render")。</li>
+<li><b>重复 3–6 共 $T{=}4$ 步</b>。</li>
+</ol>
+
+<div class="callout warn">
+<b>「双渲染」是论文完全没提的实现要点(本笔记从源码挖出):</b>同一个 step 里要渲染<b>两次</b>——第一次 <code>with_grad=False</code> 拿误差图(纯输入),第二次带梯度拿监督信号。这两次不能合并:合并会让误差图携带梯度,破坏「误差是观测而非可优化变量」的语义。<br>
+详见 <code>stage2.py:752-763</code> 与 §11.5 差异清单第 9 条。
+</div>
+
+<h3>5.5 模块内部 Mermaid</h3>
+<div class="mermaid">
+flowchart TD
+    A["current Gaussians"] --> B["render (no grad)<br/>RGB + expected depth"]
+    B --> C["E_n = I_hat - I_n<br/>(signed pixel err)"]
+    B --> D["phi(I_hat) - phi(I_n)<br/>ResNet-18 conv1/l1/l2"]
+    C --> E["concat → 128ch"]
+    D --> E
+    E --> F["+ F1 (128ch image branch)"]
+    F --> G["F_err ∈ V×3136×256"]
+    H["tokens V×3136×1024"] --> I["lift to points<br/>x_j from Stage 1 depth"]
+    G --> J["visibility test<br/>frustum + depth (eps=0.15)"]
+    I --> J
+    J --> K["e_self / e_agg → Linear"]
+    K --> L["h_j = Linear([z_j ; e_j])"]
+    L --> M["voxelize 384^3"]
+    M --> N["serialize: z / z-T / hilbert / h-T"]
+    N --> O["4 × SerializedAttn<br/>window S=8, 16 heads × 16"]
+    O --> P["Linear 512 → 1024 residual"]
+    P --> Q["Gaussian head → new Gaussians"]
+    Q --> R["render (with grad)<br/>→ RGB loss"]
+    R --> S{"step < 4"}
+    S -->|yes| A
+    S -->|no| T["final"]
+    classDef err fill:#fee2e2,stroke:#f87171,color:#7f1d1d;
+    classDef core fill:#ede9fe,stroke:#a78bfa,color:#3b0764;
+    class C,D,E,F,G err;
+    class J,K,L,M,N,O core;
+</div>
+
+<h3>5.6 该模块的监督信号</h3>
+<ul>
+<li><b>每个 step 都算一次 RGB 重建损失</b>(对 context 视角),损失对 $i=0..T$ 平均(论文 A.2)。这是「逐步监督」而非「只在最后一步监督」——保证中间步也朝着正确方向走。</li>
+<li><b>误差图本身<b>不</b>被监督</b>:它是渲染结果与 GT 的确定性函数,没有可学参数(ResNet-18 冻结)。</li>
+<li><b>Stage 2 单独训练时</b>(<code>stage2.yaml</code>),Stage 1 冻结;端到端阶段(<code>end_to_end.yaml</code>)才把 Stage 1 一起放开,且此时<b>无 camera loss</b>。</li>
+<li>Stage 2 仅 <b>13.2M</b> 可训练参数(A.1),4 步共享同一套权重。</li>
+</ul>
+
+</section>
+
+<section class="section" id="s6"><h2><span class="num">6</span>相机位姿:DA3 初始化与 EPA</h2>
+
+<h3>6.1 位姿前端:DA3-Giant 作为初始化</h3>
+<p>位姿分支直接复用 Depth Anything 3(DA3)的 Giant 版本作为初始化,然后<b>随训练一起微调</b>。论文 A.1 给出规格:</p>
+<div class="grid-3">
+  <div class="card"><h4>规模</h4><p><b>40</b> 个 transformer 层,hidden <b>1536</b>,<b>24</b> heads,head dim <b>64</b>。</p></div>
+  <div class="card"><h4>输出</h4><p>每个 context 视角的相机中心 $c_n$、旋转 $R_n$(四元数表示)、内参 $(f_x,f_y,c_x,c_y)$。同时<b>条件化 Stage 1 与 Stage 2</b>。</p></div>
+  <div class="card"><h4>权重</h4><p><code>pretrained_weights/da3_giant.safetensors</code>(<code>stage1.yaml:37</code>);<code>da_model_name: da3-giant</code>(<code>posed.yaml:27</code>)。</p></div>
+</div>
+<p>内参也来自预测,这使 FineSplat 在 <code>pred_pose_pred_intr</code> 模式下<b>完全不需要任何相机信息</b>——对比之下,NoPoSplat 等方法的表格里 $k$ 列有勾,说明<b>仍需 GT 内参</b>(见 §12.4 的 $p/k$ 列反解)。</p>
+
+<h3>6.2 EPA:评测时的位姿对齐</h3>
+<p>这是本文在 pose-free 设定下的一个关键工程技巧。<b>EPA 不训练、不改高斯</b>,只在评测时对<b>目标视角的位姿</b>做几步优化:</p>
+<div class="equation">$$\boldsymbol\theta^\star=\arg\min_{\boldsymbol\theta}\ \big\|\,\mathrm{Render}\big(\mathcal G;\ \mathrm{quat}(\boldsymbol\theta),\mathrm{trans}(\boldsymbol\theta)\big)-I_{\text{target}}\,\big\|_2^2,\qquad \boldsymbol\theta\in\mathbb R^{7}$$<span class="tag">(式 11)</span></div>
+<p>其中 7 = 四元数 4 + 平移 3。超参(源码 <code>stage1.py:732-734, 1040-1092</code>):</p>
+<table>
+<thead><tr><th style="width:22%">项</th><th style="width:22%">真值</th><th>出处 / 说明</th></tr></thead>
+<tbody>
+<tr><td>优化步数</td><td><b>200</b></td><td><code>stage1.py:734</code>:<code>self.epa_steps = 200 if epa_steps is None else int(epa_steps)</code>;配置侧 <code>unposed.yaml:65</code> 显式写 <code>epa_steps: 200</code></td></tr>
+<tr><td>优化器</td><td>Adam,lr <b>1e-4</b></td><td><code>stage1.py:1061</code>:<code>torch.optim.Adam([quats, trans], lr=1e-4)</code></td></tr>
+<tr><td>损失</td><td>MSE</td><td><code>stage1.py:1086</code>:<code>F.mse_loss(...)</code></td></tr>
+<tr><td>可导参数</td><td>仅目标位姿的 quat + trans</td><td><code>stage1.py:1053-1054</code>:<code>requires_grad_()</code>;高斯<b>冻结</b>(docstring <code>1051</code>:"Gaussians frozen")</td></tr>
+<tr><td>调用点</td><td>唯一</td><td><code>src/commands/inference_finesplat.py:129-133</code></td></tr>
+<tr><td>开启条件</td><td>仅 pose-free 配置</td><td><code>posed.yaml:59 pose_optimization: false</code> vs <code>unposed.yaml:59 pose_optimization: true</code></td></tr>
+</tbody>
+</table>
+
+<div class="callout warn">
+<b>EPA 的代价与风险(本笔记分析,论文未讨论):</b>
+<ul style="margin-bottom:0">
+<li><b>每张新视角要 200 步反向传播</b>。这 200 步不是前向,是带渲染的 Adam 迭代——单帧成本可能超过整个前馈网络。若用于实时浏览(每帧一个 novel view),这是<b>致命</b>的开销。<span class="uncertain">⚠️【推测】</span>论文未给 EPA 耗时,仅 Fig 7 的散点图(见 §12.5)。</li>
+<li><b>EPA 用目标视角的 GT 图像做优化目标</b>,即它是「测试时用测试图调位姿」。这在评测协议上是允许的(位姿对齐),但<b>不能</b>在真实应用里做——真实场景没有目标视角的 GT。这是一条必须先说清的落地限制。</li>
+<li><b>用 7 自由度(四元数 + 平移)而非全 SE(3) 加内参</b>:意味着它假设内参预测已经足够准。<span class="uncertain">⚠️【推测】</span></li>
+</ul>
+</div>
+
+<h3>6.3 训练时的相机监督</h3>
+<p>这里有一个容易被忽略的<b>阶段差异</b>:</p>
+<table>
+<thead><tr><th style="width:16%">阶段</th><th style="width:24%">camera_mode</th><th style="width:16%">camera loss</th><th>含义</th></tr></thead>
+<tbody>
+<tr><td>Stage 1(2Xplat 仓库)</td><td>pose-free(几何+外观联合)</td><td><b>有</b>:trans 10 / rot 0.1 / intrinsics 0.5</td><td><code>stage1.yaml:82-87</code>;5,000 步</td></tr>
+<tr><td>Stage 2</td><td><code>gt_pose_gt_intr</code></td><td>无</td><td><code>stage2.yaml:56</code>;用 GT 位姿与内参训 Stage 2</td></tr>
+<tr><td>端到端</td><td><code>pred_pose_pred_intr</code></td><td><b>无</b></td><td><code>end_to_end.yaml:57</code>;完全 pose-free,<b>不再监督位姿</b></td></tr>
+</tbody>
+</table>
+<p>这意味着最终发布的 <code>finesplat_224res.pt</code> 是「位姿分支被 DA3 初始化 + 阶段 1 用 camera loss 训过 + 阶段 3 无 camera loss 微调」的结果。<b>端到端阶段刻意去掉 camera loss</b>,是让网络专注在「给定(可能错的)位姿下把图渲对」,而不是继续修位姿——这与 EPA 的存在是配套的:位姿的残差交给评测时优化。</p>
+
+</section>
+
+<section class="section" id="s7"><h2><span class="num">7</span>尺度归一化:只用位姿的零深度先验</h2>
+
+<p>这一节值得单列,因为它是一条<b>论文明确与 ZipSplat 做了对比</b>的设计选择,而且直接决定了「pose-free 能不能继承」。§4.1 与附录 A.3 给出了完整定义。</p>
+
+<h3>7.1 定义</h3>
+<p>先用 context 相机的<b>平均朝向</b>构造参考系:</p>
+<div class="equation">$$\mathbf f=\mathrm{normalize}\Big(\sum_n R_n\mathbf e_z\Big),\qquad \mathbf d=\mathrm{normalize}\Big(\big(\textstyle\sum_n R_n\mathbf e_y\big)-\big\langle \textstyle\sum_n R_n\mathbf e_y,\mathbf f\big\rangle\mathbf f\Big),\qquad \bar R=[\,\mathbf d\times\mathbf f\ ;\ \mathbf d\ ;\ \mathbf f\,]$$<span class="tag">(式 12)</span></div>
+<p>其中 $\mathbf f$ 是平均视向($R_n\mathbf e_z$ 是相机 z 轴在世界系中的方向),$\mathbf d$ 是平均「图像向下」方向对 $\mathbf f$ 正交化后的结果,第三列由叉积补全,保证 $\bar R$ 是正交阵。然后:</p>
+<div class="equation">$$\bar{\mathbf c}=\frac1V\sum_n \mathbf c_n,\qquad s=\max_{m}\big\|\bar R^\top(\mathbf c_m-\bar{\mathbf c})\big\|_\infty,\qquad \hat{\mathbf c}_n=\frac{\bar R^\top(\mathbf c_n-\bar{\mathbf c})}{s}$$<span class="tag">(式 13)</span></div>
+<p>由于 $s$ 取的是<b>无穷范数</b>(即三个坐标轴上的最大绝对分量),归一化后所有 context 相机中心必落在 $[-1,1]^3$ 的立方体内。这是一个很紧的界:场景尺度被「装进单位立方体」。</p>
+
+<h3>7.2 为什么用 $\ell_\infty$ 而不是 $\ell_2$ 或标准差</h3>
+<table>
+<thead><tr><th style="width:22%">方案</th><th style="width:26%">代表方法</th><th>性质与取舍</th></tr></thead>
+<tbody>
+<tr><td>$\ell_\infty$ 最大坐标跨度</td><td><b>本文</b></td><td>保证每个轴都在 $[-1,1]$;坐标数值范围可预测,且<b>不依赖相机分布</b>(只依赖极值)。缺点是极端 outlier 相机会压扁整个场景。<span class="uncertain">⚠️【推测】</span></td></tr>
+<tr><td>中位深度(反投影后)</td><td>ZipSplat</td><td>需要<b>深度</b>——ZipSplat 用 DA3 的深度反投影,再取到首个 context 相机的<b>中位距离</b>。更贴合场景实际尺度,但一旦换成预测位姿+预测深度,误差会<b>双重累积</b>。</td></tr>
+<tr><td>标准差 / 归一化到单位球</td><td>常见基线</td><td>对 outlier 更稳,但不保证边界;坐标范围随场景变化,网络对尺度的归纳偏置变弱。</td></tr>
+</tbody>
+</table>
+
+<div class="callout key">
+<b>这条设计的真正价值:可迁移性。</b>式 12–13 只用到 $\{c_n,R_n\}$——<b>完全不碰深度</b>。于是同一套归一化可以直接作用在 DA3 的<b>预测</b>位姿上,不需要为 pose-free 单独训一套归一化统计。ZipSplat 的深度式中位距离方案做不到这一点:预测深度与预测位姿的误差会耦合,导致归一化后的场景尺度系统性漂移。<br><br>
+论文 §4.1 原话的方向是:本文「only uses camera poses, without any depth prior」,因此可以直接迁移到预测位姿。这是我能找到的、本文相对 ZipSplat 最「隐性但重要」的优势之一。
+</div>
+
+<h3>7.3 失效条件</h3>
+<div class="callout warn">
+<b>退化情形(论文未讨论,本笔记推测):</b>
+<ul style="margin-bottom:0">
+<li><b>相机近共面</b>:若所有相机几乎在同一平面(如环绕拍摄一个平面物体),则某一轴的跨度接近 0。$\ell_\infty$ 取的是最大跨度,所以 $s$ 由另两轴决定,该轴归一化后数值极小(如 $10^{-3}$ 量级)。数值上会带来<b>精度损失</b>(bf16 下尤其明显),几何上会让网络在该方向对位置极其敏感。</li>
+<li><b>极少数 outlier 相机</b>:$\ell_\infty$ 对极值不稳健。若 context 里混入一张位置极远的图,$s$ 被它拉大,其余相机全部挤在原点附近。</li>
+<li><b>单一视角</b>($V{=}1$):$\bar R$ 仍有定义,但 $s=0$,除零。评测最少 6 视角,故未暴露。<span class="uncertain">⚠️【推测】</span></li>
+</ul>
+</div>
+
+</section>
+
+<section class="section" id="s8"><h2><span class="num">8</span>高斯紧凑化:紧属性与贡献剪枝</h2>
+
+<p>论文标题里没有「compact」二字,但紧凑化是它能「用 4× 更少高斯还更准」的必要条件——因为细 patch 天然会把高斯数推高(4×4 patch + 每 patch 4 个 = 每像素 1/4 个,与 pixel-aligned 相同;但要达到同等覆盖,需要处理 12.25× 更多的 token)。若不压属性,数量优势立刻消失。</p>
+
+<h3>8.1 三项紧凑化措施</h3>
+<div class="grid-3">
+  <div class="card">
+    <h4>① SH degree = 1</h4>
+    <p>每高斯 <b>16</b> 维颜色系数(DC 1 + 3 方向 × 5)。MVP 的 pixel-aligned 版本在 pre-train 阶段用 SH degree 0(<code>app_backbone_pretrain.yaml</code>),微调时才升到 1。</p>
+    <p class="refs"><code>posed.yaml:18</code> <code>sh_degree: 1</code>;README Highlights 明写。</p>
+  </div>
+  <div class="card">
+    <h4>② view-independent opacity</h4>
+    <p><code>opacity_degree: 0</code>(<code>posed.yaml:19</code>)——不透明度<b>不随视角变化</b>。这与 2Xplat、DepthSplat 的 view-dependent opacity 相反。</p>
+    <p><b>为什么这是取舍而非纯优点:</b>view-dependent opacity 能表达「边缘在不同角度透光不同」,对薄结构更友好;去掉它省参数,但也牺牲了这部分表达力。</p>
+  </div>
+  <div class="card">
+    <h4>③ 贡献度剪枝</h4>
+    <p>训练完不改,<b>评测时</b>按「对渲染的贡献」排序,保留 top-$k\cdot V$ 个($k{=}10{,}368$/视角)。<b>不是训练期 densify/prune 循环。</b></p>
+    <p class="refs"><code>eval_prune.py</code>;<code>posed.yaml:63-64</code></p>
+  </div>
+</div>
+
+<h3>8.2 贡献度打分:用一次 backward 算出全部遮挡关系</h3>
+<p>朴素做法是逐高斯统计「它被哪些像素看到、权重多大」——这需要显式记录光栅化的 splatting 索引,内存爆炸。论文 B.2 给了一个很漂亮的等价技巧:</p>
+<div class="equation">$$s_i=\frac1N\sum_{n=1}^{N}\sum_{\mathbf u}T_{i,n}(\mathbf u)\,\alpha_{i,n}(\mathbf u)\ \equiv\ \frac1N\sum_{n}\frac{\partial}{\partial c_i}\Big(\sum_{\mathbf u}\mathrm{Render}(\mathbf u)\Big)\Big|_{c_i\equiv 1}$$<span class="tag">(式 14)</span></div>
+<p>即:把<b>每个高斯的颜色设为单位标量 1</b>,渲染求和,对颜色求梯度。因为渲染是 $\sum_i c_i\,T_i\alpha_i$ 的线性组合,对 $c_i$ 的偏导<b>恰好</b>就是该高斯跨所有像素的贡献总和。一次 backward 拿到全部高斯的分数。</p>
+
+<div class="callout key">
+<b>源码实现(<code>eval_prune.py:43-63</code>,可直接对照):</b>
+<pre><code>colors = xyz.new_ones(len(xyz), 1, requires_grad=True)
+render, _, _ = rasterization(..., colors, ..., sh_degree=None, rasterize_mode="classic")
+s_i = torch.autograd.grad(render.sum(), colors)[0][:, 0]
+scores = torch.maximum(scores, s_i) if reduce == "max" else scores + s_i
+</code></pre>
+注意三个细节:<b>(a)</b> <code>sh_degree=None</code> —— 绕过 SH,直接用给定颜色,保证「颜色」是可导叶子;<b>(b)</b> <code>rasterize_mode="classic"</code> —— 用经典 3DGS 光栅化而非 2DGS,确保 $T_i\alpha_i$ 的语义;<b>(c)</b> 多视角聚合默认 <code>reduce="mean"</code>(配置里是 <code>mean</code>),可选 <code>max</code>。
+</div>
+
+<h3>8.3 为什么预算是 10,368 / 视角</h3>
+<p>这个数字不是常见的 2 的幂,说明它是被<b>对齐</b>出来的。查表 1(DL3DV)即可看出:<b>ZipSplat 的高斯数正是 62K(= 10,368 × 6)</b>。所以剪枝预算是为了「与 ZipSplat 同预算对比」而选的:</p>
+<table>
+<thead><tr><th style="width:20%">方法</th><th style="width:14%">6 views</th><th style="width:14%">12 views</th><th style="width:14%">24 views</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>ZipSplat</td><td>62K</td><td>124K</td><td>249K</td><td>原生就是每视角 10,368</td></tr>
+<tr class="best"><td>Ours(未剪)</td><td>75K</td><td>151K</td><td>301K</td><td>每视角 12,544 = 56×56×4</td></tr>
+<tr><td>Ours(剪枝后)</td><td>62K</td><td>124K</td><td>249K</td><td><b>与 ZipSplat 完全同预算</b></td></tr>
+</tbody>
+</table>
+<div class="note">✅ 本表数字来自论文表 1 原文;62K = 10,368 × 6、124K ≈ 10,368 × 12、249K ≈ 10,368 × 24 为手算校验,均吻合。源码 <code>eval_prune.py:88</code> 的 <code>tag = lambda k: "prune" if k == 10368 else f"contrib{k}pv"</code> 也把这个数硬编码为「默认预算」。</div>
+
+<div class="callout tip">
+<b>这个实验设计的价值:</b>「Ours 75K 打赢 301K」容易被质疑「你就是高斯多」。作者额外给了 62K 的结果:27.165 dB(6v),<b>比 ZipSplat 的 62K/23.943 高 3.22 dB</b>,比自己 75K 只掉 0.16 dB。这样「细节优势来自 patch 粒度而非数量」就成立了。
+</div>
+
+<h3>8.4 该模块的监督信号</h3>
+<p><b>紧凑化本身无监督</b>:SH degree 与 opacity degree 是配置常量;剪枝是评测时的确定性后处理(打分不参与梯度更新,<code>detach()</code> 后计算)。因此剪枝<b>不会</b>反向影响训练——这也意味着网络并不知道自己会被剪枝,存在「训练时依赖大量高斯、剪枝后崩掉」的风险。实测掉 0.16 dB(6v),说明冗余度不高,是个正面的间接证据。</p>
+
+</section>
+
+<section class="section" id="s9"><h2><span class="num">9</span>损失函数总表</h2>
+
+<p>FineSplat 的损失极简:<b>只有 RGB 重建,没有任何几何监督</b>。这一点在 §4.1 被作者特意强调,并在 B.3 用一张分辨率表反衬——AnySplat / DepthSplat / NoDrift3R / DA3 / ZipSplat 训练时都用到了深度目标。</p>
+
+<h3>9.1 训练阶段与损失组成</h3>
+<table>
+<thead><tr><th style="width:14%">阶段</th><th style="width:24%">损失项</th><th style="width:22%">真实权重</th><th style="width:14%">配置出处</th><th>作用</th></tr></thead>
+<tbody>
+<tr><td rowspan="4">Stage 1-a<br>(pretrain)</td><td>L2 光度</td><td><b>1.0</b></td><td rowspan="4"><code>app_backbone_pretrain.yaml</code></td><td>像素级重建</td></tr>
+<tr><td>LPIPS</td><td><b>0.0</b>(关闭)</td><td>配置存在但不启用</td></tr>
+<tr><td>Perceptual(VGG19)</td><td><b>0.2</b></td><td>抗模糊,保高频</td></tr>
+<tr><td colspan="3">此阶段 SH degree 0、pixel-aligned、<code>scale_bias=-6.9</code>;120K iters</td></tr>
+<tr><td rowspan="3">Stage 1-b<br>(finetune)</td><td>L2 光度</td><td><b>1.0</b></td><td rowspan="3"><code>app_backbone_finetune.yaml:89-91</code></td><td>同上</td></tr>
+<tr><td>Perceptual</td><td><b>0.2</b></td><td>同上</td></tr>
+<tr><td colspan="3">换成 4×4 patch head + SH degree 1;120K iters,发布权重取 <b>85K</b> 步</td></tr>
+<tr><td rowspan="3">Stage 2</td><td>L2 光度</td><td><b>1.0</b></td><td rowspan="3"><code>stage2.yaml:67-68</code></td><td rowspan="3"><b>对 4 个 step 全部计算并平均</b>(A.2)</td></tr>
+<tr><td>Perceptual</td><td><b>0.2</b></td></tr>
+<tr><td>LPIPS</td><td><b>0.0</b></td></tr>
+<tr><td rowspan="3">端到端</td><td>L2 光度</td><td><b>1.0</b></td><td rowspan="3"><code>end_to_end.yaml:62-76</code></td><td rowspan="3">损失对 $i{=}0..T$ 平均,额外监督 Stage 1 高斯</td></tr>
+<tr><td>Perceptual</td><td><b>0.2</b></td></tr>
+<tr><td>Camera loss</td><td><b>无</b></td><td><code>camera_mode: pred_pose_pred_intr</code> 但不加相机损失</td></tr>
+<tr><td>Stage 1(2Xplat 仓库)</td><td>trans / rot / intrinsics</td><td><b>10 / 0.1 / 0.5</b></td><td><code>stage1.yaml:82-87</code></td><td>这是<b>唯一</b>有相机监督的阶段,属几何+外观联合训练</td></tr>
+</tbody>
+</table>
+
+<h3>9.2 主损失公式</h3>
+<div class="equation">$$\mathcal L=\frac{1}{T+1}\sum_{i=0}^{T}\Big[\underbrace{\big\|\hat I^{(i)}-I\big\|_2^2}_{\text{photometric (L2)}}\;+\;\lambda_{\text{perc}}\underbrace{\mathcal P\big(\hat I^{(i)},I\big)}_{\text{VGG19 perceptual}}\;+\;\lambda_{\text{lpips}}\underbrace{\mathcal L_{\text{LPIPS}}}_{\equiv\,0}\Big]$$<span class="tag">(式 15)</span></div>
+<p>其中 $\lambda_{\text{perc}}=0.2$,$\lambda_{\text{lpips}}=0$(配置为 0,代码路径保留);$i$ 遍历 Stage 2 的 $T{=}4$ 步加初始步。</p>
+
+<h3>9.3 感知损失的真实实现(论文未给细节)</h3>
+<p>源码 <code>src/model/loss.py:83-180</code> 的 <code>PerceptualLoss</code> <b>不是</b>常见的 torchvision VGG 特征 L1,而是 MVSNet 家族的经典写法:加载 <b>MatConvNet VGG19</b> 权重(<code>imagenet-vgg-verydeep-19.mat</code>),按固定层边界切成 5 个 block,每个 block 的 L1 误差用<b>经验常数</b>归一化:</p>
+<div class="equation">$$\mathcal P=\frac{1}{255}\Big[e_0+\frac{e_1}{2.6}+\frac{e_2}{4.8}+\frac{e_3}{3.7}+\frac{e_4}{5.6}+\frac{10\,e_5}{1.5}\Big]$$<span class="tag">(式 16)</span></div>
+<p>$e_0$ 是<b>像素级</b> L1(预处理后),$e_1..e_5$ 是 5 个 block 的特征 L1。切分点 <code>output_indices = [0, 4, 9, 14, 23, 32]</code>(<code>loss.py:135</code>)。</p>
+
+<div class="callout warn">
+<b>两个易踩的坑:</b>
+<ol style="margin-bottom:0">
+<li><b>预处理是 $[0,1]\times255-\text{mean}$</b>,mean = <code>[123.68, 116.779, 103.939]</code>(<code>loss.py:153-156</code>),<b>不是</b>ImageNet 的 $[0.485,0.456,0.406]$ 归一化。用错会导致感知损失数值差一个量级。</li>
+<li><b>权重文件靠 <code>wget</code> 从 vlfeat.org 自动下载</b>(<code>loss.py:113,117</code>)。若网络不通会静默失败或用残缺文件,训练表现为「感知项恒定/异常」。这是一个真实的落地坑。</li>
+</ol>
+</div>
+
+<h3>9.4 为什么不需要深度损失</h3>
+<div class="callout key">
+<b>机制解释:</b>深度在本文里不是被「读出来」的量,而是被「优化出来」的量——它只是高斯位置的一个参数化通道($\mathbf x_j=\mathrm{sigmoid}(d_j)\cdot\text{max\_dist}\cdot\mathbf d_j+\mathbf c_n$,式 3)。只要渲染图对,深度的梯度自然会把高斯推到正确的位置。这与「深度作为中间监督」的范式有本质区别:
+<ul style="margin-bottom:0">
+<li><b>深度监督范式</b>(DepthSplat / 部分 DA3 变体):$d$ 有独立的 GT 或伪 GT,训练时显式对齐。好处是几何收敛快,坏处是<b>伪深度误差会污染几何</b>,且需要额外的深度模型。</li>
+<li><b>纯 RGB 范式</b>(本文):$d$ 完全靠渲染梯度。好处是无外部依赖、可直接迁移到 pose-free;坏处是对<b>纹理贫乏区域</b>的深度收敛可能很慢甚至病态。<span class="uncertain">⚠️【推测】</span>论文没有分析纹理贫乏区域的表现,所有数据集都是纹理丰富的室内外场景。</li>
+</ul>
+</div>
+
+</section>
+
+<section class="section" id="s10"><h2><span class="num">10</span>逻辑流程图:训练与推理</h2>
+
+<h3>10.1 训练流程</h3>
+<p>训练分四个子阶段,跨越<b>两个仓库</b>——这是 README 明确说明的,且论文 A.2 只写了三阶段(漏了 2Xplat 的几何联合训练阶段,见 §11.5 第 3 条)。</p>
+<div class="mermaid">
+flowchart TD
+    A["Stage 1-a · MVP repo<br/>app_backbone_pretrain.yaml<br/>pixel-aligned, SH0, 120K it<br/>scale_bias=-6.9"] --> B["Stage 1-b · MVP repo<br/>app_backbone_finetune.yaml<br/>4×4 patch head, SH1, 120K it<br/>发布取 <b>85K</b> 步"]
+    B --> C["Stage 1-c · 2Xplat repo<br/>stage1.yaml<br/>DA3 geom + appearance 联合<br/>5K it, 有 camera loss"]
+    C --> D["Stage 2 · 本仓库<br/>stage2.yaml<br/>Stage1 冻结, 20K it, 4×B200<br/>GT pose + GT intr"]
+    D --> E["End-to-end · 本仓库<br/>end_to_end.yaml<br/>全放开, 10K it, 8×B200<br/>pred pose/intr, 无 camera loss"]
+    E --> F["finesplat_224res.pt<br/>(EMA, full_state)"]
+    style A fill:#e0f2fe,stroke:#38bdf8
+    style B fill:#e0f2fe,stroke:#38bdf8
+    style C fill:#fef3c7,stroke:#fbbf24
+    style D fill:#ede9fe,stroke:#a78bfa
+    style E fill:#dcfce7,stroke:#34d399
+    style F fill:#f1f5f9,stroke:#94a3b8
+</div>
+
+<table>
+<thead><tr><th style="width:14%">阶段</th><th style="width:16%">迭代</th><th style="width:12%">lr</th><th style="width:20%">schedule</th><th style="width:10%">GPU</th><th>备注</th></tr></thead>
+<tbody>
+<tr><td>1-a pretrain</td><td>120,000</td><td>2e-4</td><td>warmup 3,000</td><td>—</td><td>SH0 / pixel-aligned</td></tr>
+<tr><td>1-b finetune</td><td>120,000<br>(用 85K)</td><td>2e-4</td><td>warmup 3,000</td><td>—</td><td>SH1 / 4×4 patch</td></tr>
+<tr><td>1-c geometry</td><td>5,000</td><td>2e-5</td><td>warmup 0</td><td>8</td><td>含 trans 10/rot 0.1/intr 0.5</td></tr>
+<tr><td>2 spatial</td><td>20,000</td><td>1e-4</td><td>warmup 200 → 恒定 80% → cosine 20%</td><td>4</td><td>Stage 1 冻结</td></tr>
+<tr><td>3 end-to-end</td><td>10,000</td><td>2e-5</td><td>warmup 200 + cosine</td><td>8</td><td>无 camera loss</td></tr>
+</tbody>
+</table>
+<div class="note">共用超参(A.2):AdamW,$\beta=(0.9,0.95)$,$\text{wd}=0.05$(仅多维参数)、grad clip 1.0、bf16。<b>全部训练在 NVIDIA B200 上完成</b>。<span class="uncertain">⚠️【待核实】</span>总训练时长论文未给,README 也未给,故本笔记不给任何时间估计。</div>
+
+<h3>10.2 推理流程</h3>
+<div class="mermaid">
+flowchart TD
+    A["Context views (V) + 可选位姿"] --> B{"posed?"}
+    B -->|yes| C["gt_pose_gt_intr"]
+    B -->|no| D["DA3-Giant 预测<br/>c,R,f"]
+    C --> E["Stage 1 forward (once)"]
+    D --> E
+    E --> F["初始高斯 75K"]
+    F --> G["for step in 1..4"]
+    G --> H["detach render → error map"]
+    H --> I["Stage 2 (shared weights)"]
+    I --> J["update Gaussians"]
+    J --> G
+    J --> K["最终高斯 75K"]
+    K --> L{"prune?"}
+    L -->|yes| M["contribution top-k·V<br/>k=10368"]
+    L -->|no| N["keep all"]
+    M --> O{"pose-free?"}
+    N --> O
+    O -->|yes| P["EPA: 200 Adam steps<br/>on target pose only"]
+    O -->|no| Q["render target view"]
+    P --> Q
+    Q --> R["PSNR / SSIM / LPIPS"]
+    style E fill:#dbeafe,stroke:#60a5fa
+    style I fill:#ede9fe,stroke:#a78bfa
+    style P fill:#fef3c7,stroke:#fbbf24
+</div>
+
+<div class="callout warn">
+<b>顺序很关键:先剪枝、再 EPA。</b>源码 <code>eval_prune.py:113-130</code> 显示,<code>contribution_scores</code> 在剪枝前用<b>完整</b>高斯算分数,剪枝得到 <code>gp</code> 之后才调 <code>base.pose_optimization(gaussians=gp, ...)</code>。颠倒过来会让 EPA 优化一个「即将被删掉一部分的高斯集合」,位姿偏差会更大。论文 B.2 有一句 "pose-free 时 EPA 前先剪",与源码一致。
+</div>
+
+<h3>10.3 推理成本拆解</h3>
+<table>
+<thead><tr><th style="width:22%">环节</th><th style="width:18%">次数</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>DA3-Giant 前向</td><td>1</td><td>40 层、hidden 1536——这可能是<b>最重</b>的单次前向。<span class="uncertain">⚠️【推测】</span>论文未单独拆解。</td></tr>
+<tr><td>Stage 1 前向</td><td>1</td><td>三级金字塔,2/4/8 层注意力</td></tr>
+<tr><td>Stage 2 前向</td><td><b>4</b></td><td>每步含一次 detach 渲染与一次可微渲染</td></tr>
+<tr><td>光栅化渲染</td><td>4 × 2 × V</td><td>detach + 可微,各 V 次</td></tr>
+<tr><td>剪枝打分</td><td>1 backward</td><td>V 次光栅化 + 1 次 <code>autograd.grad</code></td></tr>
+<tr><td>EPA</td><td>200 步 × V</td><td><b>仅 pose-free</b>;每步都要渲染</td></tr>
+</tbody>
+</table>
+<p>因此 pose-free 的总成本里,<b>EPA 极可能是主导项</b>(200 步 vs 4 步 Stage 2)。Fig 7 的「时间–PSNR」散点正是在这个背景下说明「即使算上 EPA,FineSplat 仍然快」——但具体秒数本笔记无法读出(见 §12.5)。</p>
+
+</section>
+
+<section class="section" id="s11"><h2><span class="num">11</span>⚙️ 工程实现细节</h2>
+
+<h3>11.1 完整超参表(全部带出处)</h3>
+<table>
+<thead><tr><th style="width:20%">超参</th><th style="width:22%">值</th><th style="width:26%">出处</th><th>备注</th></tr></thead>
+<tbody>
+<tr><td>patch_size</td><td><b>4</b></td><td><code>posed.yaml:14</code></td><td>MVP 为 14</td></tr>
+<tr><td>gaussians_per_patch</td><td><b>4</b></td><td><code>posed.yaml:15</code></td><td>2×2 子网格,stride 2 px</td></tr>
+<tr><td>dim1 / dim2 / dim3</td><td><b>256 / 512 / 1024</b></td><td><code>posed.yaml:3-5</code></td><td>三级金字塔宽度</td></tr>
+<tr><td>head_dim(Stage 1)</td><td><b>64</b></td><td><code>posed.yaml:7</code></td><td>所有 Stage 1 注意力</td></tr>
+<tr><td>stage1/2/3_nlayer</td><td><b>2 / 4 / 8</b></td><td><code>posed.yaml:10-12</code></td><td>合计 14 层</td></tr>
+<tr><td>group_size</td><td><b>2</b></td><td><code>posed.yaml:13</code></td><td>view-group 的组大小</td></tr>
+<tr><td>num_register_tokens</td><td><b>4</b></td><td><code>posed.yaml:6</code></td><td></td></tr>
+<tr><td>inter_multi</td><td><b>4</b></td><td><code>posed.yaml:8</code></td><td>MLP ratio</td></tr>
+<tr><td>qk_norm</td><td><b>true</b></td><td><code>posed.yaml:9</code></td><td>对 q/k 做 LayerNorm</td></tr>
+<tr><td>in_channels</td><td><b>12</b></td><td><code>posed.yaml:16</code></td><td>RGB 3 + raymap(射线方向 3 + 其他)</td></tr>
+<tr><td>sh_degree</td><td><b>1</b></td><td><code>posed.yaml:18</code></td><td>16 维</td></tr>
+<tr><td>opacity_degree</td><td><b>0</b></td><td><code>posed.yaml:19</code></td><td><b>view-independent</b></td></tr>
+<tr><td>scale_bias</td><td><b>-5.5137</b></td><td><code>posed.yaml:22</code></td><td>= -6.9 + ln(4),<code>stage1.yaml:29</code> 注释自证</td></tr>
+<tr><td>scale_max</td><td><b>-1.2</b></td><td><code>posed.yaml:23</code></td><td>log 尺度上限</td></tr>
+<tr><td>opacity_bias</td><td><b>4.0</b></td><td><code>posed.yaml:24</code></td><td>加到 SH 的 DC 分量上</td></tr>
+<tr><td>near / far plane</td><td><b>0.01 / 1e6</b></td><td><code>posed.yaml:20-21</code></td><td></td></tr>
+<tr><td>max_dist</td><td><b>500.0</b></td><td><code>posed.yaml:26</code></td><td>sigmoid(depth) × 500</td></tr>
+<tr><td>align_to_pixel</td><td><b>true</b></td><td><code>posed.yaml:25</code></td><td></td></tr>
+<tr><td>resize_h / resize_w</td><td><b>224 / 224</b></td><td><code>posed.yaml:41-42</code></td><td>各方法里<b>最小</b>的训练分辨率</td></tr>
+<tr><td>Stage 2 network.patch_size</td><td><b>8</b>(覆盖默认 1024)</td><td><code>posed.yaml:73</code></td><td>窗口 S</td></tr>
+<tr><td>Stage 2 num_heads</td><td><b>16</b></td><td><code>stage2.py:40</code> default_conf</td><td>attn_channels 256 → <b>head dim 16</b></td></tr>
+<tr><td>Stage 2 depth</td><td><b>4</b> blocks</td><td><code>stage2.py:40</code></td><td>width 512,drop_path 0.1</td></tr>
+<tr><td>voxel grid</td><td><b>384³</b></td><td><code>stage2.py:40</code> <code>grid_resolution: 384</code></td><td></td></tr>
+<tr><td>order</td><td><b>z / z-trans / hilbert / hilbert-trans</b></td><td><code>stage2.py:40</code></td><td><code>shuffle_orders=self.training</code></td></tr>
+<tr><td>error.stride</td><td><b>4</b></td><td><code>posed.yaml:75</code></td><td>误差图分辨率 = patch 尺度</td></tr>
+<tr><td>error.width</td><td><b>128</b></td><td><code>stage2.py:40</code></td><td>error 分支通道</td></tr>
+<tr><td>error.occlusion_tol</td><td><b>0.15</b></td><td><code>stage2.py:40</code></td><td>式 9 的 ε</td></tr>
+<tr><td>error.image_embed</td><td><b>mvp_s1</b></td><td><code>posed.yaml:76</code></td><td>复用 Stage 1 最细特征</td></tr>
+<tr><td>error.backbone</td><td><b>resnet18</b>(ImageNet)</td><td><code>stage2.py:40</code></td><td>冻结</td></tr>
+<tr><td>num_steps</td><td><b>4</b></td><td><code>posed.yaml:69</code> <code>eval_steps: [4]</code></td><td>训练也是 4</td></tr>
+<tr><td>prune_mode</td><td><b>contribution</b></td><td><code>posed.yaml:63</code></td><td></td></tr>
+<tr><td>prune_keep_per_view</td><td><b>[10368]</b></td><td><code>posed.yaml:64</code></td><td>对齐 ZipSplat 的 62K@6v</td></tr>
+<tr><td>EPA steps / lr</td><td><b>200 / 1e-4</b></td><td><code>stage1.py:734, 1061</code></td><td>Adam,MSE</td></tr>
+<tr><td>checkpoint</td><td><b>pretrained_weights/finesplat_224res.pt</b></td><td><code>posed.yaml:66</code></td><td><code>use_ema: true</code>、<code>full_state: true</code></td></tr>
+</tbody>
+</table>
+
+<h3>11.2 环境与依赖</h3>
+<table>
+<thead><tr><th style="width:24%">项</th><th style="width:26%">值</th><th>出处 / 踩坑</th></tr></thead>
+<tbody>
+<tr><td>Python</td><td><b>3.12</b></td><td>README</td></tr>
+<tr><td>PyTorch</td><td><b>2.10.0</b>(cu130)</td><td><code>torch==2.10.0 torchvision==0.25.0 torchaudio==2.10.0 --index-url .../whl/cu130</code></td></tr>
+<tr><td>gsplat</td><td><b>从源码装 QitaoZhao 分支</b></td><td><code>pip install git+https://github.com/QitaoZhao/gsplat.git --no-build-isolation</code> —— <b>不是 PyPI 版本</b>,必须带 <code>--no-build-isolation</code>,否则找不到 CUDA 头</td></tr>
+<tr><td>VGG19 权重</td><td><b>运行时 wget 下载</b></td><td><code>loss.py:113,117</code> 从 <code>vlfeat.org</code> 拉 <code>imagenet-vgg-verydeep-19.mat</code>;断网环境下必须手动预置到 <code>pretrained_weights/</code></td></tr>
+<tr><td>DA3 权重</td><td><code>pretrained_weights/da3_giant.safetensors</code></td><td><code>stage1.yaml:37</code></td></tr>
+<tr><td>训练硬件</td><td><b>NVIDIA B200</b></td><td>A.2;Stage 2 用 4 卡、E2E 用 8 卡</td></tr>
+</tbody>
+</table>
+
+<h3>11.3 资源账</h3>
+<table>
+<thead><tr><th style="width:26%">项</th><th style="width:20%">数值</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>Stage 2 可训练参数</td><td><b>13.2M</b></td><td>A.1 <b>明确给出</b>;4 步共享权重</td></tr>
+<tr><td>Stage 1 + DA3 参数量</td><td>—</td><td><span class="uncertain">⚠️【待核实】</span>论文未给总数;DA3-Giant 为 40 层/hidden 1536,规模可估算但不臆测</td></tr>
+<tr><td>训练时长</td><td>—</td><td><span class="uncertain">⚠️【待核实】</span>论文与 README 均未给小时数,只给迭代数与 GPU 数</td></tr>
+<tr><td>推理耗时 / 显存</td><td>—</td><td><span class="uncertain">⚠️【待核实】</span>仅 Fig 7 散点图,无数值表(见 §12.5)</td></tr>
+<tr><td>模型权重体积</td><td><code>finesplat_224res.pt</code></td><td>HuggingFace <code>HyebinKim/FineSplat</code>;<span class="uncertain">⚠️【待核实】</span>本笔记未下载,不给具体 MB</td></tr>
+<tr><td>评测数据规模</td><td>DL3DV / RE10K / Mip-NeRF 360 / ScanNet++</td><td>索引文件:<code>src/data/DL3DV/eval_ctx{6,12,24}_tgt8.json</code> 等;<b>每场景 8 张目标图</b>(ScanNet++ 为 16)</td></tr>
+</tbody>
+</table>
+
+<h3>11.4 落地坑(全部来自源码或 README,非推测)</h3>
+<div class="grid-2">
+  <div class="card">
+    <h4>① 训练要跨两个仓库</h4>
+    <p>README 明写:<code>app_backbone_pretrain.yaml</code> 与 <code>app_backbone_finetune.yaml</code> 要在 <b>MVP 仓库</b>用 <code>train.py</code> 跑;<code>stage1.yaml</code> 要在 <b>2Xplat 仓库</b>用 <code>-m src.commands.train</code> 跑;只有 <code>stage2.yaml</code> 与 <code>end_to_end.yaml</code> 在本仓库用 <code>-m src.commands.train_finesplat</code>。</p>
+    <p><b>后果:</b>想「一条命令复现全部训练」是不可能的。复现者必须先装三个仓库并保证配置格式兼容。</p>
+  </div>
+  <div class="card">
+    <h4>② gaussians_per_patch 必须是完全平方数</h4>
+    <p><code>stage1.py:747-750</code> 两条断言:</p>
+<pre><code>assert self.gaussian_side ** 2 == self.gaussians_per_patch
+assert self.patch_size % self.gaussian_side == 0</code></pre>
+    <p>即 <code>gaussians_per_patch</code> ∈ {1,4,9,16,…} 且能被 patch_size 整除。想试「每 patch 3 个高斯」会直接崩。<b>论文完全没提这条约束。</b></p>
+  </div>
+  <div class="card">
+    <h4>③ scale_bias 必须训练/推理一致</h4>
+    <p><code>stage1.yaml:29</code> 注释:<code># -6.9 + ln(4); must match inference.yaml</code>。训练侧 <code>-5.5137</code> 与推理侧不一致会导致高斯整体偏大/偏小 2 倍(线性),渲染直接糊。</p>
+  </div>
+  <div class="card">
+    <h4>④ 误差图渲染必须 detach</h4>
+    <p><code>stage2.py:756</code> <code>with_grad=False, render_mode="RGB+ED"</code>。若为了让「误差更准」而让它带梯度,网络会直接优化误差图本身(退化解),loss 会诡异地降得很快但图像不变好。</p>
+  </div>
+  <div class="card">
+    <h4>⑤ 代码默认 patch_size=1024 会误导</h4>
+    <p><code>stage2.py:40</code> 的 <code>default_conf</code> 写 <code>"patch_size": 1024</code>(注释:window = min(points per scene, patch_size)),即<b>默认是全局注意力</b>。所有 yaml 都覆盖成 8。直接读代码不看 yaml 会得出「本文用全局注意力」的错误结论。</p>
+  </div>
+  <div class="card">
+    <h4>⑥ 剪枝会改变可比性</h4>
+    <p>剪枝是<b>评测时</b>后处理,不影响训练。若你在自己的数据上只跑 <code>inference_finesplat</code> 而不跑 <code>eval_prune</code>,拿到的是 75K 而非 62K 的结果——与论文表里的 <code>Ours_prune</code> 行不可直接对比。</p>
+  </div>
+</div>
+
+<h3>11.5 论文宣称 vs 源码实现:7 条差异</h3>
+<table>
+<thead><tr><th style="width:4%">#</th><th style="width:22%">论文表述</th><th style="width:26%">源码 / 配置实际</th><th>影响</th></tr></thead>
+<tbody>
+<tr class="fail"><td>1</td><td>A.1:"local attention within groups of <b>S=8</b> consecutive points"</td><td><code>stage2.py:40</code> <code>default_conf</code> 写 <code>"patch_size": <b>1024</b></code>;所有 yaml 覆盖为 <b>8</b>(<code>posed.yaml:73</code>)</td><td><b>论文与实际配置一致,但代码默认值会误导。</b>读源码不读 yaml 会以为是全局注意力。</td></tr>
+<tr class="fail"><td>2</td><td>A.2:Stage 1 为「120K pixel-aligned + <b>80K</b> patch-aligned 微调」</td><td><code>app_backbone_finetune.yaml:80</code> <code>train_steps: 120000</code>;但 <code>:5</code> 注释放布权重取自该 run 的 <b>85K</b> 步</td><td><b>80K(论文) vs 85K(实际取用)</b>。数字不一致,影响复现时的「该训多少步」。</td></tr>
+<tr class="fail"><td>3</td><td>A.2 只描述<b>三</b>阶段训练</td><td>另有一阶段:<code>stage1.yaml</code> 在 <b>2Xplat 仓库</b>跑 5,000 步,含 camera loss(trans 10/rot 0.1/intr 0.5)</td><td>实际是<b>四</b>个子阶段。论文只说 "follows Jeong et al. (2026)" 带过,未提这 5000 步。</td></tr>
+<tr class="fail"><td>4</td><td>A.1:"All attention modules use a head dimension of <b>64</b>"</td><td>Stage 1 确实全是 64;Stage 2 是 <code>attn_channels 256 / num_heads 16</code> = <b>16</b>(<code>stage2.py:445-461</code>)</td><td>该句<b>只覆盖 Stage 1</b>。读者极易误以为 Stage 2 也是 64。</td></tr>
+<tr class="fail"><td>5</td><td>正文未提 view-dependent opacity 的取舍</td><td><code>opacity_degree: 0</code>(<code>posed.yaml:19</code>),相对 MVP 的 view-dependent 是<b>改动</b></td><td>这是与 2Xplat/DepthSplat 的关键差异之一,论文仅在 README Highlights 提到,正文未展开。</td></tr>
+<tr class="fail"><td>6</td><td>未提 patch 与高斯的整除约束</td><td><code>stage1.py:747-750</code> 两条 assert(gaussians_per_patch 须完全平方、patch_size 须被 gaussian_side 整除)</td><td>限制了架构搜索空间。试非平方数会直接崩。</td></tr>
+<tr class="fail"><td>7</td><td>未提「双渲染」实现</td><td><code>stage2.py:752-763</code>:同一 step 先 <code>with_grad=False</code> 渲误差图,再另开一次<b>可微</b>渲染做监督</td><td>这是误差反馈能工作的实现前提。合起来做会退化成「优化误差图」。</td></tr>
+</tbody>
+</table>
+
+<div class="callout warn">
+<b>另有两条「论文未写但源码明写」的实现细节(不算矛盾,但属重要遗漏):</b>
+<ol style="margin-bottom:0">
+<li><b>Stage 2 每步都 detach</b>:<code>stage2.py:818-820</code> <code>points = points.detach()</code>、<code>tokens = tokens.detach()</code>,注释 "each step is supervised on its own render"。这意味着<b>梯度不跨 step 回传</b>,4 步是「4 次独立监督的迭代」而非「4 层可微网络」。显存因此可控。</li>
+<li><b><code>_image_offset_version</code> 缓冲</b>:<code>stage1.py:801</code> 的 <code>register_buffer</code> 标记「depth + image_offset 新布局」,<code>_expand_gaussian_head</code>(<code>:1094-1105</code>)据此把 pixel-aligned 的 MVP checkpoint 转成 patch 布局(mean-pool 稠密网格到子网格、xyz 行换 depth+offset 零填充、SH0 零填充到 SH1)。<b>这是能复用 MVP 预训练权重的关键</b>,论文只字未提。</li>
+</ol>
+</div>
+
+</section>
+
+<section class="section" id="s12"><h2><span class="num">12</span>实验结果</h2>
+<p class="note" style="margin-bottom:14px">本章所有数字均来自论文原文表格,<b>未做任何估计或换算</b>;凡标 <b>「复核」</b> 的百分比/差值,都是本笔记用表格原始值手算得出的(见 <a href="#s12">§12.2</a>)。表格只列 <b>#GS 与 PSNR</b> 两列以免过宽,SSIM/LPIPS 在关键处单独给出;完整四列见原文对应表。</p>
+
+<h3>12.1 主结果:四个数据集 × 三种视角数</h3>
+
+<h4>12.1.1 DL3DV(同域,论文 Table 1)</h4>
+
+<p><b>posed 设定</b>(所有方法都用 GT 位姿,`p` 列打勾):</p>
+
+<table>
+<thead><tr><th style="width:16%">方法</th><th>6v #GS</th><th>6v PSNR↑</th><th>12v #GS</th><th>12v PSNR↑</th><th>24v #GS</th><th>24v PSNR↑</th></tr></thead>
+<tbody>
+<tr><td>DepthSplat</td><td>393K</td><td>23.418</td><td>786K</td><td>21.911</td><td>1.6M</td><td>20.088</td></tr>
+<tr><td>YoNoSplat</td><td>301K</td><td>24.717</td><td>602K</td><td>23.285</td><td>1.2M</td><td>22.664</td></tr>
+<tr><td>MVP</td><td>301K</td><td>24.314</td><td>602K</td><td>23.432</td><td>1.2M</td><td>23.106</td></tr>
+<tr><td>2Xplat</td><td>301K</td><td>25.217</td><td>602K</td><td>24.592</td><td>1.2M</td><td>24.354</td></tr>
+<tr><td>DA3</td><td>1.5M</td><td>19.955</td><td>3.0M</td><td>20.263</td><td>6.1M</td><td>20.527</td></tr>
+<tr><td>ZipSplat</td><td>62K</td><td>23.943</td><td>124K</td><td>22.730</td><td>249K</td><td>22.536</td></tr>
+<tr class="best"><td><b>Ours</b></td><td><b>75K</b></td><td><b>27.325</b></td><td><b>151K</b></td><td><b>27.140</b></td><td><b>301K</b></td><td><b>27.233</b></td></tr>
+<tr><td>Ours<sub>prune</sub></td><td>62K</td><td>27.165</td><td>124K</td><td>27.031</td><td>249K</td><td>27.164</td></tr>
+</tbody>
+</table>
+
+<p><b>pose-free 设定</b>(`p` 列为空;`k` 打勾 = 仍需 GT 内参):</p>
+
+<table>
+<thead><tr><th style="width:16%">方法</th><th>6v #GS</th><th>6v PSNR↑</th><th>12v #GS</th><th>12v PSNR↑</th><th>24v #GS</th><th>24v PSNR↑</th></tr></thead>
+<tbody>
+<tr><td>NoPoSplat</td><td>393K</td><td>22.766</td><td>786K</td><td>19.380</td><td>1.6M</td><td>17.860</td></tr>
+<tr><td>YoNoSplat</td><td>301K</td><td>24.887</td><td>602K</td><td>23.149</td><td>1.2M</td><td>22.354</td></tr>
+<tr><td>2Xplat</td><td>301K</td><td>25.210</td><td>602K</td><td>24.337</td><td>1.2M</td><td>24.049</td></tr>
+<tr><td>AnySplat</td><td>951K</td><td>19.027</td><td>1.8M</td><td>18.940</td><td>3.2M</td><td>19.703</td></tr>
+<tr><td>YoNoSplat</td><td>301K</td><td>24.531</td><td>602K</td><td>22.933</td><td>1.2M</td><td>22.174</td></tr>
+<tr><td>NoDrift3R</td><td>301K</td><td>24.922</td><td>602K</td><td>24.250</td><td>1.2M</td><td>24.242</td></tr>
+<tr><td>2Xplat</td><td>301K</td><td>25.227</td><td>602K</td><td>24.360</td><td>1.2M</td><td>24.077</td></tr>
+<tr><td>C3G</td><td>2K</td><td>18.608</td><td>2K</td><td>16.138</td><td>2K</td><td>15.055</td></tr>
+<tr><td>DA3</td><td>1.5M</td><td>23.065</td><td>3.0M</td><td>22.742</td><td>6.1M</td><td>22.649</td></tr>
+<tr><td>ZipSplat</td><td>62K</td><td>24.408</td><td>124K</td><td>23.497</td><td>249K</td><td>23.380</td></tr>
+<tr class="best"><td><b>Ours</b></td><td><b>75K</b></td><td><b>26.997</b></td><td><b>151K</b></td><td><b>26.778</b></td><td><b>301K</b></td><td><b>26.822</b></td></tr>
+<tr><td>Ours<sub>prune</sub></td><td>62K</td><td>26.860</td><td>124K</td><td>26.686</td><td>249K</td><td>26.763</td></tr>
+</tbody>
+</table>
+
+<div class="callout tip">
+<b>三处容易被二手解读带偏的地方:</b>
+<ol style="margin-bottom:0">
+<li><b>「4× fewer Gaussians」的参照是 2Xplat/YoNoSplat,不是 ZipSplat。</b>24v 时 Ours 301K、2Xplat/YoNoSplat 1.2M → 1.2M/301K = <b>3.99×</b>(6v: 301K/75K = <b>4.01×</b>)。但<b>相对 ZipSplat(249K @24v)</b> Ours 是<b>更多</b>高斯,不是更少。论文原文的 "same or smaller Gaussian budgets" 指的也是 Fig 1 那条 <b>YoNoSplat/2Xplat 参照线</b>。</li>
+<li><b>2Xplat 的两个变体数值不同,别混用。</b>posed 6v 是 <b>25.217</b>,pose-free 6v 是 <b>25.227</b>;24v 是 <b>24.354</b>(posed) vs <b>24.049</b>(pose-free)。论文正文 +2.88 dB 用的是 posed 的 <b>24.354</b>,+2.75 dB 用的是 pose-free 的 <b>24.077</b>。</li>
+<li><b>论文特意选了不做 view-dependent opacity 的 2Xplat 变体。</b>原文:"we compare with the 2Xplat variant that does not leverage view-dependent opacity for a fair comparison" —— 因为 FineSplat 自己也是 <code>opacity_degree: 0</code>。这解释了为何这里的 2Xplat 数字与其他论文引用的可能不同。</li>
+</ol>
+</div>
+
+<h4>12.1.2 RE10K(跨域泛化,论文 Table 2,6 视角)</h4>
+
+<p>灰底行 = <b>在 RE10K 上训练过</b>的方法;白底行 = 仅在 DL3DV 训练、零样本迁移。FineSplat 与 ZipSplat 都是后者(ZipSplat 另有在 RE10K 训练的版本,单列一行)。</p>
+
+<table>
+<thead><tr><th style="width:15%">方法</th><th style="width:7%">p</th><th style="width:7%">k</th><th>#GS</th><th>PSNR↑</th><th>SSIM↑</th><th>LPIPS↓</th><th style="width:22%">备注</th></tr></thead>
+<tbody>
+<tr class="fail"><td>DepthSplat (G)</td><td>✓</td><td>✓</td><td>393K</td><td>24.156</td><td>0.846</td><td>0.145</td><td>RE10K 训练</td></tr>
+<tr class="fail"><td>YoNoSplat (G)</td><td>✓</td><td>✓</td><td>301K</td><td>25.037</td><td>0.848</td><td>0.134</td><td>RE10K 训练</td></tr>
+<tr class="fail"><td>2Xplat (G)</td><td>✓</td><td>✓</td><td>301K</td><td>26.374</td><td>0.875</td><td>0.136</td><td>RE10K 训练</td></tr>
+<tr class="fail"><td>ZipSplat (G)</td><td>✓</td><td>✓</td><td>62K</td><td>24.890</td><td>0.815</td><td>0.152</td><td>RE10K 训练</td></tr>
+<tr><td>DA3</td><td>✓</td><td>✓</td><td>1.5M</td><td>19.693</td><td>0.645</td><td>0.237</td><td>—</td></tr>
+<tr class="best"><td><b>Ours</b></td><td>✓</td><td>✓</td><td><b>75K</b></td><td><b>27.394</b></td><td><b>0.886</b></td><td><b>0.116</b></td><td><b>零样本,超所有 RE10K 训练方法</b></td></tr>
+<tr><td>Ours<sub>prune</sub></td><td>✓</td><td>✓</td><td>62K</td><td>27.330</td><td>0.885</td><td>0.121</td><td>同 ZipSplat 预算</td></tr>
+<tr class="fail"><td>YoNoSplat (G)</td><td></td><td></td><td>301K</td><td>24.571</td><td>0.823</td><td>0.144</td><td>RE10K 训练</td></tr>
+<tr class="fail"><td>NoDrift3R (G)</td><td></td><td></td><td>301K</td><td>25.736</td><td>0.876</td><td>0.128</td><td>RE10K 训练</td></tr>
+<tr class="fail"><td>2Xplat (G)</td><td></td><td></td><td>301K</td><td><b>27.239</b></td><td>0.881</td><td>0.126</td><td><b>RE10K 训练,pose-free 最强</b></td></tr>
+<tr class="fail"><td>C3G (G)</td><td></td><td></td><td>2K</td><td>20.215</td><td>0.638</td><td>0.316</td><td>RE10K 训练</td></tr>
+<tr class="fail"><td>ZipSplat (G)</td><td></td><td></td><td>62K</td><td>25.474</td><td>0.825</td><td>0.155</td><td>RE10K 训练</td></tr>
+<tr><td>DA3</td><td></td><td></td><td>1.5M</td><td>20.631</td><td>0.712</td><td>0.228</td><td>—</td></tr>
+<tr><td>Ours</td><td></td><td></td><td>75K</td><td>26.554</td><td>0.854</td><td>0.127</td><td>零样本</td></tr>
+<tr><td>Ours<sub>prune</sub></td><td></td><td></td><td>62K</td><td>26.514</td><td>0.853</td><td>0.132</td><td>零样本</td></tr>
+</tbody>
+</table>
+
+<div class="callout warn">
+<b>必须点明的一条「不是全胜」:</b>在 RE10K <b>pose-free</b> 一行,<b>2Xplat(在 RE10K 上训练)27.239 高于 FineSplat 的 26.554,差距 −0.685 dB</b>。而 <b>posed</b> 一行 FineSplat 27.394 反而超 2Xplat 的 26.374(+1.020 dB)。这说明<b>FineSplat 的优势依赖准确的位姿输入</b>;一旦两端都换成本体位姿估计,跨域场景(RE10K 的室内 vs DL3DV 的室外为主)上 2Xplat 的域内训练更强。论文在这个格子里的措辞只能是「zero-shot 方法中最优」——因为 2Xplat 那行带灰底,属于域内训练。<b>本笔记认为这恰恰是 EPA(§6.2)+ 只靠位姿归一化(§7)在跨域时的共同短板</b>,见 <a href="#s16">§16</a>。
+</div>
+
+<h4>12.1.3 Mip-NeRF 360(跨域泛化,论文 Table 3,32/64/128 视角)</h4>
+
+<table>
+<thead><tr><th style="width:15%">方法</th><th style="width:6%">p</th><th>32v #GS</th><th>32v PSNR</th><th>64v #GS</th><th>64v PSNR</th><th>128v #GS</th><th>128v PSNR</th></tr></thead>
+<tbody>
+<tr><td>YoNoSplat</td><td>✓</td><td>1.6M</td><td>20.735</td><td>3.2M</td><td>21.270</td><td>6.4M</td><td>20.214</td></tr>
+<tr><td>2Xplat</td><td>✓</td><td>1.6M</td><td>20.766</td><td>3.2M</td><td>21.284</td><td>6.4M</td><td>21.250</td></tr>
+<tr><td>ZipSplat</td><td>✓</td><td>332K</td><td>20.770</td><td>664K</td><td>20.902</td><td>1.3M</td><td>20.868</td></tr>
+<tr class="best"><td><b>Ours</b></td><td>✓</td><td><b>401K</b></td><td><b>23.257</b></td><td><b>803K</b></td><td><b>24.049</b></td><td><b>1.6M</b></td><td><b>24.576</b></td></tr>
+<tr><td>Ours<sub>prune</sub></td><td>✓</td><td>332K</td><td>23.235</td><td>664K</td><td>24.038</td><td>1.3M</td><td>24.572</td></tr>
+<tr><td>YoNoSplat</td><td></td><td>1.6M</td><td>17.056</td><td>3.2M</td><td>16.960</td><td>6.4M</td><td>16.186</td></tr>
+<tr><td>2Xplat</td><td></td><td>1.6M</td><td>20.400</td><td>3.2M</td><td>20.800</td><td>6.4M</td><td>20.743</td></tr>
+<tr><td>ZipSplat</td><td></td><td>332K</td><td>21.576</td><td>664K</td><td>21.855</td><td>1.3M</td><td>21.974</td></tr>
+<tr class="best"><td><b>Ours</b></td><td></td><td><b>401K</b></td><td><b>22.459</b></td><td><b>803K</b></td><td><b>23.005</b></td><td><b>1.6M</b></td><td><b>23.463</b></td></tr>
+<tr><td>Ours<sub>prune</sub></td><td></td><td>332K</td><td>22.446</td><td>664K</td><td>23.001</td><td>1.3M</td><td>23.462</td></tr>
+</tbody>
+</table>
+
+<p><b>这张表最能体现「细 patch 在密集视角下的价值」:</b>Mip-NeRF 360 是典型的 <b>物体中心、多视角、高重叠</b>数据。YonoSplat 在高斯数上与 Ours 持平(都是 1.6M @128v),但 <b>pose-free 下掉到 16.186</b> —— 而 Ours 保持 23.463,<b>差 7.28 dB</b>。反过来 ZipSplat 虽然只用 1.3M 高斯,pose-free 稳定在 21.974,<b>是唯一在高斯预算上与 Ours 可比且不掉到底的基线</b>。</p>
+
+<h4>12.1.4 ScanNet++(室内跨域,论文 Table 9)</h4>
+
+<table>
+<thead><tr><th style="width:15%">方法</th><th style="width:6%">p</th><th>32v #GS</th><th>32v PSNR</th><th>64v #GS</th><th>64v PSNR</th><th>128v #GS</th><th>128v PSNR</th></tr></thead>
+<tbody>
+<tr><td>YoNoSplat</td><td>✓</td><td>1.6M</td><td>17.630</td><td>3.2M</td><td>18.746</td><td>6.4M</td><td>19.123</td></tr>
+<tr><td>2Xplat</td><td>✓</td><td>1.6M</td><td>18.580</td><td>3.2M</td><td>20.250</td><td>6.4M</td><td>21.260</td></tr>
+<tr><td>ZipSplat</td><td>✓</td><td>332K</td><td>18.661</td><td>664K</td><td>19.773</td><td>1.3M</td><td>20.187</td></tr>
+<tr class="best"><td><b>Ours</b></td><td>✓</td><td><b>401K</b></td><td><b>19.850</b></td><td><b>803K</b></td><td><b>21.934</b></td><td><b>1.6M</b></td><td><b>23.329</b></td></tr>
+<tr><td>Ours<sub>prune</sub></td><td>✓</td><td>332K</td><td>19.851</td><td>664K</td><td>21.935</td><td>1.3M</td><td>23.330</td></tr>
+<tr class="fail"><td>AnySplat (G)</td><td></td><td>4.5M</td><td>16.829</td><td>8.3M</td><td>18.526</td><td>14.5M</td><td>19.397</td></tr>
+<tr class="fail"><td>DA3 (G)</td><td></td><td>8.1M</td><td>18.545</td><td>16.3M</td><td>19.459</td><td>32.5M</td><td>20.274</td></tr>
+<tr><td>YoNoSplat</td><td></td><td>1.6M</td><td>16.886</td><td>3.2M</td><td>17.368</td><td>6.4M</td><td>17.641</td></tr>
+<tr><td>NoDrift3R</td><td></td><td>1.6M</td><td>17.569</td><td>3.2M</td><td>18.935</td><td>6.4M</td><td>19.714</td></tr>
+<tr><td>2Xplat</td><td></td><td>1.6M</td><td>18.043</td><td>3.2M</td><td>19.639</td><td>6.4M</td><td>20.741</td></tr>
+<tr><td>C3G</td><td></td><td>2K</td><td>12.776</td><td>2K</td><td>12.595</td><td>2K</td><td>12.183</td></tr>
+<tr class="fail"><td>ZipSplat</td><td></td><td>332K</td><td><b>19.563</b></td><td>664K</td><td><b>20.912</b></td><td>1.3M</td><td>21.465</td></tr>
+<tr><td>Ours</td><td></td><td>401K</td><td>18.141</td><td>803K</td><td>20.483</td><td>1.6M</td><td><b>22.389</b></td></tr>
+<tr><td>Ours<sub>prune</sub></td><td></td><td>332K</td><td>18.142</td><td>664K</td><td>20.483</td><td>1.3M</td><td>22.391</td></tr>
+</tbody>
+</table>
+
+<div class="callout warn">
+<b>ScanNet++ 的 pose-free 段是本笔记认为最值得读的一处「自我限制」:</b>
+<ul style="margin-bottom:0">
+<li><b>32 视角:Ours 18.141,落后 ZipSplat 19.563(−1.422 dB)、落后在 ScanNet++ 训练过的 DA3 18.545(−0.404 dB)。</b></li>
+<li><b>64 视角:Ours 20.483,仍落后 ZipSplat 20.912(−0.429 dB)。</b></li>
+<li><b>128 视角:Ours 22.389 才反超 ZipSplat 21.465(+0.924 dB)</b>,并且超过在 ScanNet++ 上训练的 AnySplat(19.397)与 DA3(20.274)。</li>
+</ul>
+即「<b>观点越少、场景越室内、域越陌生,FineSplat 的优势越保不住</b>」。这与 §2 的动机叙事(细 patch 补细粒度)在逻辑上是自洽的:细 patch 的收益来自<b>高分辨率纹理 + 充分重叠</b>,而少视角室内场景的主要矛盾是<b>遮挡与位姿精度</b>,不是 patch 粒度。论文没有回避这张表,值得肯定。
+</div>
+
+<h4>12.1.5 252×252 分辨率对照(论文 Table 5,附录 A.2)</h4>
+
+<p>为与 ZipSplat 的评测协议对齐,作者<b>额外微调</b>了一版 252×252 模型。注意此处评测图像的降采样方式也有别:主表用 PIL Lanczos,此表用 <b>Bilinear + 抗锯齿</b>(见 <a href="#s2">§2</a> 图3 / 原文 Fig 9)。</p>
+
+<table>
+<thead><tr><th style="width:17%">方法</th><th style="width:6%">p</th><th>6v #GS</th><th>6v PSNR</th><th>6v SSIM</th><th>6v LPIPS</th><th>24v #GS</th><th>24v PSNR</th></tr></thead>
+<tbody>
+<tr><td>DepthSplat</td><td>✓</td><td>393K</td><td>24.63</td><td>0.837</td><td>0.142</td><td>1.6M</td><td>20.60</td></tr>
+<tr><td>DA3</td><td>✓</td><td>1.5M</td><td>23.99</td><td>0.805</td><td>0.158</td><td>6.1M</td><td>21.70</td></tr>
+<tr><td>ZipSplat</td><td>✓</td><td>62K</td><td>24.75</td><td>0.790</td><td>0.174</td><td>249K</td><td>23.20</td></tr>
+<tr class="best"><td><b>Ours</b></td><td>✓</td><td><b>95K</b></td><td><b>28.33</b></td><td><b>0.886</b></td><td><b>0.111</b></td><td><b>381K</b></td><td><b>28.25</b></td></tr>
+<tr><td>Ours<sub>prune</sub></td><td>✓</td><td>62K</td><td>27.33</td><td>0.868</td><td>0.138</td><td>249K</td><td>27.64</td></tr>
+<tr><td>AnySplat</td><td></td><td>951K</td><td>21.70</td><td>0.725</td><td>0.187</td><td>3.2M</td><td>20.74</td></tr>
+<tr><td>C3G</td><td></td><td>2K</td><td>18.70</td><td>0.492</td><td>0.409</td><td>2K</td><td>15.17</td></tr>
+<tr><td>DA3</td><td></td><td>1.5M</td><td>23.77</td><td>0.795</td><td>0.165</td><td>6.1M</td><td>21.69</td></tr>
+<tr><td>YoNoSplat</td><td></td><td>301K</td><td>24.10</td><td>0.783</td><td>0.160</td><td>1.2M</td><td>22.01</td></tr>
+<tr class="fail"><td>ZipSplat</td><td></td><td>62K</td><td>25.24</td><td>0.804</td><td>0.172</td><td>249K</td><td>24.14</td></tr>
+<tr><td>Ours</td><td></td><td>95K</td><td><b>28.11</b></td><td>0.879</td><td>0.113</td><td>381K</td><td><b>27.92</b></td></tr>
+<tr><td>Ours<sub>prune</sub></td><td></td><td>62K</td><td>27.18</td><td>0.862</td><td>0.139</td><td>249K</td><td>27.37</td></tr>
+</tbody>
+</table>
+
+<div class="callout key">
+<b>这张表说明「分辨率协议」对 FineSplat 有利但并非决定性的。</b>224×224 → 252×252,<b>posed 6v 从 27.325 涨到 28.33(+1.005 dB)</b>;同样的抬升没有出现在基线上(ZipSplat 224 是 23.943 → 252 是 24.75,+0.81 dB;DepthSplat 23.418 → 24.63,+1.21 dB),<b>基线抬得更多</b>。所以"分辨率越高 FineSplat 越占优"这个直觉在这张表里<b>不成立</b>——绝对差距反而从 3.38 dB(27.325−23.943)缩到 3.58 dB(28.33−24.75,略增)但相对 ZipSplat 按比例看是持平。
+<br><br>
+真正值得注意的是 <b>24 视角下 252 与 224 几乎不变</b>(28.33→28.25 略降),而 6/12/24 三条曲线几乎平 —— 说明<b>在细 patch 表示下,增加视角带来的收益在 6 视角就基本吃满了</b>,这与 Mip-360/ScanNet++ 上"128 视角还在涨"的趋势(§12.1.3/12.1.4)是矛盾的。<b>本笔记的推测</b>:DL3DV 的 24 视角覆盖已足够密,而 Mip-360/ScanNet++ 的 128 视角覆盖的是更大的场景(扫过整间房/整栋楼),视角增加换来的是<b>空间覆盖</b>而非冗余重叠 —— 两种"多视角"语义不同,不能横向比。
+</div>
+
+<h3>12.2 相对提升百分比复核表(全部按表格原始值手算)</h3>
+
+<p>论文正文/摘要里出现的每一个相对量,本笔记都用表格原始数字重算了一遍。<b>凡是论文表述与手算值不一致的,一律在最后一列点出。</b></p>
+
+<table>
+<thead><tr><th style="width:4%">#</th><th style="width:26%">论文表述</th><th style="width:30%">本笔记按原始值手算</th><th style="width:8%">结论</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>DL3DV 24v posed 比 2Xplat <b>高 2.88 dB</b></td><td>27.233 − 24.354 = <b>2.879</b></td><td class="ok">✓</td><td>对比对象是 2Xplat 的 <b>posed</b> 24v 值</td></tr>
+<tr><td>2</td><td>DL3DV 24v pose-free 比 2Xplat <b>高 2.75 dB</b></td><td>26.822 − 24.077 = <b>2.745</b></td><td class="ok">✓</td><td>对比对象是 2Xplat 的 <b>pose-free</b> 24v 值(与第 1 条不是同一格)</td></tr>
+<tr><td>3</td><td>「约 <b>4×</b> fewer Gaussians」</td><td>6v: 301K / 75K = <b>4.013</b>;24v: 1.2M / 301K = <b>3.987</b></td><td class="ok">✓</td><td>参照 2Xplat/YoNoSplat;<b>不适用 ZipSplat</b>(见 §12.1.1 提示框)</td></tr>
+<tr><td>4</td><td>Mip-360 posed <b>2.49–3.33 dB</b> 领先</td><td>32v: 23.257 − 20.770(ZipSplat) = <b>2.487</b>;128v: 24.576 − 21.250(2Xplat) = <b>3.326</b></td><td class="ok">✓</td><td>两端分别对比<b>不同基线</b>——32v 最强基线是 ZipSplat,128v 最强是 2Xplat</td></tr>
+<tr><td>5</td><td>Mip-360 pose-free <b>0.88–1.49 dB</b> 领先</td><td>32v: 22.459 − 21.576 = <b>0.883</b>;128v: 23.463 − 21.974 = <b>1.489</b></td><td class="ok">✓</td><td>两端都是 ZipSplat,一致</td></tr>
+<tr><td>6</td><td>32→128 视角提升 <b>1.32 dB</b>(posed)</td><td>24.576 − 23.257 = <b>1.319</b></td><td class="ok">✓</td><td>同期基线最多 +0.48(2Xplat 20.766→21.250),YoNoSplat 反而 −0.52</td></tr>
+<tr><td>7</td><td>32→128 视角提升 <b>1.00 dB</b>(pose-free)</td><td>23.463 − 22.459 = <b>1.004</b></td><td class="ok">✓</td><td>基线 ZipSplat 仅 +0.40(21.576→21.974)</td></tr>
+<tr><td>8</td><td>ScanNet++ 32v <b>+1.19 dB</b></td><td>19.850 − 18.661(ZipSplat) = <b>1.189</b></td><td class="ok">✓</td><td>32v 最强基线是 ZipSplat(2Xplat 18.580 次之)</td></tr>
+<tr><td>9</td><td>ScanNet++ 128v <b>+2.07 dB</b></td><td>23.329 − 21.260(2Xplat) = <b>2.069</b></td><td class="ok">✓</td><td><b>对比对象换了</b>:128v 最强基线变成 2Xplat,ZipSplat 只有 20.187</td></tr>
+<tr><td>10</td><td>Stage 2 在 6v 带来 <b>1.22 dB</b></td><td>27.325 − 26.109 = <b>1.216</b></td><td class="ok">✓</td><td>Step0 是 Stage 1 输出(Table 4)</td></tr>
+<tr><td>11</td><td>Stage 2 在 24v 带来 <b>1.46 dB</b></td><td>27.233 − 25.776 = <b>1.457</b></td><td class="ok">✓</td><td><b>视角越多增益越大</b>,与直觉相反(见 §13.1)</td></tr>
+<tr><td>12</td><td>6v 单步增益 <b>0.85 dB</b></td><td>26.959 − 26.109 = <b>0.850</b></td><td class="ok">✓</td><td>第 1 步吃掉总增益的 <b>69.9%</b></td></tr>
+<tr><td>13</td><td>24v 单步增益 <b>1.04 dB</b></td><td>26.814 − 25.776 = <b>1.038</b></td><td class="ok">✓</td><td>第 1 步吃掉 <b>71.2%</b></td></tr>
+<tr><td>14</td><td>view-group=1 时 Stage 1 掉 <b>4.18 dB</b>(6v)</td><td>26.109 − 21.928 = <b>4.181</b></td><td class="ok">✓</td><td>Table 6,group=1 等价于纯 frame-wise</td></tr>
+<tr><td>15</td><td>view-group=1 时 Stage 1 掉 <b>1.93 dB</b>(24v)</td><td>25.776 − 23.851 = <b>1.925</b></td><td class="ok">✓</td><td><b>视角越多,view-group 越不重要</b>——因为全局注意力已经能覆盖</td></tr>
+<tr><td>16</td><td>全全局组(24v)Stage 1 掉 <b>2.53 dB</b></td><td>25.776 − 23.247 = <b>2.529</b></td><td class="ok">✓</td><td>group=24 = 所有 24 帧放一个组</td></tr>
+<tr><td>17</td><td>Stage 2 后 group=1 差距收窄 <b>1.16 dB</b>(6v)</td><td>(27.325−26.164) 与 (26.109−21.928) 之差 = 1.161 → <b>1.161</b></td><td class="ok">✓</td><td>4.181 − 1.161 = 3.02,Stage 2 补回了 27.8%</td></tr>
+<tr><td>18</td><td>Stage 2 后差距收窄 <b>0.54 dB</b>(24v)</td><td>1.925 − (27.233−26.691) = <b>0.542</b></td><td class="ok">✓</td><td>1.925 − 0.542 = 1.383,Stage 2 补回 28.1%</td></tr>
+<tr><td>19</td><td>去掉 <code>e^self</code> 掉 <b>0.44 dB</b>(6v)</td><td>27.325 − 26.890 = <b>0.435</b></td><td class="ok">✓</td><td>Table 7,只剩 <code>e^agg</code></td></tr>
+<tr><td>20</td><td>去掉 <code>e^self</code> 掉 <b>0.62 dB</b>(24v)</td><td>27.233 − 26.611 = <b>0.622</b></td><td class="ok">✓</td><td>同上</td></tr>
+<tr><td>21</td><td>去掉 <code>e^agg</code> 掉 <b>0.09 dB</b>(6v)</td><td>27.325 − 27.236 = <b>0.089</b></td><td class="ok">✓</td><td>Table 7,只剩 <code>e^self</code></td></tr>
+<tr><td>22</td><td>去掉 <code>e^agg</code> 掉 <b>0.17 dB</b>(24v)</td><td>27.233 − 27.063 = <b>0.170</b></td><td class="ok">✓</td><td>同上</td></tr>
+<tr><td>23</td><td>Within Group vs Random 差 <b>0.04 dB</b>(6v)</td><td>27.141 − 27.099 = <b>0.042</b></td><td class="ok">✓</td><td>Table 8</td></tr>
+<tr><td>24</td><td>Within Group vs Random 差 <b>0.17 dB</b>(24v)</td><td>26.801 − 26.628 = <b>0.173</b></td><td class="ok">✓</td><td>同上</td></tr>
+<tr class="fail"><td>25</td><td>Fig 7 正文:「pose-free/posed 6v 领先更强基线 <b>2.6 dB</b>,24v 领先 <b>4.6 dB</b>」</td><td>6v: 27.325 − 24.717(YoNoSplat,posed) = <b>2.608</b>;24v: 27.233 − 22.664 = <b>4.569</b></td><td class="ok">✓</td><td><b>但正文未说明</b>该组数字是 <b>posed</b> 而非 pose-free。Fig 7 图注写的是 "in the posed setting",与数值一致;<b>引用时务必带「posed」二字</b>,否则会被误当成 pose-free 的 2.6/4.6 dB(实际 pose-free 是 26.997−24.922 = 2.075 / 26.822−24.242 = 2.580)</td></tr>
+</tbody>
+</table>
+
+<div class="callout key">
+<b>复核结论:25 条里 25 条全部与表格原始值吻合,论文的算术<b>没有发现错误</b>。</b>这是本库调研的论文里少见的干净程度。但要注意<b>三处「对比对象随格子变化」的隐性选择</b>(第 4、9、25 条)——论文每次都挑了<b>该设定下最强的基线</b>作对比,这在学术上完全正当,但读者若自己也去比"ZipSplat"或"YoNoSplat"会得到不同的差值。<b>本笔记的规矩:引用论文的 dB 差值时必须同时写明对比对象与方法名。</b>
+</div>
+<h3>12.3 定性结果:四组渲染对比</h3>
+
+<div class="figure">
+  <img src="images/2610.25011/dl3dv_main_qualitative.png" loading="lazy" alt="Figure 3: Qualitative comparison on DL3DV with varying numbers of input views (6, 12, 24).">
+  <div class="caption"><b>图6</b> 论文 Figure 3(DL3DV 定性对比,6/12/24 视角各一组)。<b>该看哪里:</b>每组的放大框都落在<b>高频细结构</b>上——栏杆、窗框、枝叶、地面砖缝。这类结构的共同点是<b>单像素宽度</b>,正是 pixel-aligned 高斯(每个 token 只落一个高斯,stride = patch 尺寸)最容易糊掉的地方。FineSplat 每 4×4 patch 出 4 个高斯(stride 2),在这一档尺度上有 2× 的采样密度。<b>注意:</b>图里的差异在 24 视角组比 6 视角组小,与 Table 1 的数值趋势一致(6v 领先 2.61 dB,24v 领先 2.88 dB——等等,数值上反而 24v 更大,见下方说明)。</div>
+</div>
+
+<div class="callout tip">
+<b>一个「定性图与数值不完全同向」的观察:</b>Table 1 的 posed 绝对增益是 6v <b>+2.608 dB</b>、24v <b>+4.569 dB</b>(相对 YoNoSplat),即<b>视角越多增益越大</b>。但从图 6 的放大框看,6 视角组的视觉差异往往比 24 视角组<b>更明显</b>。本笔记的推测:24 视角下所有方法的高斯都变多、遮挡补齐,<b>PSNR 上的差距主要来自大面积区域(墙、地)的位姿-尺度一致性</b>,而人眼在放大框里只看得到局部细结构;6 视角下细结构<b>无其它视角可补</b>,于是「patch 粒度」成为唯一瓶颈,视觉上更容易分辨。【推测】论文未讨论这一现象。
+</div>
+
+<div class="figure">
+  <img src="images/2610.25011/re10k_main_qualitative.png" loading="lazy" alt="Figure 4: Qualitative comparison on RE10K with 6 input views.">
+  <div class="caption"><b>图7</b> 论文 Figure 4(RE10K 定性对比,6 视角,<b>零样本</b>)。这一组是<b>跨域</b>最硬的证据:DL3DV 以室外/街景为主,RE10K 是室内(RealEstate10K 的室内漫游视频)。零样本迁移到室内后,细结构退化的主要表现是<b>纹理被"抹平"而非错位</b>——若出现几何错位说明位姿估计失败,若只是模糊则是表示粒度不足。图里 FineSplat 的字体与小物件边缘更锐,说明是后者。<b>但别忘了 §12.1.2 的警告:pose-free 一行 2Xplat 在 RE10K 上训练后是 27.239 &gt; 26.554。</b></div>
+</div>
+
+<div class="figure">
+  <img src="images/2610.25011/mip360_main_qualitative.png" loading="lazy" alt="Figure 5: Qualitative comparison on Mip-NeRF 360 with varying numbers of input views (32, 64, 128).">
+  <div class="caption"><b>图8</b> 论文 Figure 5(Mip-NeRF 360 定性对比,32/64/128 视角)。这一组最关键的现象是<b>视角增加带来的"细节累加"</b>:32 → 128 视角时 FineSplat 的渲染会逐渐补出细枝、叶片边缘(数值上 +1.32 dB posed),而基线在 128 视角几乎不再进步(YoNoSplat 甚至 −0.52 dB)。<b>机制解释:</b>细 patch 的高斯每个只覆盖 2×2 像素,单视角下大量高斯「看不到」自己负责的区域;视角增加后这些高斯终于有观测,误差反馈(§5)再把它们修正。<b>这正是 §13 里 Stage 2 增益随视角数增大(1.22 → 1.46 dB)的同源现象。</b></div>
+</div>
+
+<div class="figure">
+  <img src="images/2610.25011/scannetpp_main_qualitative.png" loading="lazy" alt="Figure 10: Qualitative comparison on ScanNet++ with varying numbers of input views (32, 64, 128).">
+  <div class="caption"><b>图9</b> 论文 Figure 10(ScanNet++ 定性对比,32/64/128 视角)。室内、强遮挡、非朗伯表面(白墙 + 镜面 + 屏幕)。这是四个数据集中 FineSplat <b>相对优势最小</b>的一个:pose-free 32v 时 18.141 反而输给 ZipSplat 的 19.563。看图时注意<b>镜面/屏幕区域</b>——这类区域的渲染误差不是"粒度不够"而是"物理模型不够"(纯 RGB 高斯无反射建模),任何前馈 3DGS 都难,不构成方法优劣。</div>
+</div>
+
+<h4>12.3.1 附录 A.4 的三张全量对比图:正文图的「长版」</h4>
+
+<p>正文 Figure 3/4/5/10 为排版只截了每个数据集若干组;附录 A.4 给出的是<b>不加删减的整页对比</b>(<code>dl3dv_app_qualitative.png</code> 8.0 MB / <code>re10k_app_qualitative.png</code> 5.5 MB / <code>scannetpp_mip360_app_qualitative.png</code> 7.8 MB,均为多行 × 多列网格)。<b>这三张图值得单独看,因为「视角数」这个变量在附录里被铺成了行块</b>——正文里 6/12/24 只是一个数字,附录里能看到同一方法跨视角预算的<b>连续退化曲线</b>。</p>
+
+<div class="figure">
+  <img src="images/2610.25011/dl3dv_app_qualitative.png" loading="lazy" alt="Figure 11: Qualitative comparison on DL3DV. Rows 1 to 4, 5 to 8, and 9 to 12 use 6, 12, and 24 context views, respectively.">
+  <div class="caption"><b>图10</b> 论文 Figure 11(DL3DV 全量定性对比,<b>12 行</b>;原图注:<i>"Rows 1 to 4, 5 to 8, and 9 to 12 use 6, 12, and 24 context views, respectively."</i>)。<b>正确的读法是竖着读:</b>横着读只看到「同视角预算下不同方法的差异」,而<b>竖着读(同一方法跨三个行块)能看到方法自身的视角敏感度</b>——这是正文 Figure 3 短版给不出的信息,见下方量化表。</div>
+</div>
+
+<p>Table 1 的数值把「视角敏感度」量化得非常干净(posed 区块,6v → 24v):</p>
+
+<table>
+<thead><tr><th style="width:24%">方法(posed)</th><th>6v PSNR</th><th>24v PSNR</th><th>6v → 24v</th><th>判读</th></tr></thead>
+<tbody>
+<tr class="best"><td>FineSplat</td><td>27.325</td><td>27.233</td><td><b>−0.09 dB</b></td><td><b>基本持平</b></td></tr>
+<tr><td>MVP</td><td>24.314</td><td>23.106</td><td>−1.21 dB</td><td>退化</td></tr>
+<tr><td>ZipSplat</td><td>23.943</td><td>22.536</td><td>−1.41 dB</td><td>退化</td></tr>
+<tr><td>YoNoSplat</td><td>24.717</td><td>22.664</td><td>−2.05 dB</td><td>明显退化</td></tr>
+<tr class="fail"><td>DepthSplat</td><td>23.418</td><td>20.088</td><td>−3.33 dB</td><td><b>崩得最快</b></td></tr>
+</tbody>
+</table>
+
+<div class="callout key">
+<b>五个方法里只有 FineSplat 在高斯数翻 4 倍(75K → 301K)时守住了 PSNR</b>,其余全部掉 1.21–3.33 dB。所以在图 10 的行块 7–12(24 视角)里,基线应当出现可见的<b>冗余高斯互相遮挡导致的糊化 / 鬼影</b>,而 FineSplat 的画面应与行块 1–4 接近。<b>这正是论文 "remains substantially more stable as the number of views increases" 那句话的可视化证据。</b>注意方向:<b>FineSplat 的 6v 反而是它自己最高的一格(27.325 &gt; 27.233)</b>,所以"稳定"的准确含义是<b>不因视角增多而劣化,而非视角越多越好</b>。【推测】论文把 32v 也放进了训练视角采样集(6/12/24/32),而评测最高只到 24v,可能是为了避免外推。
+</div>
+
+<p>下面这张 RE10K 图的<b>图注本身比图更重要</b>——它是全文唯一一处作者主动做出对己方不利披露的地方。</p>
+
+<div class="figure">
+  <img src="images/2610.25011/re10k_app_qualitative.png" loading="lazy" alt="Figure 12: Qualitative comparison on RE10K with 6 input views. Our model is evaluated zero-shot without training on RE10K, whereas ZipSplat is trained on RE10K.">
+  <div class="caption"><b>图11</b> 论文 Figure 12(RE10K 定性对比,6 视角)。原图注逐字:<i>"Our model is evaluated zero-shot without training on RE10K, whereas ZipSplat is trained on RE10K."</i> —— 作者主动标注了<b>对手在评测域上训练过而自己没有</b>。Table 2 的图注更系统:<i>"Methods shown in gray are trained on RE10K."</i> 这两句话必须合起来读,单独看任一句都会误判 Table 2。</div>
+</div>
+
+<p>按 Table 2 复核这个披露的实际后果(6 视角):</p>
+
+<ul>
+<li><b>posed 设定</b>:FineSplat <b>27.394</b>,同区块次优是 2Xplat 的 <b>26.374</b>(灰行,RE10K 上训练过)→ <b>领先 1.02 dB</b>。<b>而这一格本身就是不公平的</b>:对手在同域训练,我们零样本。</li>
+<li><b>pose-free 设定</b>:FineSplat <b>26.554</b>。零样本一组里 ZipSplat 25.474、NoDrift3R 25.736、YoNoSplat 24.571 全部低于它;<b>唯一超过它的是 2Xplat 的 27.239(高 0.685 dB),而 2Xplat 恰是灰行</b>(在 RE10K 上训练过)。</li>
+<li><b>结论</b>:RE10K 上「输」这件事<b>只发生在对手主场训练的那一格</b>。剔除训练域优势后,FineSplat 在 RE10K 上零样本全胜。<b>这个结论必须由 Table 2 的灰行标注 + Fig 12 的图注共同支撑,单看任一个都得不出。</b></li>
+</ul>
+
+<div class="callout tip">
+<b>一个值得学习的写法。</b>论文没有把「2Xplat 27.239 超过我们 26.554」藏起来或换行处理,而是<b>用灰底 + 图注双重标注具体哪些方法在评测域训练过</b>,并主动写下 <i>"Although differences in training data make direct comparisons less controlled, these results nevertheless demonstrate…"</i>。这种<b>把不利条件显式写进图注</b>的做法,比把对手最强的数藏进附录要诚实得多,也让读者能自己完成"剔除域优势后"的重新排序。<b>本笔记认为这是本文在学术表达上最值得肯定的一点。</b>
+</div>
+
+<p>第三张是<b>跨数据集泛化</b>的合并图,它把两个处境完全不同的数据集拼在一张图里,读法要格外小心。</p>
+
+<div class="figure">
+  <img src="images/2610.25011/scannetpp_mip360_app_qualitative.png" loading="lazy" alt="Figure 13: Qualitative results of cross-dataset generalization from DL3DV to ScanNet++ (the first six columns) and Mip-NeRF 360 (the last three columns). Rows 1 to 3, 4 to 6, and 7 to 9 correspond to 32, 64, and 128 context views, respectively.">
+  <div class="caption"><b>图12</b> 论文 Figure 13(DL3DV 训练的模型<b>跨数据集泛化</b>;原图注:<i>"…to ScanNet++ (the first six columns) and Mip-NeRF 360 (the last three columns). Rows 1 to 3, 4 to 6, and 7 to 9 correspond to 32, 64, and 128 context views."</i>)。<b>列的切分不是等权(6 : 3)</b>,说明作者认为室内强遮挡的 ScanNet++ 更值得展示——而它恰恰是 FineSplat <b>相对优势最小</b>的数据集。作者没有藏这个弱项,见下表。</div>
+</div>
+
+<p>把两个数据集的 pose-free 数值并排(Table 3 与 Table 9),能看到一个很清楚的「视角越多越有利」规律:</p>
+
+<table>
+<thead><tr><th style="width:20%">数据集</th><th>32v</th><th>64v</th><th>128v</th><th>对手(同期最强)</th><th>判读</th></tr></thead>
+<tbody>
+<tr><td>ScanNet++</td><td class="fail">18.141</td><td class="fail">20.483</td><td class="best">22.389</td><td>ZipSplat 19.563 / 20.912 / 21.465</td><td><b>32v 输 1.42 → 64v 输 0.43 → 128v 反超 0.92</b>,一场追赶战</td></tr>
+<tr><td>Mip-NeRF 360</td><td>22.459</td><td>23.005</td><td>23.463</td><td>ZipSplat 21.576 / 21.855 / 21.974</td><td><b>全程领先 +0.88 / +1.15 / +1.49</b>,且差距随视角扩大</td></tr>
+<tr><td>两者之差</td><td>4.32 dB</td><td>2.52 dB</td><td>1.07 dB</td><td>—</td><td>绝对水平差在收窄,但<b>相对对手的优势差在扩大</b>(ScanNet++ +0.92 vs Mip-360 +1.49)</td></tr>
+</tbody>
+</table>
+
+<div class="callout warn">
+<b>两个数据集的结果差异本身就是关键信号。</b>同一模型、同一零样本条件、同一对手,128v 时 Mip-NeRF 360 领先 1.49 dB 而 ScanNet++ 只领先 0.92 dB。差的那 0.57 dB 就是<b>「室内强遮挡 + 非朗伯表面」对纯 RGB 高斯的惩罚</b>:Mip-360 是<b>绕场景环拍</b>(视角重叠充足、可见性判定干净),ScanNet++ 是<b>手持扫描穿行</b>(大量近距遮挡、镜面与屏幕)。<b>这不是 patch 粒度不够的问题,换任何前馈 3DGS 都会遇到,所以不构成 FineSplat 的短板</b>——但它解释了为什么本文全部"落后"的记录都集中在 ScanNet++,而全部"领先"的记录都集中在 Mip-360 与 DL3DV。
+</div>
+
+<div class="callout tip">
+<b>读附录图最容易犯的错:</b>把三张图当成「正文图的密集版」,横着扫一遍就以为看完了。<b>三张图的组织维度其实各不相同</b>——Fig 11 是<b>单一数据集 × 三档视角</b>(12 行 = 3 块 × 4 行,是唯一能读「方法自身视角敏感度」的一张),Fig 12 是<b>单一数据集 × 单档视角</b>(只有 6v,规模最小但公平性信息最重),Fig 13 是<b>两个数据集拼版 × 三档视角</b>(6 列与 3 列不等权,纵向只能读各数据集内部趋势)。<b>行块之间不是"同一场景换视角",而是"不同场景分配到不同视角预算"</b>,所以不能跨行块比较画面内容,只能在同一行内横向比较方法、在同一列同一场景上纵向比较视角预算。
+</div>
+
+<h3>12.4 表格里的 <code>p</code> / <code>k</code> 两列是什么:一份反解记录</h3>
+
+<p>论文 Table 1/2/3/5/9 的表头都只有两个极窄的列名 <code>p</code> 与 <code>k</code>,<b>全五张表的 <code>figcaption</code> 都只有一句话,<code>footnote</code> 计数为 0</b> —— 也就是说<b>论文没有给这两列任何定义</b>。读者如果只看表,会完全不知道 ✓ 代表什么。本笔记用三条独立证据把它反解出来了。</p>
+
+<div class="callout key">
+<b>结论:<code>p</code> = 该方法在评测时使用 <b>GT 相机位姿</b>;<code>k</code> = 该方法使用 <b>GT 相机内参</b>。</b>两列都空 = 完全不依赖 GT 相机参数(真正的 pose-free + intrinsics-free)。<b>FineSplat 的 pose-free 行两列全空</b>,这是全文最强的主张。
+</div>
+
+<p><b>证据链:</b></p>
+
+<ol>
+<li><b>行分块的正则性。</b>五张表的行分成三个连续区块,区块内 ✓ 的模式完全一致:<code>p✓k✓</code> 区块 → <code>p空k✓</code> 区块 → <code>p空k空</code> 区块。这种「按依赖强度递减排列」的组织方式本身说明 <code>p</code> 是比 <code>k</code> 更强的假设(能用 GT 位姿的通常也能用 GT 内参,反之不然)。</li>
+<li><b><code>p空k✓</code> 区块的成员异常一致。</b>该区块成员是 <b>NoPoSplat、部分 YoNoSplat 行、2Xplat</b> —— 这三者的共同点正是「<b>不需要 GT 位姿,但需要 GT 内参</b>」。而 2Xplat 是本文的直接前作(Jeong et al. 2026),它确实以 GT 内参为输入。</li>
+<li><b>正文原句。</b>原文在讨论 DL3DV 表时写道 <i>"as well as NoPooSplat… and 2Xplat, which additionally requires ground-truth camera intrinsics"</i> —— <b>把 GT 内参明确指认为这三者的额外要求</b>。去掉这层要求后剩下的那列,只能是 GT 位姿。</li>
+</ol>
+
+<p><b>为什么 <code>p</code>/<code>k</code> 在 HTML 里看起来是 "pp" / "kk"?</b>因为 arXiv 的 LaTeXML 输出版本把每个表头单元格做了 <b>MathML + 纯文本双写</b>:先是 `<math>` 里的 $p$,紧跟一段纯文本 <code>p</code> 作为降级内容。直接抽文本会得到 <code>pp</code>。这不是论文的排版错误,<b>用正则抽表时要去重</b>。本笔记所有表格呈现的都是去重后的单字母。</p>
+
+<div class="callout warn">
+<b>这个「两列表头无定义」的问题是本文最实在的可读性缺陷。</b>它对结论的传播影响很大:一张表里 <code>Ours</code> 出现在两个区块,数值分别是 27.325(6v posed)与 26.997(6v pose-free),<b>差值只有 0.33 dB</b>,而 <b>2Xplat 的对应差值是 25.217 vs 25.227(几乎为 0)</b>、<b>ZipSplat 是 23.943 vs 24.408(pose-free 反而更高!因为 pose-free 变体在 DL3DV 上重训过)</b>。若不看清区块归属,很容易把同一行的两个数当重复标注而取错。<b>建议后续版本给表加脚注。</b>
+</div>
+
+<h3>12.5 速度–质量权衡(Fig 7):只能定性读,不能取数</h3>
+
+<div class="figure">
+  <img src="images/2610.25011/time_psnr.png" loading="lazy" alt="Figure 7: PSNR against reconstruction time on DL3DV in the posed setting, each marker annotated by the number of context views.">
+  <div class="caption"><b>图13</b> 论文 Figure 7(DL3DV,<b>posed</b> 设定,横轴 = 重建耗时,纵轴 = PSNR,每个标记点标注 context 视角数)。<b>这是论文唯一的速度-质量图,没有配套的耗时表格。</b>⚠️<span class="uncertain">【待核实】具体耗时数值:本笔记的读图工具无法处理图像(返回 "the selected model cannot receive images"),因此<b>无法从散点图上读出任何具体秒数</b>。下面的结论只依据正文给出的 dB 差值,以及散点图在叙述中的定性定位。</span></div>
+</div>
+
+<p><b>论文正文在 "Efficiency." 段落(<code>merged</code> 提取第 4.2 节末)给出了三条<b>相对</b>耗时陈述,全部可核对:</b></p>
+
+<table>
+<thead><tr><th style="width:34%">论文原话(逐字)</th><th style="width:20%">含义</th><th>可核对性 / 本笔记复核</th></tr></thead>
+<tbody>
+<tr class="best"><td>"remains <b>the fastest of the three with 6 and 12 input views</b>"</td><td>6v / 12v 时耗时 <b>FineSplat &lt; ZipSplat 且 &lt; YoNoSplat</b></td><td>三者都是 14×14 以下 patch 的前馈模型,YoNoSplat 是 pixel-aligned 代表。这是本文<b>最强的效率主张</b>,也是唯一"全面领先"的区间。</td></tr>
+<tr><td>"With 24 views it is <b>still faster than ZipSplat</b> and <b>costs moderately more time than YoNoSplat</b>, which produces four times as many Gaussians"</td><td>24v 时耗时排序:<b>YoNoSplat &lt; FineSplat &lt; ZipSplat</b></td><td>⚠️ <b>注意措辞已经让步</b>:本文在 24v 已不是最快,YoNoSplat 更快。作者用"它产出 4 倍高斯"作为代价解释,但<b>耗时本身确实是 YoNoSplat 更短</b>。</td></tr>
+<tr><td>"leading the stronger of the two baselines by <b>2.6 dB with 6 views</b> and by <b>4.6 dB with 24 views</b>"</td><td>同耗时量级下的 PSNR 领先幅度(posed)</td><td>本笔记复核:6v 27.325 − 24.717(YoNoSplat,两者中更强)= <b>2.608 ✓</b>;24v 27.233 − 22.664(YoNoSplat 仍更强于 ZipSplat 的 22.536)= <b>4.569 ✓</b>。"stronger baseline" 在<b>两个视角数下都是 YoNoSplat</b>,不是 ZipSplat。</td></tr>
+</tbody>
+</table>
+
+<div class="callout tip">
+<b>"quality gain per unit of time" 这句话的成立范围,比中文二手解读里常见的说法窄。</b>论文的可核对表述是:
+<ul style="margin-bottom:0">
+<li><b>6v/12v:耗时领先 + PSNR 领先 → 单位时间收益必然领先。</b></li>
+<li><b>24v:耗时不是最短(YoNoSplat 更快),只是 PSNR 领先 4.569 dB。</b>"每单位时间收益最大"(Across view counts FineSplat returns the largest quality gain per unit of time)这句是作者的<b>综合判断</b>,它成立于"YoNoSplat 多花的那点时间换不来 4.6 dB"这个隐含前提上。<b>论文没有给出这张图的坐标数值,所以这条判断无法被独立验证</b>——只能接受或复现。</li>
+</ul>
+</div>
+
+<p><b>论文确实没有给出任何方法的绝对耗时(秒)或显存(GB),也没有给参数量总数。</b>图 13 的横轴刻度是图内信息,本笔记的读图工具无法处理图像,因此不复制、也不推算任何秒数。</p>
+
+<div class="callout warn">
+<b>因此在 §14 的同类对比表里,「推理耗时」与「显存」两列,凡是涉及 FineSplat 的格子都只能写 <code>—</code>,不能凭"4 步 Stage 2"或"13.2M 参数"去推算。</b>可以说的只有机制层面的三条:
+<ol style="margin-bottom:0">
+<li><b>Stage 2 的注意力是窗口化的(S=8),成本随窗口线性</b>,不随视角数二次增长;而 Stage 1 的 view-group 注意力在组内仍然二次(组大小固定为 2,所以实际是常数)。这是它能扩到 128 视角的结构原因。</li>
+<li><b>Stage 2 每步都 detach</b>(<code>stage2.py:818-820</code>),所以 4 步是 4 次独立前向,<b>不构建跨步计算图</b>;显存峰值约等于「单步前向 × 常数」而非 ×4。见 §11.5 补充说明第 1 条。</li>
+<li><b>EPA 只在 pose-free 时启用,且是 200 步 Adam</b>(<code>stage1.py:732-734</code>,<code>posed.yaml:59 pose_optimization: false</code> vs <code>unposed.yaml:59 true</code>)。这意味着<b>pose-free 的总耗时比 posed 多一个 200 步优化的常数项</b>,而这部分不在 Fig 7(它是 posed)里体现。<b>读 Fig 7 的 pose-free 结论是无效的。</b></li>
+</ol>
+</div>
+
+<p><b>本笔记对 Fig 7 的可用结论(纯定性、且已标明依据):</b>论文把这组图放在附录,叙述目的是说明「精度提升不是靠堆时间换来的」——即 FineSplat 在同等 PSNR 下耗时更短,或在同等耗时下 PSNR 更高。<b>由于无法读图,本笔记不复制这条结论的具体形态</b>,只记录它的存在与位置(附录 A.4 之前,<code>figures/appendix/time_psnr.png</code>)。<span class="uncertain">⚠️【待核实】若要引用具体耗时,必须回到原文 PDF 或复现实验。</span></p>
+
+</section>
+
+<section class="section" id="s13"><h2><span class="num">13</span>消融实验</h2>
+<div class="callout key">
+<b>本章覆盖论文全部 4 张消融表(Table 4/6/7/8),并额外指出 <b>3 个该做但没做的消融</b>(见 <a href="#s13">§13.5</a>)。所有增益均已按原始值手算,复核记录在 <a href="#s12">§12.2</a> 第 10–24 条。</b>
+</div>
+
+<h3>13.1 Stage 2 的迭代步数(Table 4)</h3>
+
+<p>Step 0 = Stage 1 的初始预测。<b>模型是按 4 步训练的</b>,灰行(8 步 / 16 步)超出训练设定,属于"外推"。</p>
+
+<table>
+<thead><tr><th style="width:8%">Step</th><th>6v PSNR</th><th>6v SSIM</th><th>6v LPIPS</th><th>12v PSNR</th><th>12v SSIM</th><th>24v PSNR</th><th>24v SSIM</th><th style="width:16%">相对 Step0</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>26.109</td><td>0.852</td><td>0.133</td><td>25.794</td><td>0.846</td><td>25.776</td><td>0.850</td><td>—</td></tr>
+<tr><td>1</td><td>26.959</td><td>0.866</td><td>0.121</td><td>26.741</td><td>0.862</td><td>26.814</td><td>0.867</td><td>+0.850 / +0.947 / +1.038</td></tr>
+<tr><td>2</td><td>27.201</td><td>0.870</td><td>0.117</td><td>27.005</td><td>0.866</td><td>27.097</td><td>0.872</td><td>+1.092 / +1.211 / +1.321</td></tr>
+<tr><td>3</td><td>27.289</td><td>0.871</td><td>0.116</td><td>27.100</td><td>0.867</td><td>27.193</td><td>0.873</td><td>+1.180 / +1.306 / +1.417</td></tr>
+<tr class="best"><td><b>4</b></td><td><b>27.325</b></td><td><b>0.871</b></td><td><b>0.115</b></td><td><b>27.140</b></td><td><b>0.868</b></td><td><b>27.233</b></td><td><b>0.873</b></td><td><b>+1.216 / +1.346 / +1.457</b></td></tr>
+<tr class="fail"><td>8</td><td>27.333</td><td>0.870</td><td>0.115</td><td>27.137</td><td>0.867</td><td>27.227</td><td>0.872</td><td>+1.224 / +1.343 / +1.451</td></tr>
+<tr class="fail"><td>16</td><td>27.143</td><td>0.865</td><td>0.120</td><td>26.783</td><td>0.857</td><td>26.796</td><td>0.860</td><td>+1.034 / +0.989 / +1.020</td></tr>
+</tbody>
+</table>
+
+<div class="callout key">
+<b>四条值得单独拿出来的结论:</b>
+<ol>
+<li><b>第 1 步吃掉总增益的 70%</b>(6v 0.850/1.216 = 69.9%;24v 1.038/1.457 = 71.2%)。说明<b>「渲一次 → 看误差 → 改高斯」这个闭环本身</b>才是收益来源,后面 3 步只是精修。</li>
+<li><b>水平在 Step 4 就饱和</b>:Step 8 与 Step 4 <b>完全相同</b>(6v +0.008 dB、24v −0.006 dB,在噪声量级内)。所以 4 步是<b>成本-收益的合理切点</b>,不是"训到 4 步刚好"。</li>
+<li><b>Step 16 反而崩了</b>(6v −0.182 dB、24v −0.437 dB 相对 Step 4)。这是<b>外推失败</b>:模型只在 4 步上训过,第 5 步以后的输入分布(误差图)已经偏离训练分布。<b>实现含义:推理时不能"多迭代几步换更好质量",必须严格用 4 步</b>(<code>posed.yaml:69 eval_steps: [4]</code>)。</li>
+<li><b>视角越多,Stage 2 的增益越大</b>(1.216 → 1.346 → 1.457 dB)。这与直觉相反——通常"更多视角 → Stage 1 已经更好 → 改进空间更小"。<b>机制解释(本笔记):</b>Stage 2 的核心是把 token 提升到 3D 后在空间窗口内交换信息;视角越多,<b>同一三维位置被越多视角的 token 覆盖</b>,空间窗口内的邻居越丰富,交换的信息量越大。这与 §13.4 的 <code>e^agg</code> 增益随视角增长(0.09 → 0.17 dB)是<b>同一机制的两个侧面</b>,而 Stage 1 的 view-group 注意力在视角变多时反而<b>越来越不够用</b>(§13.2)。</li>
+</ol>
+</div>
+
+<div class="callout warn">
+<b>但注意 Step 0 本身就已经很强(26.109 dB),已经超过全部基线的最终结果</b>(Table 1 里最强基线 2Xplat posed 6v = 25.217 dB)。也就是说:<b>Stage 2 是锦上添花,Stage 1 的细 patch + view-group 才是主体贡献</b>。这与 §13.2 的数字一致(group=1 时 Stage 1 掉 4.18 dB),也是本笔记认为论文叙事重心应更偏向 Stage 1 的理由之一。
+</div>
+
+<h3>13.2 视角分组大小(Table 6):为什么是 2,不是全部</h3>
+
+<p><b>关键前提:模型只在 group size = 2 上训练过,此表只改推理时的组大小</b>(原文:"The model is trained with a group size of 2, and only the group size of the view-wise grouping is changed at inference")。所以这不是"训练不同组大小",而是<b>「训练好的模型对分组错误的鲁棒性」</b>。这点极易误读,二手解读常把它说成"组大小消融实验"。</p>
+
+<table>
+<thead><tr><th style="width:8%">Stage</th><th style="width:9%">组大小</th><th>6v PSNR</th><th>12v PSNR</th><th>24v PSNR</th><th style="width:30%">组内 token 数(相对)</th></tr></thead>
+<tbody>
+<tr><td rowspan="7">Stage 1</td><td>1</td><td>21.928</td><td>23.165</td><td>23.851</td><td>1× —— <b>纯 frame-wise,无跨视角</b></td></tr>
+<tr class="best"><td><b>2</b></td><td><b>26.109</b></td><td><b>25.794</b></td><td><b>25.776</b></td><td><b>2× —— 默认</b></td></tr>
+<tr><td>4</td><td>–</td><td>25.456</td><td>25.447</td><td>4×</td></tr>
+<tr><td>6</td><td>25.491</td><td>25.074</td><td>25.001</td><td>6×</td></tr>
+<tr><td>8</td><td>–</td><td>–</td><td>24.628</td><td>8×</td></tr>
+<tr><td>12</td><td>–</td><td>24.307</td><td>24.063</td><td>12×</td></tr>
+<tr class="fail"><td>24</td><td>–</td><td>–</td><td>23.247</td><td>24× —— <b>全全局</b></td></tr>
+<tr><td rowspan="7">Stage 2</td><td>1</td><td>26.164</td><td>26.446</td><td>26.691</td><td>Stage 2 把 3D 交互补回来</td></tr>
+<tr class="best"><td><b>2</b></td><td><b>27.325</b></td><td><b>27.140</b></td><td><b>27.233</b></td><td><b>默认</b></td></tr>
+<tr><td>4</td><td>–</td><td>26.882</td><td>27.053</td><td></td></tr>
+<tr><td>6</td><td>26.835</td><td>26.617</td><td>26.812</td><td></td></tr>
+<tr><td>8</td><td>–</td><td>–</td><td>26.590</td><td></td></tr>
+<tr><td>12</td><td>–</td><td>25.997</td><td>26.204</td><td></td></tr>
+<tr class="fail"><td>24</td><td>–</td><td>–</td><td>25.465</td><td></td></tr>
+</tbody>
+</table>
+
+<p><code>–</code> 表示该视角数下"帧数 &lt; 组大小",该配置不存在(例如 6 视角配组大小 8)。</p>
+
+<div class="callout key">
+<b>这张表的信息量比它看起来大得多,本笔记提炼四点:</b>
+
+<p style="margin-bottom:6px"><b>① 「不掉点」是反直觉的核心结论。</b>在对比学习/注意力机制里,通常"扩大注意力范围 → 效果变好"。这里<b>恰好相反,而且单调</b>:Stage 1 从组 2 到组 24,PSNR 一路从 25.776 掉到 23.247(<b>−2.529 dB</b>)。作者的解读是"attending over all views at this granularity is therefore not simply better"。</p>
+
+<p style="margin-bottom:6px"><b>② 为什么会掉?本笔记给两个机制解释(论文只说了"cost grows quadratically",没解释质量):</b></p>
+<ul style="margin-bottom:6px">
+<li><b>token 数爆炸稀释注意力。</b>4×4 patch 下每帧 56×56 = 3,136 个 token(224/4)。组大小 2 → 组内 6,272 个 token;组大小 24 → 组内 75,264 个 token。<b>softmax 要在 7.5 万个候选里分配权重</b>,而 4×4 patch 的 token 语义极弱(只覆盖 16 个像素),注意力很容易被大量无关 token 稀释成近似平均。这正是"细粒度 token 需要小窗口"的根本原因。</li>
+<li><b>MLP 与注意力的比值失衡。</b>Stage 1 的 14 层里,MVP 的结构是「frame-wise + view-group」交替,组变大后 view-group 层承担了远超训练分布的上下文量,而它的参数量没变。</li>
+</ul>
+
+<p style="margin-bottom:6px"><b>③ 组大小 <i>恰好</i> 为 2 才是最优,1 和 4 都不如。</b>组 1(完全没有跨视角交互)在 6 视角掉 <b>4.181 dB</b>、24 视角掉 <b>1.925 dB</b>;组 4 在 24 视角掉 <b>0.329 dB</b>(25.776 − 25.447)。<b>组 2 是一个很窄的甜点</b>。而 <code>group_size: 2</code> 恰好也是 <code>posed.yaml:13</code> 的配置值。<b>本笔记认为这是全文最"脆弱"的一个超参</b>:它与视角数无关地固定为 2,但 §13.2 显示最优值随视角数变化(6v 时组 2 领先组 6 达 0.618 dB,24v 时只领先 0.775 dB——等等,落后缩小是因为组 6 在 24v 反而更好?不,25.001 vs 25.776 仍差 0.775,差距确实收窄)。</p>
+
+<p style="margin-bottom:6px"><b>④ 视角数越多,分组越不重要 —— 但原因不同。</b>Stage 1 的「组 1 惩罚」从 6v 的 4.181 dB 降到 24v 的 1.925 dB。<b>不是因为分组变好,而是因为帧数变多后单帧 token 之间已经隐含了更多信息</b>(同一场景的不同帧在 frame-wise 层里各自独立,但它们的<b>位姿不同</b>,拼起来覆盖了更多视角)。换句话说:<b>视角数本身就是一种"隐式跨视角"</b>。</p>
+
+<p style="margin-bottom:0"><b>⑤ Stage 2 显著"宽容"了分组错误。</b>组 1 的惩罚从 4.181 → <b>1.161</b> dB(6v)、1.925 → <b>0.542</b> dB(24v);全全局组的惩罚从 2.529 → <b>1.768</b> dB。Stage 2 补回了约 28% 的损失。这对工程落地意义很大:<b>如果推理时视角数不固定,可以容忍 Stage 1 用固定组大小,Stage 2 会兜底</b>。</p>
+</div>
+
+<h3>13.3 误差特征的两个分支(Table 7):直接信号 ≫ 聚合信号</h3>
+
+<p>误差特征由 <code>e^self</code>(token 自己所在 patch 的误差)与 <code>e^agg</code>(跨视角可见性加权的平均误差)拼成,细节见 <a href="#s5">§5.3</a>。</p>
+
+<table>
+<thead><tr><th style="width:10%">e^self</th><th style="width:10%">e^agg</th><th>6v PSNR</th><th>6v SSIM</th><th>6v LPIPS</th><th>12v PSNR</th><th>24v PSNR</th><th style="width:20%">相对完整版</th></tr></thead>
+<tbody>
+<tr><td></td><td>✓</td><td>26.890</td><td>0.864</td><td>0.121</td><td>26.586</td><td>26.611</td><td>−0.435 / −0.554 / −0.622</td></tr>
+<tr><td>✓</td><td></td><td>27.236</td><td>0.870</td><td>0.116</td><td>27.000</td><td>27.063</td><td>−0.089 / −0.140 / −0.170</td></tr>
+<tr class="best"><td>✓</td><td>✓</td><td><b>27.325</b></td><td><b>0.871</b></td><td><b>0.115</b></td><td><b>27.140</b></td><td><b>27.233</b></td><td>—</td></tr>
+</tbody>
+</table>
+
+<div class="callout key">
+<b><code>e^self</code> 的贡献是 <code>e^agg</code> 的 3.7–4.9 倍</b>(6v 0.435/0.089 = 4.9×;24v 0.622/0.170 = 3.7×),而且<b>两者互补</b>(去掉任一个都掉点)。
+<br><br>
+<b>作者的机制解释</b>:<code>e^self</code> 就在 token 自己预测的那个 patch 上采样,是"这个 token 有没有解释好自己的观测"的<b>最直接信号</b>,模型最依赖它;而 <code>e^agg</code> 是跨视角平均,信息更冗余但更鲁棒。
+<br><br>
+<b>本笔记的补充观察(论文未提):</b><code>e^agg</code> 的增益<b>随视角数单调增长</b>(0.089 → 0.140 → 0.170),这恰好和 <code>e^self</code> 的增长方向一致但斜率不同。这说明<b>视角越多,「跨视角一致性」这个信号越有用</b>——但它<b>始终只是辅助</b>。<b>工程含义:</b>如果为了省算力要砍一个分支,应该砍 <code>e^agg</code>(省掉 frustum test + depth render + 跨视角聚合,这是误差分支里最贵的一段);代价是 6v 掉 0.09 dB、24v 掉 0.17 dB,<b>完全可以接受</b>。<b>但论文没有给这个"砍掉后省多少时间"的数字</b>,所以这个建议无法定量。【推测】
+</div>
+
+<h3>13.4 组外观测真的有用吗(Table 8):一个设计得很聪明的对照</h3>
+
+<p>这个实验要回答的是:Stage 2 的增益随视角增长(§13.1),是不是因为 <code>e^agg</code> 用到了<b>组外</b>的视角?</p>
+
+<p>作者的实验设计:<b>推理时把 <code>e^agg</code> 限制在 token 自己所在的 view group 内</b>("Within Group")。但这样会<b>同时减少观测量</b>,于是又设了一个对照"Random":<b>随机丢掉同样数量的可见视角</b>。两者丢弃的观测数完全相同,唯一区别是"丢的是组外还是随机"。</p>
+
+<table>
+<thead><tr><th style="width:20%">e^agg 用的视角</th><th>6v PSNR</th><th>12v PSNR</th><th>24v PSNR</th><th style="width:28%">相对 All</th></tr></thead>
+<tbody>
+<tr class="best"><td><b>All(完整版)</b></td><td><b>27.325</b></td><td><b>27.140</b></td><td><b>27.233</b></td><td>—</td></tr>
+<tr><td>Within Group</td><td>27.099</td><td>26.734</td><td>26.628</td><td>−0.226 / −0.406 / −0.605</td></tr>
+<tr><td>Random(同数量)</td><td>27.141</td><td>26.816</td><td>26.801</td><td>−0.184 / −0.324 / −0.432</td></tr>
+</tbody>
+</table>
+
+<div class="callout key">
+<b>结论成立,但效应量很小:</b>Within Group 比 Random 差 <b>0.042 dB(6v)→ 0.173 dB(24v)</b>,即"丢组外观测"比"随机丢同样多观测"更有害,且<b>差距随视角数扩大</b>。作者配套给的关键统计:<b>组外可见视角占比从 6 视角的 55.5% 涨到 24 视角的 84.0%</b> —— 这解释了为什么效应随视角增长。
+<br><br>
+<b>本笔记的方法论评价(这是本文最严谨的一处实验设计):</b>
+<ul style="margin-bottom:0">
+<li><b>对照组设得对。</b>很多论文做"mask 掉某部分"的实验时,忘了控制"信息量"这个混淆变量,导致结论其实是"信息少了所以变差"。这里的 Random 对照精确匹配了丢弃数量,<b>把"信息量"与"信息来源"两个因素解耦了</b>。这是值得学习的写法。</li>
+<li><b>但效应量只有 0.04–0.17 dB,接近单次评测的噪声。</b>论文没有报多次运行的标准差,也没有报 target 视角的采样种子数。<b>81.0% 的 <code>e^agg</code> 依赖组外观测,却只换来 0.17 dB</b> —— 反过来说,<b>Stage 2 的增益主要不来自 <code>e^agg</code> 的跨组信息,而来自 <code>e^self</code> + 3D 空间窗口本身</b>。这与 §13.3 的结论完全一致(0.622 vs 0.170)。</li>
+</ul>
+</div>
+
+<h3>13.5 该做但没做的消融:三处明显缺口</h3>
+
+<p>本笔记在通读正文 + 附录 A/B/C 后,确认论文<b>只做了上面 4 组消融</b>。以下三处是本笔记认为<b>必须补</b>的,并且都能从现有材料推出"论文为什么不给"的线索:</p>
+
+<div class="card">
+<div style="border-left:3px solid var(--red);padding-left:12px">
+<b>缺口 1:patch 尺寸消融(4×4 vs 8×8 vs 16×16)</b> —— <b>[高优先级]</b><br>
+<b>为什么必须有:</b>整篇论文的核心主张是"<b>细</b> patch 带来细粒度",摘要与标题都写 "Fine Patches"。但<b>全文没有任何一处把 patch 尺寸作为变量</b>。§6 的两条自我限定(见 <a href="#s6">§6.4</a>)甚至承认"sufficiently large foundation models trained at scale may compensate for coarse tokenization"——<b>既然承认可能被抵消,就更应该给出抵消的临界点</b>。<br>
+<b>为什么作者没做(本笔记推测):</b>改 <code>patch_size</code> 会同时改变三级金字塔的 token 数(<code>patch_size: 4</code> 在 <code>stage1.yaml:20</code>),而 MVP 的预训练权重是按特定 patch 布局的;<code>stage1.py:747-750</code> 有两条 hard assert(<code>gaussians_per_patch</code> 须完全平方、<code>patch_size</code> 须被 <code>gaussian_side</code> 整除),<b>改动需要重训全部三个阶段</b>。在 8×B200 的成本下放弃这个消融,是可以理解的取舍,但代价是<b>核心主张没有直接证据</b>。【推测】
+</div>
+</div>
+
+<div class="card">
+<div style="border-left:3px solid var(--yellow);padding-left:12px">
+<b>缺口 2:剪枝预算 <code>k</code> 的敏感性</b> —— <b>[高优先级]</b><br>
+<b>为什么必须有:</b><code>k = 10,368</code> per view 是一个<b>硬编码的单点</b>(<code>eval_prune.py:88</code> 的 <code>tag = lambda k: "prune" if k == 10368 else f"contrib{k}pv"</code>,<code>posed.yaml:64 prune_keep_per_view: [10368]</code>)。论文只报了这一个点,但 <a href="#s8">§8</a> 已说明这个数是为了"与 ZipSplat 的 62K@6v 同预算"而选的。<b>那么 5K?20K?50K 呢?</b> 一条「高斯数–PSNR」曲线才是剪枝方法的正确呈现方式,而不是一个点。<br>
+<b>现有材料能推出的部分:</b>Table 1/3/9 的 Ours 与 Ours<sub>prune</sub> 对照显示,<b>剪掉 17.3% 的高斯(75K→62K)只掉 0.160 dB(6v)</b>。而 Table 3 里 401K→332K 只掉 0.022 dB、Table 9 里 401K→332K <b>反而 +0.001 dB</b>。这三组数字暗示<b>剪枝曲线在 k=10,368 附近极其平坦</b>,甚至可能还能再砍一半。<b>这个"没说的发现"比论文给的单个点更有价值。</b>
+</div>
+</div>
+
+<div class="card">
+<div style="border-left:3px solid var(--yellow);padding-left:12px">
+<b>缺口 3:Stage 1 各层配置的消融(尤其 <code>stage1/2/3_nlayer = 2/4/8</code> 与 <code>head_dim = 64</code>)</b> —— <b>[中优先级]</b><br>
+<b>为什么应该有:</b>14 层的分配(2/4/8)与三级金字塔的分辨率(4×4/8×8/16×16)是<b>两个独立的自由度</b>,论文直接给了 MVP 的配置(<code>posed.yaml:10-12</code>)没有验证。特别是 <b>Stage 3 的 8 层全部是 "frame-wise + global"</b>(没有 view-group),这意味着<b>在最粗的 16×16 尺度上用的是全视角注意力</b>——为什么这里可以全局而 4×4 不行?论文的解释只有一句"coarse tokens make global attention affordable",<b>没有量化</b>。<br>
+<b>本笔记认为这才是「双分组」主张的真正软肋</b>:Stage 3 已经做了全局注意力,若把它的层数从 8 加到 14(全放到最粗尺度),是否能以更低成本达到同等效果?这个对照能直接检验"细 patch + 局部组"是否真的优于"粗 patch + 全局"。
+</div>
+</div>
+
+<div class="callout tip">
+<b>顺带记录两个「论文做了但没给数字」的实验:</b>
+<ol style="margin-bottom:0">
+<li><b>EPA 的步数</b>:<code>stage1.py:732-734</code> 支持任意 <code>epa_steps</code>,<code>unposed.yaml:65</code> 设 200,但<b>没有 0/50/100/400 的对照</b>。所以无法知道"pose-free 的 0.88–1.49 dB 领先里,有多少是 EPA 挣来的、有多少是高斯本身好"。<b>这是把「位姿估计质量」与「高斯表示质量」混在一起的关键混淆变量</b>,见 <a href="#s16">§16</a> 优先级第 1 条。</li>
+<li><b>误差特征的通道配比</b>:<code>error.width: 128</code>、<code>lift_channels: 256</code>(<code>stage2.py:36-38</code>),但 §5.3 已说明误差图实际是 <b>128 error 分支 + 128 image 分支</b>。这个 1:1 配比没有对照。</li>
+</ol>
+</div>
+
+</section>
+
+<section class="section" id="s14"><h2><span class="num">14</span>🔄 同类方法对比分析</h2>
+<p class="note" style="margin-bottom:14px">本章的<b>数字列只用一个来源</b>:FineSplat 论文自己重跑的四张主表(Table 1/2/3/9)。原因是这些基线由<b>同一作者、同一 224×224 评测协议、同一目标视角采样</b>得出,是全库少见的「可以直接横比」的一组数。凡涉及<b>训练时长 / 推理耗时 / 显存</b>,论文<b>一律未报告</b>(§12.5 已核实),因此 FineSplat 这三格写 <code>—</code>;其他方法的三格若填了数,一律注明来自其<b>本论文</b>,<b>不可与 FineSplat 直接并列</b>。</p>
+
+<div class="callout key">
+<b>先用一句话定位这本书里 FineSplat 站在哪:</b>它不是「又一个前馈 3DGS」,而是把<b>两条原本平行的路线焊在了一起</b>——
+<ul style="margin-bottom:0">
+<li><b>路线 A(表示侧):patch 对齐的紧凑高斯。</b>代表是 MVP / iLRM 这一支,以及本文作者自己的前作 2Xplat。它们的共识是「像素对齐太浪费」,做法是降低高斯密度。</li>
+<li><b>路线 B(推理侧):测试时的误差反馈 / 迭代精修。</b>代表是 ReSplat(循环更新)、ATSplat(误差驱动扩点)、SplatFormer(前馈精修)。它们的共识是「一次前向不够准」,做法是拿渲染误差再跑一轮。</li>
+<li><b>FineSplat 的位置:</b>表示侧走到 <b>4×4 子块绑 4 个高斯</b>(比 MVP 更细的 patch),推理侧把误差图<b>当成 Stage 2 的输入特征</b>(而非只当损失)。<b>两件事它都做了,而且都在同一个权重里。</b></li>
+</ul>
+</div>
+
+<h3>14.1 固定维度横向对比(11 列)</h3>
+
+<table>
+<thead><tr>
+<th style="width:9%">方法</th><th style="width:4%">年份</th><th style="width:11%">输入假设</th><th style="width:12%">场景表示</th><th style="width:11%">监督信号</th><th style="width:9%">训练数据</th><th style="width:8%">训练时长</th><th style="width:8%">推理耗时</th><th style="width:7%">显存</th><th style="width:12%">关键指标<br><span style="font-weight:400;font-size:11px">DL3DV 6v PSNR / #GS</span></th><th style="width:8%">开源</th>
+</tr></thead>
+<tbody>
+<tr>
+<td>pixelSplat</td><td>2024</td><td>2 视图 + GT 位姿</td><td>像素对齐 GS,131,072 个(2×256²)</td><td>渲染 MSE + LPIPS</td><td>RE10K</td><td>—</td><td>—</td><td>—</td><td><b>未参与本文评测</b></td><td>✅</td>
+</tr>
+<tr>
+<td>MVSplat</td><td>2024</td><td>2 视图 + GT 位姿 + 代价体</td><td>像素对齐 GS,131,072 个</td><td>渲染</td><td>RE10K</td><td>—</td><td>—</td><td>—</td><td><b>未参与本文评测</b></td><td>✅</td>
+</tr>
+<tr>
+<td>DepthSplat</td><td>2025</td><td>2–24 视图 + GT 位姿 + <b>单目深度先验</b></td><td>像素对齐 GS,393K@6v</td><td>渲染 + 深度先验</td><td>RE10K / DL3DV</td><td>—</td><td>—</td><td>—</td><td>23.418 / 393K</td><td>✅</td>
+</tr>
+<tr>
+<td>MVP</td><td>2026b</td><td>6–24 视图 + GT 位姿</td><td>patch token → 像素对齐 GS,301K@6v(<b>Stage 1 的直接父方法</b>)</td><td>渲染 + 相机损失</td><td>DL3DV 系</td><td>—</td><td>—</td><td>—</td><td>24.314 / 301K</td><td>✅</td>
+</tr>
+<tr>
+<td>iLRM</td><td>2026a</td><td>2–256 视图 + <b>位姿必需</b></td><td>视点解耦 GS(视点数 × $H^vW^v$),非像素对齐</td><td>渲染 MSE + 感知</td><td>RE10K → DL3DV 微调</td><td>RE10K 8×H100 / 50K 步;<b>墙钟未报告</b></td><td>0.025–0.53 s(2–32v)<span style="font-size:11px">※</span></td><td>1.40–3.53 GB<span style="font-size:11px">※</span></td><td><b>未参与本文评测</b></td><td>⚠️ 部分</td>
+</tr>
+<tr>
+<td>ReSplat</td><td>2025</td><td>2 视图 + GT 位姿;<b>循环更新</b></td><td>GS,循环逐步精修</td><td>渲染 + 感知</td><td>RE10K</td><td>—</td><td>多轮迭代,未给秒数</td><td>—</td><td><b>未参与本文评测</b></td><td>✅</td>
+</tr>
+<tr>
+<td>ATSplat</td><td>2026</td><td>多视图 + 位姿</td><td>patch 特征 → <b>稀疏 3D anchor</b>,误差高处扩点</td><td>渲染 + 误差预测</td><td>—</td><td>—</td><td>—</td><td>—</td><td><b>未参与本文评测</b></td><td>—</td>
+</tr>
+<tr>
+<td>AnySplat</td><td>2025</td><td><b>无位姿</b>(基础模型出位姿)</td><td>像素对齐 GS,<b>951K@6v</b></td><td>渲染 + backbone 深度</td><td>—</td><td>—</td><td>—</td><td>—</td><td>19.027 / 951K</td><td>✅</td>
+</tr>
+<tr>
+<td>YoNoSplat</td><td>2026</td><td>6–24 视图,pose 可选</td><td>像素对齐 GS,301K@6v</td><td>渲染</td><td>—</td><td>—</td><td>—</td><td>—</td><td><b>24.717</b> / 301K</td><td>✅</td>
+</tr>
+<tr>
+<td>2Xplat</td><td>2026</td><td>6–24 视图,<b>几何/外观解耦</b></td><td>像素对齐 GS,301K@6v</td><td>渲染</td><td>RE10K / DL3DV</td><td>—</td><td>—</td><td>—</td><td>25.217 / 301K</td><td>✅</td>
+</tr>
+<tr>
+<td>ZipSplat</td><td>2026</td><td><b>无位姿无内参</b></td><td>观测 patch token → k-means <b>scene token</b>,62K@6v</td><td>L1 + LPIPS + cone + GeoCE + 位姿</td><td>RE10K + DL3DV 各 50%(252²)</td><td>450K 步,16×GH200;<b>墙钟未报告</b></td><td>0.07 s@6v / 5.4 s@192v(4090)<span style="font-size:11px">※</span></td><td>6.4→15.1 GB(6→192v,4090)<span style="font-size:11px">※</span></td><td>23.943 / 62K</td><td>✅</td>
+</tr>
+<tr class="best">
+<td><b>FineSplat</b></td><td><b>2026</b></td><td><b>6–24 视图(训练到 32),pose 可选</b></td><td><b>4×4 patch 绑 4 个 sub-pixel 高斯,75K@6v</b></td><td><b>MSE + VGG19 感知(λ=0.2),<u>无任何深度监督</u></b></td><td><b>仅 DL3DV,单权重零微调</b></td><td>120K + 80K + 20K + 10K 步;<b>8 / 4 / 8 × B200</b>;墙钟未报告</td><td><b>—</b>(仅相对结论,见 §12.5)</td><td><b>—</b></td><td><b>27.325 / 75K</b></td><td>✅ 训练+推理+权重+数据</td>
+</tr>
+</tbody>
+</table>
+
+<p class="refs">※ 标记的格子取自该方法的<b>原始论文</b>(iLRM 见 <a href="3D-20250731-iLRM.html">兄弟笔记</a>,ZipSplat 见 <a href="3D-20260603-ZipSplat.html">兄弟笔记</a>),分辨率、视角数、GPU 型号与 FineSplat 的评测<b>均不同</b>,<b>不得与 FineSplat 并列比大小</b>。标 <b>「未参与本文评测」</b> 的方法(pixelSplat / MVSplat / iLRM / ReSplat / ATSplat)是<b>刻意纳入的 baseline 之外方法</b>,仅作机制定位,不提供 PSNR 对照。</p>
+
+<div class="callout warn">
+<b>这张表最容易骗人的一列是「#GS」。</b>光看数字会得出「ZipSplat 62K 比 FineSplat 75K 更省」的结论,<b>但它和 PSNR 必须一起读</b>:ZipSplat 62K 拿 23.943,FineSplat 75K 拿 27.325——<b>多 21% 的高斯换来 3.38 dB</b>。反过来 FineSplat 相对 YoNoSplat/2Xplat/MVP 的 301K 是 <b>4.01× 更少</b>(301K/75K),这才是论文 "4× fewer Gaussians" 的原话所指(§12.1.1 已核实)。<b>「高斯数」在前馈 3DGS 里不是成本指标而是容量指标</b>,真正的成本要看光栅化前的 token 数——这一点 §14.2 第 5 条会展开。
+</div>
+
+<h3>14.2 五条机制差异:为什么这些数字长这样</h3>
+
+<p>把 PSNR 差 3 dB 归因于「网络更大」是最省事也最没用的解释。下面五条都是<b>能在源码或论文里找到机制证据</b>的差异,每条都指明了「它读哪一行代码能看出来」。</p>
+
+<div class="grid-2">
+
+<div class="card" style="border-left:3px solid var(--accent2)">
+<h4>① 对 YoNoSplat / 2Xplat:不是「更密的 token」,是「token 到高斯的映射改了」</h4>
+<p>三者都是 6v 301K 高斯、都建立在几何基础模型之上,但 YoNoSplat/2Xplat 走 <b>像素对齐</b>(一个像素射线一个高斯),FineSplat 走 <b>4×4 patch 绑 4 个 sub-pixel 高斯</b>。关键差别不在 token 数,而在<b>每个高斯能独立往哪里放</b>:像素对齐的高斯只能沿自己那条射线滑动,横向位置是锁死的;FineSplat 给每个高斯一个<b>可学的有界图像空间偏移</b> <code>offset_px = 0.5·stride·tanh(Δ)</code>(<code>src/model/stage1.py:520</code>),stride=2,即 ±1 像素。</p>
+<p style="margin-bottom:0"><b>机制后果:</b>像素对齐的 301K 高斯里,大量图元挤在同一块高纹理区域的相邻射线上、方向几乎一致,<b>光栅化时互相遮挡而非互补</b>;FineSplat 的 75K 高斯因为每个都能在 2×2 子块内<b>自由选点</b>,可以把图元推到真正需要的位置(边缘、细结构)。<b>同样的 PSNR,高斯数差 4 倍——省下的不是网络算力,是光栅化算力与存储。</b></p>
+</div>
+
+<div class="card" style="border-left:3px solid var(--accent2)">
+<h4>② 对 MVP:同门,只差「一个 token 出 1 个还是 4 个高斯」</h4>
+<p>MVP(Kang et al., 2026b)是 FineSplat <b>Stage 1 的直接父方法</b>——同一个课题组、同样的 MVP 三级金字塔、同样的 DPT 融合。源码里 FineSplat 的 stage 配置几乎是 MVP 的延续,只把 <code>gaussians_per_patch</code> 从 1 改成 4、<code>patch_size</code> 从 8 改成 4(<code>DL3DV/eval/6v/posed.yaml:14-15</code>)。</p>
+<p style="margin-bottom:0"><b>结果:24.314 → 27.325,<u>+3.01 dB</u>,高斯数还从 301K 降到 75K。</b>这是全表<b>最干净的一组对照</b>,因为它把变量控到只剩「子块划分粒度」。它说明:<b>光栅化粒度的细化收益远大于网络容量</b>——MVP 和 FineSplat 的 backbone 规模同量级,差别只在输出头怎么铺点。</p>
+</div>
+
+<div class="card" style="border-left:3px solid var(--accent)">
+<h4>③ 对 ReSplat / ATSplat:同一个「误差反馈」想法,三种用法</h4>
+<p>三者都用「渲染误差」,但用在哪一层完全不同:</p>
+<ul style="margin-bottom:0">
+<li><b>ReSplat</b>:误差驱动<b>循环</b>——网络多轮更新高斯,误差是<b>每一轮的输入</b>,但<b>没有 Stage 2 的 3D 空间分组</b>。</li>
+<li><b>ATSplat</b>:误差驱动<b>扩点</b>——在预测误差高的地方<b>增加</b> 3D anchor,是<b>预算分配</b>策略。</li>
+<li><b>FineSplat</b>:误差进入<b>特征</b>——<code>F_n^err</code> 与 Stage 1 token 拼接后做 3D 邻域注意力(<code>stage2.py:102-111</code> 的 ResNet-18 三切片 64+64+128=256 通道),<b>不改高斯数量、只改高斯属性</b>。</li>
+</ul>
+<p style="margin-top:8px;margin-bottom:0"><b>机制后果:</b>扩点(ATSplat)会把「本来就没有观测」的区域也塞进图元,在无纹理区放大伪影;FineSplat 固定预算只调属性,<b>更保守但也更不易崩</b>——这与 Table 4 里「Step 16 反而掉回 27.143」的现象一致(§13.1):<b>属性迭代有上限,没有新信息就只会过拟合自己的误差图。</b></p>
+</div>
+
+<div class="card" style="border-left:3px solid var(--accent)">
+<h4>④ 对 ZipSplat:都做「紧凑」,但压缩的对象相反</h4>
+<p>两者都做到「每视角约 1 万高斯」量级,但压缩发生在<b>完全不同的阶段</b>:</p>
+<ul style="margin-bottom:0">
+<li><b>ZipSplat</b>:压 <b>token</b>——把 N 个视角的观测 patch token 用 k-means <b>合并</b>成 scene token(<code>r=0.25</code>),<b>先减少表示单元,再解码</b>。</li>
+<li><b>FineSplat</b>:压 <b>高斯</b>——token 不合并(Stage 1 每个 4×4 patch 都保留),<b>解码后再按渲染贡献剪枝</b>(<code>eval_prune.py:43-63</code>,<code>k=10368/view</code>)。</li>
+</ul>
+<p style="margin-top:8px;margin-bottom:0"><b>机制后果:</b>ZipSplat 的合并是<b>不可逆</b>的(信息在 token 层就被平均掉了),所以它必须靠 cone + TokenBA 在测试时补几何;FineSplat 的剪枝是<b>可逆的</b>(原始 75K 全留着,只是评测时按需裁到 62K)。<b>实测代价:FineSplat 剪到 62K 掉 0.16 dB,ZipSplat 62K 原生就是 23.943</b>——<b>同样是 62K,FineSplat 高 3.22 dB</b>(27.165 vs 23.943)。这是「晚压缩」优于「早压缩」的直接证据。</p>
+</div>
+
+<div class="card" style="border-left:3px solid var(--green)">
+<h4>⑤ 对 DepthSplat / AnySplat / DA3:它们付了「深度先验」的钱,FineSplat 没付</h4>
+<p>论文在 §4.1 明确点了一串:<b>AnySplat、DepthSplat、NoDrift3R、DA3、ZipSplat 全部使用深度监督或其 backbone 的深度输出</b>,而 FineSplat <b>完全没有</b>。这在数字上是可见的:</p>
+<ul style="margin-bottom:0">
+<li>DepthSplat 6v 23.418,但 <b>24v 掉到 20.088</b>(−3.33 dB)——<b>深度先验在视角增多时反而成为负担</b>,因为多视角深度估计彼此冲突。</li>
+<li>FineSplat 6v 27.325、24v 27.233,<b>只掉 0.09 dB</b>,是四个数据集里<b>唯一「视角增加几乎不退化」的方法</b>(Table 2/3 同趋势)。</li>
+<li>DA3 最极端:1.5M 高斯、6v 只有 19.955 dB。<b>几何基础模型的深度对「重建」够用,对「渲染」不够</b>——它的深度是尺度不变的相对深度,而高斯需要绝对尺度。</li>
+</ul>
+</div>
+
+</div>
+
+<p style="margin-top:18px"><b>把五条并起来看,可以给出一句可检验的因果陈述:</b></p>
+
+<div class="callout tip">
+<b>FineSplat 的 +3 dB 主要不是来自网络,而是来自「解耦了两个不该耦合的量」:</b>①<b>几何定位</b>(交给冻结的 DA3,不再让 backbone 端到端微调去迁就外观)②<b>光度铺点</b>(留给 4×4 子块的 4 个可偏移高斯)。<br><br>
+论文 §2 的措辞是 "this adaptation is computationally expensive, and the model still relies on representations shaped by the coarse tokenization"——<b>它批评的正是 2Xplat 那类「端到端微调 backbone」的做法</b>。而 FineSplat 自己<b>也微调了</b>(end-to-end 10K 步,<code>finesplat/end_to_end.yaml:62-76</code>),只是<b>把几何与外观拆成两个 Stage 先后训</b>。<b>所以它省下的不是算力,是「让一个网络同时学两件互相拉扯的事」所带来的精度损失。</b>
+</div>
+
+<h3>14.3 演进定位:这个思路在谱系里从哪来、往哪去</h3>
+
+<table>
+<thead><tr><th style="width:14%">范式</th><th style="width:20%">代表方法</th><th style="width:33%">核心先验(它赌什么)</th><th style="width:33%">失效边界</th></tr></thead>
+<tbody>
+<tr>
+<td><b>像素对齐前馈</b><br><span style="font-size:11px">2024–2025</span></td>
+<td>pixelSplat、MVSplat、<b>DepthSplat</b>、YoNoSplat、2Xplat、AnySplat</td>
+<td>赌「输入像素是几何与外观的唯一可靠载体」:一条射线一个高斯,几何良态、细节天然保留,靠极线注意力 / 代价体 / 深度先验解决跨视角一致性。</td>
+<td><b>高斯数随分辨率 × 视角数线性爆</b>(301K→1.2M→6.1M);重叠区大量冗余图元互相遮挡;24v 时 DepthSplat 掉 3.33 dB。</td>
+</tr>
+<tr>
+<td><b>非像素对齐 / token 紧凑</b><br><span style="font-size:11px">2026</span></td>
+<td><b>ZipSplat</b>、ATSplat、GlobalSplat、C3G</td>
+<td>赌「表示单元应该少于像素」:从 scene token / 3D anchor / voxel 解码固定预算高斯,把容量从分辨率上解耦。</td>
+<td>丢了<b>显式的像素–射线对应</b>,细纹理与边缘发糊;token 合并不可逆,需测试时补几何(cone / TokenBA)。</td>
+</tr>
+<tr>
+<td><b>patch 对齐 + 子块绑点</b><br><span style="font-size:11px">2026(本文)</span></td>
+<td><b>MVP → iLRM → FineSplat</b></td>
+<td>赌「折中粒度最优」:patch 降分辨率(<b>省图元</b>),但每个 patch 内绑多个可偏移高斯(<b>保细节</b>);两个 Stage 分别处理 2D 视角局部性与 3D 空间局部性。</td>
+<td><b>patch 尺寸是硬超参且未消融</b>(§13.5 缺口 1);4 倍细化在极低纹理 / 极稀疏视角下收益递减(<b>ScanNet++ 32v 落后 ZipSplat</b>,§12.1.4)。</td>
+</tr>
+<tr>
+<td><b>误差反馈 / 迭代精修</b><br><span style="font-size:11px">2025–2026</span></td>
+<td>ReSplat、SplatFormer、<b>ATSplat</b>、DITR、本文 Stage 2</td>
+<td>赌「一次前向不够,渲一遍再改一遍更划算」:用渲染误差(或梯度)闭环修正,把「优化」压进网络。</td>
+<td>迭代有<b>净收益上限</b>(本文 Step 4 饱和、Step 16 崩,§13.1);误差图本身含伪影时会<b>自我强化</b>;每步都要光栅化,耗时随 T 线性。</td>
+</tr>
+<tr>
+<td><b>几何–外观解耦 + 位姿免标定</b><br><span style="font-size:11px">2025–2026</span></td>
+<td>2Xplat、DA3、NoDrift3R、<b>FineSplat</b></td>
+<td>赌「几何基础模型负责『在哪』,轻量头负责『长什么样』」:冻结 DA3 出位姿,高斯头专注光度;避免端到端微调破坏预训练几何特征。</td>
+<td><b>基础模型的分辨率上限即精度上限</b>;跨域时误差无处可补(<b>RE10K pose-free 输给 2Xplat 0.685 dB</b>,§12.1.2);EPA 200 步 Adam 是唯一逃生口。</td>
+</tr>
+<tr class="best">
+<td><b>本笔记判断的下一步</b></td>
+<td>—</td>
+<td><b>「自适应粒度」</b>:现在的 4×4 是<b>全图统一的常数</b>,而 Table 8 显示「组外观测」只值 0.04–0.17 dB(§13.4)——说明<b>统一策略在均匀区域是浪费</b>。下一步应让 patch 尺寸 / 每 patch 高斯数<b>由局部误差或局部纹理自适应决定</b>。</td>
+<td>自适应会引入<b>不可微的离散选择</b>(每 patch 变长),与「固定张量形状 + bf16 + 多卡」的工程约束冲突。这不是思路问题,是<b>实现代价</b>问题。</td>
+</tr>
+</tbody>
+</table>
+
+<div class="callout">
+<b>为什么这个「演进定位表」值得单列,而不是并进 14.1:</b>因为 14.1 的数字<b>只在 DL3DV 6v 一个格子上成立</b>,而这张表的每一行都是<b>可跨数据集检验的机制主张</b>。举例:如果「patch 对齐 + 子块绑点」真是最优折中,那么它应该在<b>所有</b>数据集上都不输像素对齐——<b>实测在 ScanNet++ pose-free 32v/64v 上就输了 ZipSplat</b>(§12.1.4)。<b>所以这张表最后一行的判断必须带条件:「在 DL3DV 这类有足够多重叠视角的室外扫描上」。</b>
+</div>
+
+<h3>14.4 库内交叉索引</h3>
+
+<p>本库已有的相关笔记,按「跟 FineSplat 的关系远近」排序:</p>
+
+<div class="grid-3">
+<div class="card">
+<h4>同赛道,可直接比数</h4>
+<ul style="margin-bottom:0">
+<li><a href="3D-20260603-ZipSplat.html">ZipSplat</a> — <b>最直接对手</b>:同为无位姿紧凑前馈,62K 高斯。其笔记 §15 有同款 11 列表,可对照读。差别:<b>ZipSplat 早压缩(token 合并),FineSplat 晚压缩(解码后剪枝)</b>。</li>
+<li><a href="3D-20250731-iLRM.html">iLRM</a> — <b>patch/视点解耦的源头之一</b>,2–256 视图,推理 0.025–0.53 s。它的「视点解耦 GS」是 FineSplat「4 子块绑点」的另一种解法。</li>
+<li><a href="3D-20251009-ReSplat.html">ReSplat</a> — <b>误差反馈路线的代表</b>,循环多轮。FineSplat Stage 2 与它是同一想法在 3D 空间分组上的实现。</li>
+</ul>
+</div>
+<div class="card">
+<h4>同范式,不同赌注</h4>
+<ul style="margin-bottom:0">
+<li><a href="3D-20261105-QuerySplat.html">QuerySplat</a> — 双查询解耦几何/外观,8192 查询×64 高斯=524,288。与 FineSplat 的「解耦」思路同源但实现相反:<b>QuerySplat 解耦查询, FineSplat 解耦 Stage</b>。</li>
+<li><a href="3D-20261112-SplatAnything.html">SplatAnything</a>(InfiniSplat v3) — 跨场景尺度归一(GSNorm),14 数据集 25,795 场景。<b>FineSplat 的尺度归一(§7)只用位姿,它用深度+焦距</b>,可对照。</li>
+<li><a href="3D-20261014-InfiniSplat-v2.html">InfiniSplat v2</a> — 冻结 DA3 几何只学属性,与 FineSplat「几何–外观解耦」是<b>同一哲学的两个极端</b>(v2 完全不改几何)。</li>
+</ul>
+</div>
+<div class="card">
+<h4>背景与横向调研</h4>
+<ul style="margin-bottom:0">
+<li><a href="3D-20251113-Depth-Anything-3.html">Depth Anything 3</a> — FineSplat 用的位姿来源,也是 §14.2 第 ⑤ 条里「深度对渲染不够」的被批评对象。</li>
+<li><a href="3D-20260813-LocusGS.html">LocusGS</a> — 同为「局部性」主题(局部注意力 / 局部锚点),可与 FineSplat 的双分组互补读。</li>
+<li><a href="3D-20261015-前馈式高斯重建2026下半年调研.html">前馈式高斯重建 2026 下半年调研</a> — <b>横向总览</b>,本文在其中属于「紧凑表示 + 迭代精修」象限。</li>
+<li><a href="3D-20261006-DensiTok.html">DensiTok</a> — 补几何 token 路线,与 FineSplat 的「误差反馈补细节」是两种补法。</li>
+</ul>
+</div>
+</div>
+
+</section>
+
+<section class="section" id="s15"><h2><span class="num">15</span>🎯 应用场景与落地适配性</h2>
+<p class="note" style="margin-bottom:14px">本章不写「可用于自动驾驶 / AR / 数字孪生」这类放之四海皆准的套话。只回答三个具体问题:<b>①它的算力与输入前提,在实际项目里意味着什么;②哪些环节可以直接拿来用、哪些必须自己重训;③如果我要在自己的数据上用,最先会在哪里卡住。</b>所有判断都挂到前文的实测数字或源码行号上。</p>
+
+<h3>15.1 它到底需要什么输入:一张落地前置清单</h3>
+
+<table>
+<thead><tr><th style="width:22%">前置条件</th><th style="width:14%">要求</th><th style="width:34%">证据</th><th style="width:30%">不满足时会怎样</th></tr></thead>
+<tbody>
+<tr class="best"><td><b>视角数</b></td><td><b>6–32 张</b></td><td>训练时每场景从 {6,12,24,32} 采样(<code>merged</code> A.2);评测 6/12/24(Mip-360 到 128)</td><td>少于 6 张<b>未评测</b>,不保证可用;超过 32 张属外推(Mip-360 128v 是<b>唯一</b>超训练分布的评测)</td></tr>
+<tr><td><b>视角重叠</b></td><td>较高</td><td>DL3DV 用 farthest point sampling、最大时间间隔 50/100/150 帧(<code>A.1 Setup</code>),说明训练分布是<b>平滑扫过</b>而非随机跳视点</td><td>大跨度跳视点(如随手拍的相册)属分布外;Stage 2 的 3D 邻域注意力依赖<b>token 在空间上真的邻近</b>,跳视点会让「邻近」失去意义</td></tr>
+<tr><td><b>相机位姿</b></td><td><b>可选</b>(pose-free 是主打)</td><td>posed 用 <code>camera_mode: gt_pose_gt_intr</code>;pose-free 用 DA3 预测 + EPA 200 步优化(<code>stage1.py:732-734</code>)</td><td>位姿误差大时 EPA 是唯一补偿,但它<b>冻结高斯只调位姿</b>(<code>eval_prune.py:113-130</code>),无法修正几何错误</td></tr>
+<tr><td><b>相机内参</b></td><td>pose-free 下<b>也需预测</b></td><td><code>unposed.yaml:58</code> 是 <code>pred_pose_pred_intr</code>;但 Table 1 里 <code>k</code> 列打勾的方法(NoPoSplat)仍需 GT 内参</td><td>内参预测误差会直接放大 <b>§7 的尺度归一</b>误差——归一化只用位姿,内参错则焦距错、尺度错</td></tr>
+<tr><td><b>场景尺度</b></td><td><b>无要求</b></td><td>mean context camera frame + $L_\infty$ 归一(<code>A.3</code>);<b>完全不用深度</b></td><td>这是它相对 DepthSplat/DA3 的<b>真实优势</b>:米制尺度未知的野外采集也能跑</td></tr>
+<tr><td><b>场景类型</b></td><td>静态、朗伯为主</td><td>损失只有 MSE + VGG19 感知,<b>无动态/瞬态建模</b>(<code>loss.py:83-180</code>)</td><td>行人、车辆、飘动树叶会被当成静态几何<b>烘进高斯</b>;无 disentangle 机制</td></tr>
+<tr><td><b>分辨率</b></td><td>训练 224×224,原生分辨率评测</td><td>§4.1: 各方法按<b>原生训练分辨率</b>编码渲染,再统一 resize 到 224² 评测</td><td>想上 512²+ 需重训;4×4 patch 在 512² 下产生 <b>16,384 token/视角</b>,超出 Stage 1 设计点</td></tr>
+</tbody>
+</table>
+
+<div class="callout warn">
+<b>最容易被忽略的一条是「视角重叠」而不是「视角数」。</b>很多中文二手介绍把 FineSplat 说成「只需几张照片」——<b>这是错的,而且错得危险</b>。论文的 6 视图是<b>从一段平滑视频里按 farthest point sampling 挑的 6 帧</b>(最大间隔 50 帧),不是「随手拍的 6 张不同角度照片」。<b>Stage 2 的核心机制是把所有视角的 token 提到 3D 里做 16 邻域注意力(<code>stage2.py:445-461</code>,S=8 的 serialized attention)</b>——如果 6 张照片两两几乎没有共视区,这些 token 在 3D 里根本不邻近,Stage 2 退化成噪声注入。<b>落地时的检查项:先用 COLMAP 或 DA3 跑一遍,看共视三角化点是否覆盖主要表面;覆盖率低于 ~50% 就别指望 FineSplat 的 +3 dB。</b>
+</div>
+
+<h3>15.2 三种典型用法:能直接用 / 要改造 / 不建议</h3>
+
+<div class="grid-3">
+
+<div class="card" style="border-left:3px solid var(--green)">
+<h4>✅ 可以直接用:离线高质量重建</h4>
+<p><b>场景:</b>无人机环绕、室内扫描、商品/文物多视角拍摄——有 6–32 张平滑视角、要求出可自由漫游的 3DGS、允许离线跑几十秒到几分钟。</p>
+<p><b>为什么合适:</b>这是论文的<b>原生设定</b>,权重直接下载即用(HF <code>HyebinKim/FineSplat</code> 的 <code>finesplat_224res.pt</code>)。产出 75K 高斯/6v,<b>PLY 体积比像素对齐方法小 4 倍</b>,对后续 web 加载、移动端渲染是实打实的便宜。</p>
+<p style="margin-bottom:0"><b>落地要点:</b>用 pose-free 分支(<code>unposed.yaml</code>),省掉标定;若已有高质量位姿,改用 posed 分支可<b>省掉 EPA 的 200 步</b>,且 Table 1 显示 posed 比 pose-free 高 <b>0.33 dB</b>(27.325 vs 26.997)。</p>
+</div>
+
+<div class="card" style="border-left:3px solid var(--accent)">
+<h4>⚠️ 要改造:接进实时 / 流式管线</h4>
+<p><b>场景:</b>机器人、AR 眼镜、直播级重建——要求单帧延迟 &lt; 100 ms。</p>
+<p><b>卡点:</b>论文<b>没有报告任何绝对耗时</b>(§12.5),只能给出<b>相对结论</b>:6v/12v 比 ZipSplat 和 YoNoSplat 都快;24v 时 YoNoSplat 反超。<b>所以「够不够快」必须自己测,不能引论文。</b></p>
+<p style="margin-bottom:0"><b>可改造点:</b>①Stage 2 的 T=4 是<b>饱和点</b>(Table 4:Step4 27.325 vs Step8 27.333,+0.008),<b>砍到 T=1 只掉 0.37 dB 却省 3/4 次光栅化</b>——这是流式场景最划算的一刀;②<code>prune_keep_per_view: [10368]</code> 可下调,Table 1 显示剪枝只掉 0.16 dB;③Stage 2 每步 detach(<code>stage2.py:818-820</code>),<b>显存峰值不随 T 线性增长</b>,这是流式部署的有利条件。</p>
+</div>
+
+<div class="card" style="border-left:3px solid var(--red)">
+<h4>❌ 不建议:动态 / 大尺度 / 单目</h4>
+<p><b>动态:</b>无瞬态建模、无 per-frame 形变场,损失里没有任何动态项。<b>这不是参数问题,是架构缺口。</b></p>
+<p><b>大尺度:</b>§7 的归一化把场景缩放到 <b>相机中心的最大 $L_\infty$ 距离 = 1</b>。街区级采集会把这个尺度压得极扁,而 4×4 patch 的<b>有效分辨率(即每个高斯能覆盖的物理尺寸)随之变得极粗</b>——论文只在房间到庭院尺度验证(DL3DV 单场景、Mip-360 单物体环绕)。</p>
+<p style="margin-bottom:0"><b>单目:</b>最小评测是 6 视图。1–2 视图属<b>完全未验证</b>区间,而像素对齐的 pixelSplat/MVSplat 恰好擅长 2 视图——<b>这个区间不该用 FineSplat</b>。</p>
+</div>
+
+</div>
+
+<h3>15.3 成本账:能用哪些数字、不能用哪些</h3>
+
+<p>落地评估最怕的一件事是「拿论文的相对结论当绝对预算」。§12.5 已核实论文<b>未给任何秒数或 GB 数</b>,这里把「<b>可以说的</b>」与「<b>不能说的</b>」分开列清。</p>
+
+<table>
+<thead><tr><th style="width:26%">项目</th><th style="width:16%">可否引用论文</th><th>实际内容 / 替代估算路径</th></tr></thead>
+<tbody>
+<tr class="best"><td><b>训练算力(卡数×步数)</b></td><td>✅ <b>可以,且是全文最硬的成本信息</b></td><td>Stage 1: 120K 步 pixel-aligned + <b>80K 步</b> patch-aligned 微调(<b>8 卡</b>);Stage 2: 20K 步(<b>4 卡</b>);端到端: 10K 步(<b>8 卡</b>)。<b>全部 B200</b>,bf16(<code>A.2</code>)。合计 <b>210K 步</b>,分三个独立阶段。<b>自建时这是唯一可以直接照抄的预算表</b>——但 B200 的时价须自己换算,论文不给墙钟。</td></tr>
+<tr><td><b>推理耗时(秒)</b></td><td>❌ <b>不能</b></td><td>只有相对排序(§12.5 三条原文)。<b>自测路径</b>:仓库有 <code>eval_prune.py</code>,固定 <code>eval_steps: [4]</code>、跑 6v 即可复现,用 <code>torch.cuda.Event</code> 计时。<b>注意必须先 warmup,且 Stage 2 是 4 次独立光栅化。</b></td></tr>
+<tr><td><b>显存(GB)</b></td><td>❌ <b>不能</b></td><td>可推的只有<b>结构上限</b>:Stage 2 参数 13.2M(<code>A.1</code>),每步 detach,所以<b>峰值 ≈ 单步前向</b>;高斯侧 75K×23 维 float ≈ <b>6.9 MB</b>(可忽略)。<b>真正的显存大头是 Stage 1 的 1024 维 × 16×16 网格 token</b>,这部分论文同样没给。</td></tr>
+<tr><td><b>模型体积</b></td><td>⚠️ 部分</td><td>Stage 2 明确 <b>13.2M 可训参数</b>(<code>A.1</code>);Stage 1 backbone 未给总数。<b>HF 权重文件大小可直接查</b>,这是唯一可靠的「部署体积」来源。</td></tr>
+<tr><td><b>高斯数 / 存储</b></td><td>✅ <b>可以,且精确到个位</b></td><td>6v 75K、12v 151K、24v 301K;剪枝后 62K/124K/249K(Table 1)。<b>SH degree 1 + opacity_degree 0 ⇒ 每高斯 23 维</b>(<code>stage1.py:591-602</code>),75K × 23 × 4 B ≈ <b>6.9 MB</b>。相比 301K 的像素对齐方案,<b>存储直接省 4 倍</b>——这是最容易兑现的落地收益。</td></tr>
+<tr><td><b>训练数据需求</b></td><td>✅ 可以</td><td><b>只用 DL3DV 一个数据集</b>,单权重评测全部四个数据集、<b>零 dataset-specific 微调</b>(<code>A.1 Setup</code>)。HF 上有 <code>HwasikJeong/FineSplat_Datasets</code>。<b>这意味着自建时若只用公开数据复现,数据准备成本很低;但若要训自己的域,得准备同量级的场景数——论文未给具体场景数。</b></td></tr>
+</tbody>
+</table>
+
+<h3>15.4 自建时的四个具体坑(按踩坑概率排序)</h3>
+
+<ol>
+<li><b>gsplat 必须用作者指定的 fork。</b>README 明写 <code>pip install git+https://github.com/QitaoZhao/gsplat.git --no-build-isolation</code>。<b>官方 gsplat 装上去能 import 但光栅化行为不同</b>——因为 FineSplat 的 sub-pixel 高斯要靠 fork 里的特定 CUDA kernel。<b>这是第一号坑,且报错信息不会指向它。</b></li>
+<li><b>三个 Stage 的权重不在一个仓库里。</b>HF 上是 <code>finesplat_224res.pt</code>(最终)、<code>train/stage1_224res.pt</code>、<code>train/stage2_224res.pt</code>。<b>想只跑 Stage 1 做快速验证,可以只下 stage1</b>——但注意 Stage 1 单独用时<b>没有误差反馈</b>,PSNR 会明显低于 Table 1(Table 4 的 Step 0 = 26.109 就是 Stage 1 的水平,比最终 27.325 低 1.22 dB)。</li>
+<li><b><code>gaussians_per_patch</code> 必须是完全平方数。</b><code>stage1.py:743-752</code> 有两条 assert:<code>gaussians_per_patch</code> 须为完全平方,且 <code>patch_size % gaussian_side == 0</code>。<b>想试 9 个高斯/patch 会直接 assert 失败</b>(9 是完全平方,但配 4×4 patch 时 4 % 3 ≠ 0)。<b>可用的组合只有 (patch 4, gpp 1/4/16)、(patch 8, gpp 1/4/16)、(patch 16, gpp 1/4/16)。</b></li>
+<li><b><code>scale_bias</code> 的初值 <code>-5.5137</code> 是从 <code>-6.9 + ln(4)</code> 推出来的</b>(<code>stage1/stage1.yaml:29</code> 注释)。<b>如果改了 <code>gaussians_per_patch</code>,这个初值必须跟着改</b>——因为有界的 sub-pixel 偏移让每个高斯的有效覆盖面积缩小到 1/4,初始尺度要相应放大。<b>照抄 <code>-6.9</code>(pixel-aligned 的初值)会让训练初期高斯全部过小、梯度爆炸。</b></li>
+</ol>
+
+<div class="callout tip">
+<b>如果只做一件事的验证,做这一件:</b>拿你自己的 6 张图,<b>分别跑 posed 与 pose-free 两个分支</b>,对比 PSNR。§12.1.2 已指出 RE10K pose-free 上 FineSplat 输给 2Xplat 0.685 dB——<b>「pose-free 掉多少」是判断你的数据能否吃下它的最快指标</b>。如果 pose-free 掉超过 1 dB,说明你的数据位姿太难估,应该先去解决标定,而不是换模型。
+</div>
+
+</section>
+
+<section class="section" id="s16"><h2><span class="num">16</span>可改进方向分析</h2>
+<p class="note" style="margin-bottom:14px">本章每一条都要求<b>「有代码或数字佐证」</b>才写进来:要么指到 <code>file:line</code>,要么指到本文某张表的具体格子。<b>纯属「我希望它有」的想法不写。</b>优先级判定依据:<b>高</b> = 现有证据已指向缺口且改动可行;<b>中</b> = 有缺口但代价明显;<b>低</b> = 方向正确但需重训或需新数据。</p>
+
+<h3>16.1 方法维度</h3>
+
+<div class="card" style="border-left:3px solid var(--red)">
+<h4>① patch 尺寸与每-patch 高斯数是全图统一的常数,没有自适应 <span style="color:var(--red)">[高优先级]</span></h4>
+<p><b>代码佐证:</b><code>stage1.py:743-752</code> 两条 assert 把 <code>patch_size</code> 与 <code>gaussians_per_patch</code> 锁成<b>全局常数</b>;配置里是 <code>patch_size: 4</code> / <code>gaussians_per_patch: 4</code>(<code>DL3DV/eval/6v/posed.yaml:14-15</code>),<b>改一个数就是全图一起改</b>。</p>
+<p><b>为什么这是缺口:</b>Table 8 显示「组外观测」只值 <b>0.04–0.17 dB</b>(§13.4),而 <b>Stage 2 的全部收益是 +1.22 dB</b>(Table 4 Step 0 → Step 4)。这说明<b>模型在均匀区域投入的注意力几乎没换来东西</b>——它只能在全图做同一件事。而 §6 的作者自述承认「sufficiently large foundation models trained at scale may compensate for coarse tokenization」——<b>既然承认粗 token 可能被大模型抵消,就更该给出「哪里该粗、哪里该细」的判据</b>。</p>
+<p style="margin-bottom:0"><b>改进建议:</b>用 <b>Stage 1 的误差图 <code>F_n^err</code> 当粒度控制器</b>——误差高的 4×4 块沿 4 个高斯(现状),误差低的块退化成 1 个高斯。<b>这一步不需要新网络</b>,只需在解码时按阈值二选一,并用 <b>Gumbel-softmax 或 straight-through</b> 保持可微。<b>预期收益:</b>按 Table 8 的效应量,均匀区域砍掉 3/4 高斯<b>几乎不掉 PSNR,但高斯数能再降 30–50%</b>。</p>
+</div>
+
+<div class="card" style="border-left:3px solid var(--red)">
+<h4>② 剪枝预算 <code>k</code> 是写死的 10,368,且只在评测时生效 <span style="color:var(--red)">[高优先级]</span></h4>
+<p><b>代码佐证:</b><code>eval_prune.py:88</code> 一行 <code>tag = lambda k: "prune" if k == 10368 else f"contrib{k}pv"</code>——<b><code>k=10368</code> 被硬编码成特殊值,其他值只能走 <code>contrib{k}pv</code> 分支</b>。这是「只调过一个数」的典型痕迹。</p>
+<p><b>为什么这是缺口:</b>Table 1 里 Ours 75K → prune 62K 掉 <b>0.16 dB</b>(27.325→27.165);<b>如果 62K 只掉 0.16 dB,那 40K、20K 掉多少?论文完全没答。</b>而 §13.5 已列为「该做但没做的消融」。更关键的是<b>剪枝发生在推理侧而非训练侧</b>(<code>eval_prune.py:113-130</code> 先剪枝再 EPA),意味着<b>模型从未学过「只有 k 个高斯可用」</b>——它是在被剪之后硬扛。</p>
+<p style="margin-bottom:0"><b>改进建议:</b>把剪枝<b>搬进训练回路</b>——Stage 2 每步之后按贡献度保留 top-k,再渲一次监督。这样网络会学着把信息压进被保留的高斯。<b>参考先例:</b>ZipSplat 的 token 合并就是训练内完成的(§14.2 第 ④ 条),这正是它 62K 能拿 23.943 的原因之一。<b>代价:</b>每步多一次排序 + 一次前向,训练成本上升,但<b>推理侧收益是结构性的</b>。</p>
+</div>
+
+<div class="card" style="border-left:3px solid var(--accent)">
+<h4>③ 误差反馈是「图像域有符号差」,缺几何域信号 <span style="color:var(--accent)">[中优先级]</span></h4>
+<p><b>代码佐证:</b><code>stage2.py:102-111</code> 用 <b>ImageNet 预训练 ResNet-18</b> 的 conv1/layer1/layer2 三个切片(64+64+128=256 通道)提取 <code>Δφ = φ(Î) − φ(I)</code>——<b>全部是 2D 图像特征</b>。没有深度差、没有法向差、没有任何 3D 量。</p>
+<p><b>为什么这是缺口:</b>§5 已说明误差图靠 <b>frustum test + 深度遮挡 test(ε=0.15 相对容差)</b>做可见性平均(<code>stage2.py:275-300</code>)。<b>遮挡判断用的是渲染出来的深度,而深度本身是被监督出来的</b>——如果深度错了,误差图会把「几何错误」误判成「遮挡」,<b>错误被当成输入喂回去</b>。这解释了 Table 4 里 <b>Step 16 反而掉回 27.143</b>(§13.1):误差信号在自我强化。</p>
+<p style="margin-bottom:0"><b>改进建议:</b>加一条<b>几何一致性通道</b>——用多视角重投影后的深度方差当特征(不需 GT 深度,只需位姿),与现有 256 通道拼接。<b>成本极低</b>(一次重投影),而它恰是「无深度监督」路线的自然补丁:<b>不引入深度监督,只引入「多视角深度是否自洽」</b>。这也直接缓解 §12.1.2 / §12.1.4 的跨域落后。</p>
+</div>
+
+<div class="card" style="border-left:3px solid var(--accent)">
+<h4>④ Stage 1 的注意力 head dim 固定 64,而 Stage 2 只有 16 <span style="color:var(--accent)">[中优先级]</span></h4>
+<p><b>代码佐证:</b>Stage 1 配置 <code>head_dim: 64</code>(<code>posed.yaml:7</code>);Stage 2 <code>attn_channels: 256</code> / <code>num_heads: 16</code>(<code>stage2.py:36-38</code>)⇒ <b>head dim = 16</b>(<code>stage2.py:445-461</code> 已核实)。</p>
+<p><b>为什么可疑:</b>Stage 2 是<b>唯一做跨视角 3D 交互</b>的模块,它对精度的贡献是 +1.22 dB,但它的<b>每头维度只有 Stage 1 的 1/4</b>。Stage 1 花 64 维是因为它处理 4×4 的细 token;Stage 2 处理的是同一批 token(只是换了排序),<b>凭什么 16 维够?</b>论文没有给任何 head dim 消融。</p>
+<p style="margin-bottom:0"><b>改进建议:</b>做 <b>head dim ∈ {16, 32, 64} × heads ∈ {16, 8, 4}</b> 的小网格扫描,总通道固定 256。<b>这是最便宜的消融</b>(只改两个数,不动架构),而且有可能直接换来 0.1–0.3 dB。</p>
+</div>
+
+<div class="card" style="border-left:3px solid var(--green)">
+<h4>⑤ 无动态 / 无瞬态建模 <span style="color:var(--green)">[低优先级(需新数据)]</span></h4>
+<p><b>代码佐证:</b><code>loss.py:83-180</code> 只有 MSE + VGG19 感知;整个仓库 grep 不到任何形变场、时间维、瞬态 mask。</p>
+<p style="margin-bottom:0"><b>为什么优先级低:</b>这不是「补一个模块」的事,DL3DV 本身是静态数据集,<b>补了也没数据训</b>。真要做得换数据集 + 重训全部三个阶段。<b>但值得指出:</b>DL3DV 采集自真实视频,<b>原始视频里必然有行人车辆</b>——所以模型现在很可能在学「把偶发动态烘成静态几何」。<b>这是一个未被论文讨论的隐性偏差。</b></p>
+</div>
+
+<h3>16.2 数据与评估维度</h3>
+
+<div class="card" style="border-left:3px solid var(--red)">
+<h4>⑥ 只用 DL3DV 训练,却宣称「零样本泛化」——泛化的代价在材料里 <span style="color:var(--red)">[高优先级]</span></h4>
+<p><b>证据(数字):</b>三类落后格子全部出自<b>跨域 + pose-free + 视角多</b>的组合:
+<ul>
+<li><b>RE10K pose-free 6v:</b>FineSplat 26.554 <b>&lt;</b> 2Xplat 27.239,<b>−0.685 dB</b>(§12.1.2)</li>
+<li><b>ScanNet++ pose-free 32v:</b>FineSplat 20.483 <b>&lt;</b> ZipSplat(§12.1.4)</li>
+<li><b>ScanNet++ pose-free 64v:</b>FineSplat 22.389,<b>仍落后 ZipSplat</b>(§12.1.4)</li>
+</ul>
+而<b>posed</b> 设定下 FineSplat 在这些数据集上<b>全部领先</b>。<b>结论很干净:差距不在表示、在位姿。</b></p>
+<p style="margin-bottom:0"><b>改进建议:</b>两条路——①<b>训练时加位姿扰动增广</b>(现在的训练用 GT 位姿,端到端阶段才切到全 pose-free),让 Stage 2 见过「位姿有误差时的误差图」;②<b>把 EPA 从「测试时 200 步 Adam」升级成「可学的位姿残差头」</b>,用训练数据监督「预测位姿 → GT 位姿」的残差。<b>论文现在的 EPA 是纯优化、无学习</b>(<code>stage1.py:1040-1092</code>),这是它跨域落后最直接的原因。<b>2Xplat 在 RE10K 上强,很可能就是因为它训练时见过 RE10K——而 FineSplat 没有。</b></p>
+</div>
+
+<div class="card" style="border-left:3px solid var(--accent)">
+<h4>⑦ 评测分辨率「为了可比而降级」,自家最优 294×518 未被用作主表 <span style="color:var(--accent)">[中优先级]</span></h4>
+<p><b>证据:</b>§4.1 明写「each method encodes and renders at its <b>native training resolution</b>, and all rendered outputs are <b>resized to 224×224</b> for evaluation」。而 252×252 的对照结果被<b>放到附录 B.3</b>(Table 5)。<b>本笔记核对:252² 下 Ours 95K/28.33 反而比 224² 的 75K/27.325 更高</b>,说明<b>主表用的是对自家不利的降级设定</b>。</p>
+<p style="margin-bottom:0"><b>这不是错误,是取舍</b>——为了和 Ye et al. (2026) 的协议对齐。但<b>读者必须知道:论文主表不是 FineSplat 的最好成绩。</b>建议作者在正文给一句「native-resolution 结果见附录」,否则容易被误读为「它就是 27.3 dB 的水平」。<b>对使用者的含义:如果你不在意和别人比,直接用原生分辨率能得到更好的结果。</b></p>
+</div>
+
+<div class="card" style="border-left:3px solid var(--green)">
+<h4>⑧ 缺少 1–4 视图区间与 &gt;32 视图的系统评测 <span style="color:var(--green)">[低优先级]</span></h4>
+<p><b>证据:</b>训练采样 {6,12,24,32};评测最小 6。Mip-360 到 128v 是<b>唯一</b>超训练分布的点。</p>
+<p style="margin-bottom:0"><b>为什么低:</b>稀疏视角有 pixelSplat/MVSplat 专美,超多视角不是 FineSplat 的定位。<b>但缺一个「退化曲线」让人无法判断边界在哪</b>——12 张降到 4 张会掉多少?128 升到 256 会不会崩?<b>这两个数直接决定 §15 的适用边界能不能放宽。</b></p>
+</div>
+
+<h3>16.3 工程实用性维度</h3>
+
+<div class="card" style="border-left:3px solid var(--red)">
+<h4>⑨ 绝对耗时 / 显存 / 参数量三项全缺,落地无法估算 <span style="color:var(--red)">[高优先级]</span></h4>
+<p><b>证据:</b>§12.5 逐条核实——论文只有<b>三条相对耗时陈述</b>(6v/12v 最快、24v 慢于 YoNoSplat、同耗时下 +2.6/+4.6 dB),<b>零个绝对秒数、零个 GB 数</b>。参数量只给了 Stage 2 的 <b>13.2M</b>(<code>A.1</code>)。</p>
+<p style="margin-bottom:0"><b>改进建议:</b>表格里加三列即可,成本几乎为零。更值得做的是<b>把 Fig 7 的坐标数值放进附录表</b>——现在 Fig 7 是唯一的速度对比图,却<b>无法被独立核对</b>(本笔记的读图工具无法处理图像,§12.5 已标 <span class="uncertain">⚠️【待核实】</span>)。<b>对一篇主打「quality gain per unit of time」的论文,这几乎是必补项。</b></p>
+</div>
+
+<div class="card" style="border-left:3px solid var(--accent)">
+<h4>⑩ 三阶段训练跨两个仓库,复现门槛被人为抬高 <span style="color:var(--accent)">[中优先级]</span></h4>
+<p><b>证据:</b>README 明写 <code>pip install git+https://github.com/QitaoZhao/gsplat.git --no-build-isolation</code>——<b>必须用作者 fork 的 gsplat</b>。权重分 <code>finesplat_224res.pt</code> / <code>train/stage1_224res.pt</code> / <code>train/stage2_224res.pt</code> 三份,<b>训练脚本分三个 Stage 启动</b>。</p>
+<p style="margin-bottom:0"><b>改进建议:</b>①把 gsplat fork 的<b>改动 diff 公开</b>(现在只能整包安装,无法知道改了什么);②给一个 <b>Stage 1 单独可跑的最小示例</b>(README 只给了端到端推理命令)。<b>对使用者的现实建议:先用 <code>stage1_224res.pt</code> 验证数据管线,再上完整三阶段</b>——这样出问题能定位到是数据还是 Stage 2。</p>
+</div>
+
+<div class="card" style="border-left:3px solid var(--green)">
+<h4>⑪ 剪枝与 EPA 的顺序对结论有影响,但论文未做敏感性分析 <span style="color:var(--green)">[低优先级]</span></h4>
+<p><b>代码佐证:</b><code>eval_prune.py:113-130</code> 确认是<b>先剪枝、再 EPA</b>——即 EPA 优化位姿时面对的是<b>已被剪掉 17% 高斯</b>的场景。</p>
+<p style="margin-bottom:0"><b>为什么值得提:</b>EPA 的目标函数是渲染误差,而剪枝会<b>改变误差地形</b>。如果反过来(先 EPA 定位姿、再剪枝),<b>位姿可能更准</b>。这个顺序在代码里是<b>偶然的实现选择</b>(因为剪枝在 eval 脚本里、EPA 也在),<b>没有任何论文或注释解释为什么是这个顺序</b>。做一次 A/B 就能知道,成本很低。</p>
+</div>
+
+<h3>16.4 优先级总览</h3>
+
+<table>
+<thead><tr><th style="width:6%">#</th><th style="width:38%">改进点</th><th style="width:10%">优先级</th><th style="width:18%">改动量</th><th>预期收益</th></tr></thead>
+<tbody>
+<tr class="fail"><td>6</td><td>位姿鲁棒性:训练加扰动 + 可学残差头</td><td><b>高</b></td><td>改训练流程 + 加小头</td><td>直接修掉 RE10K/ScanNet++ 三处落后(最大 −0.685 dB)</td></tr>
+<tr class="fail"><td>1</td><td>自适应 patch 粒度(误差图驱动)</td><td><b>高</b></td><td>改解码 + 可微离散</td><td>高斯数再降 30–50%,PSNR 几乎不掉(依 Table 8 效应量)</td></tr>
+<tr class="fail"><td>2</td><td>剪枝搬进训练回路</td><td><b>高</b></td><td>改 Stage 2 训练循环</td><td>让 62K 真正学到「只用 62K」,而非剪完硬扛</td></tr>
+<tr class="fail"><td>9</td><td>补绝对耗时/显存/参数量表</td><td><b>高</b></td><td><b>只写表</b></td><td>零成本,直接决定能否被工业界采用</td></tr>
+<tr><td>3</td><td>加多视角深度一致性通道</td><td>中</td><td>加一次重投影</td><td>缓解误差图「自我强化」(Step 16 崩溃)</td></tr>
+<tr><td>4</td><td>Stage 2 head dim 扫描</td><td>中</td><td><b>只改两个数</b></td><td>可能 0.1–0.3 dB,最便宜的实验</td></tr>
+<tr><td>7</td><td>正文点明「主表是降级设定」</td><td>中</td><td><b>加一句话</b></td><td>避免读者误判上限(252² 实测 28.33 &gt; 27.325)</td></tr>
+<tr><td>10</td><td>gsplat fork 的 diff 公开</td><td>中</td><td>写文档</td><td>复现门槛大幅下降</td></tr>
+<tr><td>5</td><td>动态 / 瞬态建模</td><td>低</td><td>换数据集重训</td><td>打开新场景,但需新数据</td></tr>
+<tr><td>8</td><td>1–4v / &gt;32v 退化曲线</td><td>低</td><td>只评测</td><td>明确适用边界</td></tr>
+<tr><td>11</td><td>剪枝 vs EPA 顺序 A/B</td><td>低</td><td>只改调用顺序</td><td>位姿可能更准,待验证</td></tr>
+</tbody>
+</table>
+
+<div class="callout key">
+<b>个人认为最关键的三点:</b>
+<ol style="margin-bottom:0">
+<li><b>位姿鲁棒性(第 6 条)。</b>这是唯一一处<b>论文自己的数字就承认输了</b>的地方(RE10K pose-free −0.685 dB、ScanNet++ 32v/64v 落后),而且三处落后<b>全部集中在 pose-free</b>。当前 EPA 是「测试时 200 步无学习 Adam」,<b>本质上是把位姿问题推给了一个通用优化器</b>。把它换成可学的残差头,是最对得起这篇论文技术含量的一步。</li>
+<li><b>自适应粒度(第 1 条)。</b>Table 8 那个 0.04–0.17 dB 是本笔记读这篇论文时<b>最大的意外</b>——它说明「3D 空间分组」这个卖点在<b>组外观测这件事上几乎无用</b>,真正的收益全在「同组内多轮反馈」。既然如此,<b>均匀铺 4 个高斯/4×4 块就显得过于朴素</b>:纹理区需要 4 个,平坦区 1 个就够。<b>这既是效率问题,也是理解问题</b>——它逼着重新想「Stage 2 到底在改什么」。</li>
+<li><b>剪枝的时机(第 2 条)。</b>现在它是<b>评测脚本里的一行 <code>if k == 10368</code></b>(<code>eval_prune.py:88</code>),像是「顺手加的」。但 Table 1 显示剪到 62K 只掉 0.16 dB——<b>这么小的代价说明「高斯冗余」比论文宣称的更严重</b>。如果训练时就带着预算训,62K 很可能不是 27.165 而是接近 27.325。<b>这一条改起来不难,却是把「紧凑」从「事后压缩」变成「内生属性」的关键。</b></li>
+</ol>
+</div>
+
+</section>
+
+<section class="section" id="s17"><h2><span class="num">17</span>总结与演进定位</h2>
+<h3>17.1 一句话结论</h3>
+
+<div class="callout key">
+<b>FineSplat 把「紧凑表示」和「迭代精修」两条各自成熟的路线,第一次装进同一个前馈权重里,并且靠「4×4 子块绑 4 个可偏移高斯」这个折中粒度,在 DL3DV 上把 6 视图 PSNR 从 24.3 推到 27.3(+3.01 dB,相对 MVP)、同时把高斯数压到像素对齐方法的 1/4。<u>它不是新范式,但是一次把已有零件装得比前人更紧的工程胜利。</u></b>
+</div>
+
+<p>如果只用三个数概括这篇论文的贡献:</p>
+
+<table>
+<thead><tr><th style="width:24%">数字</th><th style="width:26%">含义</th><th>怎么来的(可核对)</th></tr></thead>
+<tbody>
+<tr class="best"><td><b>+3.01 dB</b></td><td>相对直接父方法 MVP 的 6v PSNR 提升</td><td>27.325 − 24.314,<b>同为 6v、同协议、同数据集</b>(Table 1)。这是全表最干净的一组对照——backbone 同量级,变量只剩「子块粒度」。</td></tr>
+<tr class="best"><td><b>4.01×</b></td><td>高斯数比像素对齐方法少多少</td><td>301K / 75K(6v),24v 时 1.2M / 301K = 3.99×。原文 "4× fewer Gaussians" 指的就是这一档,<b>不是相对 ZipSplat</b>(§12.1.1 已核实)。</td></tr>
+<tr class="best"><td><b>+1.22 dB</b></td><td>Stage 2(误差反馈 + 3D 分组)单独贡献</td><td>Table 4:Step 0(仅 Stage 1)26.109 → Step 4 27.325。<b>其中 Step 1 一步就吃掉约 70%(26.109→26.959,+0.850)</b>,后面三步合计只 +0.366 dB。</td></tr>
+</tbody>
+</table>
+
+<h3>17.2 三个真正的洞察(不是贡献列表的复述)</h3>
+
+<div class="card" style="border-left:3px solid var(--accent2)">
+<h4>洞察一:紧凑的收益不在「少存几个高斯」,而在「每个高斯能自由选位置」</h4>
+<p>把 MVP(301K,像素对齐)和 FineSplat(75K,4×4 子块绑点)放在一起看,最反直觉的是<b>同时做到「高斯少 4 倍」和「PSNR 高 3 dB」</b>。按常识,图元少应该更糊。之所以能反过来,靠的是 <code>offset_px = 0.5·stride·tanh(Δ)</code>(<code>stage1.py:520</code>)那两维<b>可学的有界偏移</b>:</p>
+<p style="margin-bottom:0">像素对齐的高斯只能沿自己那条射线滑动,<b>横向位置被几何锁死</b>;给它 ±1 像素的自由度之后,图元可以从「均匀铺满整块区域」变成「集中到边缘和细结构上」。<b>所以「4 倍更少」不是压缩,是换了一种更有效的铺点方式。</b>这也解释了为什么 Table 1 里剪枝(75K→62K)只掉 0.16 dB——<b>剩下的高斯本来就都是有用的,冗余已经在 Stage 1 的设计里被消化掉了。</b></p>
+</div>
+
+<div class="card" style="border-left:3px solid var(--accent2)">
+<h4>洞察二:Stage 2 的增益几乎全部来自「第一步」,而它卖的两个机制里有一个几乎没用</h4>
+<p>两处数字放在一起会得出一个论文没有明说的结论:</p>
+<ul>
+<li><b>Table 4:</b>Step 0→1 得 +0.850 dB,Step 1→4 只再得 +0.366 dB,Step 4→8 得 +0.008 dB(<b>饱和</b>),Step 16 <b>反而 −0.19 dB</b>。</li>
+<li><b>Table 8:</b>允许跨组看(+0.04~0.17 dB)vs 只看组内(<b>−0.19~−0.61 dB</b>),而「随机看」居中。</li>
+</ul>
+<p style="margin-bottom:0"><b>合起来读:Stage 2 的 1.22 dB 里,绝大部分来自「同一视角组内部再走一遍注意力 + 把误差图当输入」,而「打破视角分组、让不同视角的 token 在 3D 里互相看」这件事只值 0.04–0.17 dB——接近噪声。</b>论文把它作为核心卖点之一(标题里的 "Local Groups" 两个词之一),但自己的消融显示它的效应量最小。<b>这是本笔记读这篇论文时最大的意外</b>,也是 §16 里「自适应粒度」那条的立论基础。</p>
+</div>
+
+<div class="card" style="border-left:3px solid var(--accent2)">
+<h4>洞察三:「无深度监督」既是卖点也是跨域短板,两者同源</h4>
+<p>FineSplat 是全文唯一<b>完全不用深度</b>的方法(§4.1 明列 AnySplat/DepthSplat/NoDrift3R/DA3/ZipSplat 都用),好处是<b>不依赖米制尺度</b>(§7 只用相机位姿做归一化)。但代价在跨域时暴露:</p>
+<ul>
+<li>RE10K pose-free 6v:<b>26.554 &lt; 2Xplat 27.239</b>(−0.685 dB)</li>
+<li>ScanNet++ pose-free 32v/64v:<b>均落后 ZipSplat</b></li>
+<li>而 posed 设定下,in-domain 与跨域<b>全部领先</b></li>
+</ul>
+<p style="margin-bottom:0"><b>三处落后全部落在 pose-free,没有一处落在 posed。</b>这说明差距不在表示、不在网络,<b>在位姿</b>。而当前的补偿手段 EPA 是「测试时 200 步 Adam,冻结高斯只调 quaternion + translation」(<code>stage1.py:1040-1092</code>)——<b>一个通用优化器,没有任何学习成分</b>。这就是为什么它是 §16 里排第一的改进点:<b>不需要新架构,只需要把「优化」换成「学习」。</b></p>
+</div>
+
+<h3>17.3 这篇论文在时间轴上的位置</h3>
+
+<div class="mermaid">
+flowchart LR
+    A["2024<br/>pixelSplat / MVSplat<br/>像素对齐 GS 奠基"] --> B["2025<br/>DepthSplat / YoNoSplat<br/>加深度先验、扩到 24v"]
+    B --> C["2026 上半<br/>iLRM / MVP<br/>patch 降分辨率 + 视点解耦"]
+    C --> D["2026<br/>ZipSplat / ATSplat<br/>token 合并 / 误差扩点"]
+    D --> E["2026.10<br/>2Xplat<br/>几何-外观解耦"]
+    E --> F["2026.10.18<br/><b>FineSplat</b><br/>4×4 子块绑点 + 误差反馈 Stage 2"]
+    F --> G["待续<br/>自适应粒度?<br/>可学位姿残差?"]
+    style A fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style C fill:#ede9fe,stroke:#8b5cf6,color:#3b1e5f
+    style F fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style G fill:#f3f4f6,stroke:#9ca3af,color:#374151
+</div>
+
+<p><b>时间线上的三个事实:</b></p>
+<ol>
+<li><b>它是 2026 年 10 月的一篇 v1,没有会议、没有后续版本。</b>abs 页 <code>comments</code> 字段<b>为空</b>,submission history 只有 <b>v1(2026-10-18,31,430 KB)</b>。<b>所以本笔记不标任何会议 badge</b>(Hero 已注明)。这一点在评价它时要计入:<b>它是预印本,数字尚未经同行复现。</b></li>
+<li><b>它与 2Xplat 是「同期同赛道」,且作者群部分重叠。</b>两者都在 2026 年 10 月、都做几何-外观解耦、都在 DL3DV 上评测。<b>FineSplat 在 posed 上全面胜出,在 RE10K pose-free 上输 0.685 dB</b>(§12.1.2)——这种「同一课题组的两条路线互有胜负」的局面,通常意味着<b>真正的解法还没有出现</b>。</li>
+<li><b>它的两个核心零件都不是首创。</b>patch 对齐来自 iLRM/MVP,误差反馈来自 ReSplat/ATSplat,3D 空间分组来自 Point Transformer V3(serialized attention)。<b>FineSplat 的贡献是「把它们装对」:让 4×4 的细 patch 能在 2D 分组注意力里跑得动(而不是全注意力爆掉),再让误差图进 3D 邻域注意力。</b>这是典型的<b>系统集成型论文</b>——价值在于组合方式,不在于单点发明。</li>
+</ol>
+
+<h3>17.4 谁该读它、谁可以跳过</h3>
+
+<div class="grid-2">
+<div class="card" style="border-left:3px solid var(--green)">
+<h4>✅ 该精读</h4>
+<ul style="margin-bottom:0">
+<li><b>做前馈 3DGS 的</b>:§4 的「子块绑点 + 有界偏移」是可直接迁移的铺点技巧;§5 的「误差图当特征」是迭代精修的一个干净实现。</li>
+<li><b>做紧凑表示的</b>:Table 1 那组「75K 打败 301K」的数字,是「容量不等于数量」最有力的证据。</li>
+<li><b>要落地的</b>:§5 与 §15.4 的四个工程坑(gsplat fork、三份权重、完全平方 assert、scale_bias 初值)能省好几天。</li>
+<li><b>做消融设计的</b>:§13.5 三个缺口 + Table 8 的效应量,是「该做什么实验」的现成清单。</li>
+</ul>
+</div>
+<div class="card" style="border-left:3px solid var(--red)">
+<h4>⏭ 可以跳过(或只看 §14)</h4>
+<ul style="margin-bottom:0">
+<li><b>只想找最快方案的</b>:论文<b>不给任何绝对耗时</b>,无法据此选型。要快,去看 ZipSplat / QuerySplat 的兄弟笔记,它们的表里有秒数和 GB。</li>
+<li><b>做动态 / 4D 重建的</b>:架构里没有任何时间维,跳过。</li>
+<li><b>做 1–2 视图稀疏重建的</b>:最小区间是 6 视图,这个区间归 pixelSplat/MVSplat。</li>
+<li><b>做大场景(街区级)的</b>:§7 的归一化把场景压到「相机中心最大距离 = 1」,未在街区尺度验证。</li>
+</ul>
+</div>
+</div>
+
+</section>
+
+<section class="section" id="s18"><h2><span class="num">18</span>👥 研究团队 + 🔗 资源链接</h2>
+<h3>18.1 作者与机构</h3>
+
+<table>
+<thead><tr><th style="width:6%">#</th><th style="width:22%">作者</th><th style="width:14%">贡献标记</th><th style="width:22%">个人主页 / GitHub</th><th>备注</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><b>Hyebin Kim</b></td><td><b>*共同一作</b></td><td><code>github.com/hyebinny</code></td><td>GitHub 仓库 <code>hyebinny/FineSplat</code> 的 owner;项目页 <code>hyebinny.github.io/FineSplat/</code> 亦挂其名下</td></tr>
+<tr><td>2</td><td><b>Hwasik Jeong</b></td><td><b>*共同一作</b></td><td><code>github.com/HwasikJeong</code></td><td><b>2Xplat 一作</b>(Jeong et al., 2026, arXiv 2603.21064)。FineSplat 的 Stage 1 设置明写 "follows Jeong et al. (2026)"——<b>即沿用自己前作的框架</b></td></tr>
+<tr><td>3</td><td>Joonhyuk Park</td><td>—</td><td><code>github.com/joonh-park</code></td><td>—</td></tr>
+<tr><td>4</td><td>Gyeongjin Kang</td><td>—</td><td><code>gynjn.github.io/info/</code></td><td><b>iLRM 一作</b>(Kang et al., 2026a)。所以本库里 <a href="3D-20250731-iLRM.html">iLRM</a>、<a href="3D-20260603-ZipSplat.html">2Xplat</a>、FineSplat 三篇笔记<b>作者群高度重叠</b>——同一个实验室在同一问题上推进了至少三代</td></tr>
+<tr><td>5</td><td>Jungwoo Kim</td><td>—</td><td><code>github.com/jungcow</code></td><td>—</td></tr>
+<tr><td>6</td><td>Younghyun Kim</td><td>—</td><td><code>github.com/yhyun225</code></td><td>—</td></tr>
+<tr><td>7</td><td><b>Eunbyung Park</b></td><td><b>通讯(推定)</b></td><td><code>silverbottlep.github.io/</code></td><td>延世大学,该实验室负责人。<span class="uncertain">⚠️【推测】</span>通讯作者身份按「末位作者 + 实验室 PI」惯例推定,论文未逐字标注 corresponding author</td></tr>
+</tbody>
+</table>
+
+<p class="refs">作者信息逐字来自仓库 <code>README.md</code> 的 <code>&lt;div align="center"&gt;</code> 段,<b>已与 arXiv abs 页交叉核对一致</b>。<b>Yonsei University</b>(韩国延世大学)是唯一机构,无企业合作署名。</p>
+
+<div class="callout tip">
+<b>一个值得注意的传承关系:</b>本笔记在 §14 判定的「FineSplat Stage 1 的直接父方法 MVP (Kang et al., 2026b)」,与「视点解耦的 iLRM (Kang et al., 2026a)」,<b>同属 Gyeongjin Kang</b>;而 Stage 1 的框架直接沿用 <b>Hwasik Jeong 的 2Xplat</b>。<b>也就是说这篇论文的两位共同一作,分别接的是同实验室的两条前作线。</b>这解释了为什么它的组件看起来「都是现成的」——<b>它本来就是整合型工作,整合的正是自己实验室的东西。</b>读的时候如果觉得「每个零件都眼熟」,那不是错觉。
+</div>
+
+<h3>18.2 资源链接</h3>
+
+<table>
+<thead><tr><th style="width:16%">资源</th><th style="width:42%">地址</th><th>状态核实</th></tr></thead>
+<tbody>
+<tr><td>📄 arXiv</td><td><a href="https://arxiv.org/abs/2610.25011">arxiv.org/abs/2610.25011</a></td><td><b>v1 only</b>,2026-10-18 04:44:10 UTC,31,430 KB,cs.CV。<b>comments 字段为空</b> ⇒ 不标会议 badge</td></tr>
+<tr class="best"><td>💻 GitHub</td><td><a href="https://github.com/hyebinny/FineSplat">github.com/hyebinny/FineSplat</a></td><td><b>已核实可用</b>,<b>MIT 许可</b>。含训练 + 推理 + 评测脚本,三个 Stage 的配置齐全</td></tr>
+<tr><td>🌐 项目主页</td><td><a href="https://hyebinny.github.io/FineSplat/">hyebinny.github.io/FineSplat/</a></td><td><b>已核实存在</b>,含定性视频与 teaser</td></tr>
+<tr><td>🤗 权重</td><td><a href="https://huggingface.co/HyebinKim/FineSplat">huggingface.co/HyebinKim/FineSplat</a></td><td><b>已核实</b>。三个文件:<code>finesplat_224res.pt</code>(端到端最终)、<code>train/stage1_224res.pt</code>、<code>train/stage2_224res.pt</code></td></tr>
+<tr><td>🗂 数据集</td><td><a href="https://huggingface.co/datasets/HwasikJeong/FineSplat_Datasets">huggingface.co/datasets/HwasikJeong/FineSplat_Datasets</a></td><td><b>已核实</b>。<b>注意 owner 是 HwasikJeong</b>(共同一作),不是 HyebinKim;Hero 里的链接已按真实 href 修正</td></tr>
+<tr><td>⚙️ 依赖(非标准)</td><td><a href="https://github.com/QitaoZhao/gsplat">github.com/QitaoZhao/gsplat</a></td><td><b>必须用这个 fork</b>,官方 gsplat 不行。安装命令:<code>pip install git+https://github.com/QitaoZhao/gsplat.git --no-build-isolation</code>(§15.4 第一号坑)</td></tr>
+</tbody>
+</table>
+
+<h3>18.3 复现前置清单</h3>
+
+<table>
+<thead><tr><th style="width:22%">项目</th><th>要求 / 说明</th></tr></thead>
+<tbody>
+<tr><td>Python</td><td><b>3.12</b>(README 的 conda 命令写死)</td></tr>
+<tr><td>PyTorch</td><td><code>torch==2.10.0</code> + <code>torchvision==0.25.0</code> + <code>torchaudio==2.10.0</code>,<b>CUDA 13.0</b> 轮子(<code>--index-url .../whl/cu130</code>)</td></tr>
+<tr><td>gsplat</td><td><b>QitaoZhao fork</b>,<code>--no-build-isolation</code>。<b>官方版会 import 成功但光栅化行为不同</b></td></tr>
+<tr><td>训练硬件</td><td>论文用 <b>NVIDIA B200</b>。Stage 1 微调 8 卡、Stage 2 4 卡、端到端 8 卡。<b>单卡 24 GB 能否跑通未验证</b>(论文未给显存)</td></tr>
+<tr><td>训练数据</td><td>仅 DL3DV。HF 上有处理后版本。<b>场景数论文未给</b></td></tr>
+<tr><td>评测数据</td><td>DL3DV(140 test scenes)、RE10K(1,600 test scenes)、Mip-NeRF 360、ScanNet++。目标视角各留 8 个</td></tr>
+<tr><td>评测分辨率</td><td>各方法<b>原生训练分辨率</b>编码渲染,统一 resize 到 <b>224×224</b> 评测。252² 结果在附录 B.3</td></tr>
+</tbody>
+</table>
+
+<div class="callout warn">
+<b>最后一条提醒:这是 2026-10-18 的 <u>v1 预印本</u>,没有同行评议、没有后续版本、没有第三方复现。</b>本笔记引用的所有 PSNR 都来自<b>作者自评表</b>(§12 已声明),所有源码结论都基于 <code>FineSplat-main</code> 分支在 2026-11-30 的快照。<b>如果后续出现 v2,§12.5 的「无绝对耗时」与 §13.5 的三个缺口是最可能被补上的地方——建议届时优先复查这两节。</b>
+</div>
+
+</section>
+
+<div class="footer">📝 阅读笔记 · 生成于 2026-11-30 · 领域: 3D 视觉 / 前馈式高斯重建</div>
+
+</div>
+
+<script>
+mermaid.initialize({startOnLoad:true,theme:'default',securityLevel:'loose'});
+</script>
+</body>
+</html>

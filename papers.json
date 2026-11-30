@@ -5924,6 +5924,86 @@
         "s17",
         "s18"
       ]
+    },
+    {
+      "title": "FineSplat:细 patch、局部组、细节 splat — 4×4 子块绑点 + 双分组与误差反馈的两段式前馈 3DGS",
+      "meta": [
+        "📄 arXiv: 2610.25011",
+        "📅 2026-10-18(v1)",
+        "🏢 Yonsei University",
+        "📌 abs comments 为空(不标会议徽章)",
+        "✅ 已开源(训练 + 推理 + 3 权重 + 数据集)"
+      ],
+      "tags": [
+        "前馈 3DGS",
+        "patch 对齐子像素高斯",
+        "视角分组注意力",
+        "三维空间分组",
+        "序列化注意力",
+        "误差反馈迭代精修",
+        "DA3 位姿初始化",
+        "EPA 位姿精修",
+        "无深度监督",
+        "紧凑高斯表示",
+        "贡献剪枝",
+        "场景尺度归一化"
+      ],
+      "summary": "把「紧凑表示」与「迭代精修」两条各自成熟的路线首次装进同一个前馈权重,并用一个折中粒度把两者接起来:Stage 1 在 <strong>4×4</strong> 细 token 上做 view-wise grouping(组大小固定为 2)预测高斯,每个 token 出 <strong>4 个高斯</strong>、各绑一个 <strong>2×2</strong> 子块,并给 <strong>±1 像素</strong>的有界偏移(offset_px = 0.5·stride·tanh(Δ),stride=2),于是同为 4×4 patch 却能比像素对齐方法<strong>少 4 倍高斯</strong>;Stage 2 把 token 提升为点云、用 space-filling curve 序列化后做 <strong>4 步</strong> 3D 邻域注意力,把「源视角直接误差 e^self」与「跨视角可见性聚合误差 e^agg」注入 token 特征反复精修。结果:DL3DV 6 视图 <strong>27.325 dB</strong>(相对直接父方法 MVP 24.314 提升 <strong>+3.01 dB</strong>,而高斯数只有 75K vs 301K,<strong>4.01×</strong> 更少),Stage 2 单独贡献 <strong>+1.22 dB</strong>(6v)并随视角数增至 <strong>+1.46 dB</strong>(24v);全库首个<strong>零深度监督</strong>的前馈 3DGS(场景尺度只用相机位姿做归一化,s = max‖R̄ᵀ(c−c̄)‖∞),跨域到 RE10K / Mip-NeRF 360 / ScanNet++ 全部零样本。诚实的边界:三处落后<strong>全部</strong>落在 pose-free(RE10K 6v 26.554 输 2Xplat 27.239;ScanNet++ 32v/64v 输 ZipSplat),posed 设定下全胜——差距在位姿不在表示;论文自评的关键消融里,作为核心卖点之一的「打破视角分组」效应量只有 <strong>0.04–0.17 dB</strong>,而 Stage 2 的 1.22 dB 里 <strong>约 70%</strong> 来自第一步(+0.850),卖点与效应量明显错配;论文<strong>未给任何绝对耗时(秒)或显存值</strong>,效率只有三条相对陈述且 24v 时已不是最快。笔记含 <strong>13 张配图</strong>(含 3 张附录全量对比,逐张给出读法)、25 条相对提升百分比逐一手算复核(全部吻合,未发现论文算术错误)、p/k 两列语义反解(Table 1/2/3/5/9 表头<strong>无任何定义</strong>)、main 与 Stage1/Stage2 源码逐行核对(每条标 file:line)、以及论文未写而源码挖出的四处实现真相(双渲染、先剪枝再 EPA、DPT head 融合三层、Stage 2 head dim 仅 16)。",
+      "links": [
+        {
+          "href": "3D-20261018-FineSplat.html",
+          "text": "📖 阅读笔记"
+        },
+        {
+          "href": "https://arxiv.org/abs/2610.25011",
+          "text": "📄 arXiv"
+        },
+        {
+          "href": "https://hyebinny.github.io/FineSplat/",
+          "text": "🌐 项目主页"
+        },
+        {
+          "href": "https://github.com/hyebinny/FineSplat",
+          "text": "💻 GitHub"
+        },
+        {
+          "href": "https://huggingface.co/HyebinKim/FineSplat",
+          "text": "🤗 权重"
+        },
+        {
+          "href": "https://huggingface.co/datasets/HwasikJeong/FineSplat_Datasets",
+          "text": "🗂 数据集"
+        }
+      ],
+      "file": "3D-20261018-FineSplat.html",
+      "section": "3d",
+      "kind": "note",
+      "depth": "deep",
+      "topics": [
+        "前馈式大重建模型",
+        "稀疏与少视角重建",
+        "质量速度权衡与实时"
+      ],
+      "anchors": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8",
+        "s9",
+        "s10",
+        "s11",
+        "s12",
+        "s13",
+        "s14",
+        "s15",
+        "s16",
+        "s17",
+        "s18"
+      ]
     }
   ]
 }
