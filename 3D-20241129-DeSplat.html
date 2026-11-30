@@ -1,0 +1,2696 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DeSplat:把 3DGS 拆成「全局静态 + 逐视角干扰」两套高斯,不加任何语义先验就能滤掉遮挡物</title>
+<script>MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}}</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+
+<style>
+:root{
+  --bg:#0f1419; --panel:#1a2029; --panel2:#222a36; --accent:#60a5fa; --accent2:#a78bfa;
+  --green:#34d399; --orange:#fb923c; --red:#f87171; --yellow:#fbbf24; --code-bg:#0d1117;
+  --text:#e6edf3; --text-dim:#9aa4b2; --border:#2d3748; --tag-bg:#252f3d;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;line-height:1.7;font-size:16px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px 80px}
+.hero{background:linear-gradient(135deg,#0c1828 0%,#16243a 45%,#1e2d4a 100%);border-bottom:3px solid var(--accent);padding:56px 0 44px;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 85% 15%,rgba(96,165,250,.18),transparent 55%),radial-gradient(circle at 10% 90%,rgba(167,139,250,.14),transparent 50%)}
+.hero .inner{max-width:1080px;margin:0 auto;padding:0 24px;position:relative;z-index:1}
+.badge{display:inline-block;background:rgba(96,165,250,.15);color:var(--accent);border:1px solid rgba(96,165,250,.4);padding:5px 14px;border-radius:20px;font-size:13px;font-weight:600;margin-bottom:18px}
+h1{font-size:30px;font-weight:800;letter-spacing:-.5px;margin-bottom:10px;line-height:1.25}
+.subtitle{color:var(--text-dim);font-size:17px;margin-bottom:20px}
+.authors{color:#c2cad6;font-size:14px;margin-bottom:8px}
+.org{color:var(--accent);font-size:14px;margin-bottom:22px}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+.links a{display:inline-block;background:var(--panel);color:var(--text);border:1px solid var(--border);padding:7px 15px;border-radius:8px;font-size:14px;text-decoration:none;transition:.2s}
+.links a:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-1px)}
+.toc{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px 28px;margin:28px 0}
+.toc h3{font-size:14px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px}
+.toc ol{columns:2;column-gap:40px;padding-left:20px}
+.toc li{margin-bottom:5px;break-inside:avoid}
+.toc a{color:#a9b4c0;text-decoration:none;font-size:14.5px}
+.toc a:hover{color:var(--accent)}
+.section{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:30px 32px;margin:24px 0}
+.section h2{font-size:22px;font-weight:700;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+.num{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#0f1419;border-radius:8px;font-size:15px;font-weight:800;flex-shrink:0}
+.section h3{font-size:17px;font-weight:600;color:#d4dbe6;margin:22px 0 12px;padding-left:12px;border-left:3px solid var(--accent)}
+.section h4{font-size:15px;font-weight:600;color:var(--accent2);margin:16px 0 8px}
+p{margin-bottom:12px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin:18px 0}
+.card{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:18px}
+.card h4{margin-top:0}
+.callout{background:var(--panel2);border-left:4px solid var(--accent);border-radius:8px;padding:14px 18px;margin:16px 0}
+.callout.key{border-left-color:var(--accent)}
+.callout.warn{border-left-color:var(--orange)}
+.callout.tip{border-left-color:var(--green)}
+.callout.red{border-left-color:var(--red)}
+.callout b{color:var(--accent)}
+.callout.warn b{color:var(--orange)}
+.callout.tip b{color:var(--green)}
+.callout.red b{color:var(--red)}
+.equation{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px 20px;margin:14px 0;overflow-x:auto;position:relative}
+.equation .tag{float:right;color:var(--text-dim);font-size:13px;margin-top:4px}
+.stat-row{display:flex;gap:14px;margin:18px 0;flex-wrap:wrap}
+.stat{flex:1;min-width:120px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:16px;text-align:center}
+.stat .v{font-size:26px;font-weight:800;color:var(--accent)}
+.stat .l{font-size:12.5px;color:var(--text-dim);margin-top:3px}
+.tag-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.tag{background:var(--tag-bg);border:1px solid var(--border);color:#b8c2d0;padding:3px 10px;border-radius:14px;font-size:12.5px}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+th{background:var(--panel2);color:#cfd6e0;text-align:left;padding:9px 11px;border-bottom:2px solid var(--border);font-weight:600}
+td{padding:8px 11px;border-bottom:1px solid var(--border);color:#c2cad6}
+tr.best{background:rgba(52,211,153,.10);font-weight:600}
+tr.best td{color:#a7f3d0}
+tr.fail{background:rgba(248,113,113,.08)}
+tr.fail td{color:#fca5a5}
+.mermaid{background:#f8fafc;border-radius:10px;padding:20px;margin:16px 0;text-align:center}
+.figure{margin:18px 0;text-align:center}
+.figure img{max-width:100%;border-radius:10px;border:1px solid var(--border)}
+.figure .caption{font-size:13px;color:var(--text-dim);margin-top:8px;text-align:left;background:var(--panel2);padding:10px 14px;border-radius:8px;border-left:3px solid var(--accent)}
+code{background:var(--code-bg);color:#c9d1d9;padding:1.5px 6px;border-radius:4px;font-family:'SF Mono',Consolas,monospace;font-size:13px}
+pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:14px;overflow-x:auto;font-size:13px;line-height:1.5}
+pre code{background:none;padding:0}
+ul,ol{padding-left:22px;margin-bottom:12px}
+li{margin-bottom:6px}
+.refs{font-size:13px;color:var(--text-dim)}
+.refs a{color:var(--accent);text-decoration:none}
+.refs a:hover{text-decoration:underline}
+.footer{text-align:center;color:var(--text-dim);font-size:13px;padding:40px 0 0;border-top:1px solid var(--border);margin-top:40px}
+.note{font-size:13.5px;color:var(--text-dim);background:var(--code-bg);border-radius:8px;padding:12px 16px;margin:12px 0;border-left:3px solid var(--accent2)}
+.uncertain{display:inline-block;background:rgba(251,191,36,.12);border-left:3px solid var(--yellow);color:#fcd34d;padding:2px 8px;border-radius:4px;font-size:13.5px}
+.hdiag{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap;margin:16px 0}
+.hbox{flex:1;min-width:150px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;text-align:center}
+.hbox b{color:var(--accent);display:block;margin-bottom:4px;font-size:14px}
+.hbox small{color:var(--text-dim);font-size:12px}
+.harrow{align-self:center;color:var(--accent2);font-size:20px;font-weight:700}
+@media(max-width:760px){.grid-2,.grid-3{grid-template-columns:1fr}.toc ol{columns:1}.hero{padding:36px 0 28px}h1{font-size:24px}}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="inner">
+    <span class="badge">arXiv 2411.19756 · 2024-11-29(v1) / 2025-03-26(v2) · 📊 deep · 鲁棒新视角合成 · 干扰物分解</span>
+    <h1>DeSplat:把 3DGS 拆成「全局静态 + 逐视角干扰」两套高斯,不加任何语义先验就能滤掉遮挡物</h1>
+    <div class="subtitle">DeSplat: Decomposed Gaussian Splatting for Distractor-Free Rendering</div>
+    <div class="authors">Yihao Wang<sup>1</sup> · Marcus Klasson<sup>2</sup> · Matias Turkulainen<sup>2</sup> · Shuzhe Wang<sup>3</sup> · Juho Kannala<sup>2</sup> · Arno Solin<sup>2</sup></div>
+    <div class="org">① 慕尼黑工业大学(TUM) · ② 阿尔托大学(Aalto University) · ③ 奥卢大学(University of Oulu)</div>
+    <div class="links">
+      <a href="https://arxiv.org/abs/2411.19756" target="_blank">📄 arXiv abs</a>
+      <a href="https://arxiv.org/html/2411.19756v2" target="_blank">🌐 HTML 全文(v2)</a>
+      <a href="https://aaltoml.github.io/desplat/" target="_blank">🌐 项目主页</a>
+      <a href="https://github.com/AaltoML/desplat" target="_blank">💻 GitHub</a>
+    </div>
+    <div class="note" style="margin-top:16px">⚠️ abs 页 <code>comments</code> 字段为 <b>空</b> → 按库规范<b>不加会议 badge</b>。但项目页与仓库 README 均标注 <b>CVPR 2025</b>,且 CVF Open Access 已有正式页(<code>pages={722-732}</code>)——<b>会议信息与 abs 页不一致,标记【待核实】</b>(2026-11-30 查证)。<br>
+    ✅ <b>代码已开源</b>(<code>AaltoML/desplat</code>,MIT 许可),形态是 <b>Nerfstudio 插件</b>:继承 <code>SplatfactoModel</code> / <code>SplatfactoModelConfig</code>,光栅化后端是 <code>gsplat==1.0.0</code>。§11 每条结论都标了 <code>file:line</code>。<br>
+    🔍 <b>本文最重要的原创发现</b>:论文附录 Table A9 的「Average」列在 arXiv HTML 里被 LaTeX <code>\phantom</code> 占位符污染,Splatfacto 均值实为 <b>94.01</b> 而非表面读到的「194.01」——反推验证 11 个场景算术均值 = 94.10,吻合。<b>即 DeSplat(107.61 FPS)比 Splatfacto(94.01 FPS)更快</b>,与论文「不牺牲渲染速度」的表述一致。详见 §13.4。</div>
+  </div>
+</div>
+
+<div class="wrap">
+
+<nav class="toc">
+  <h3>目录</h3>
+  <ol>
+    <li><a href="#s1">论文概要与核心贡献</a></li>
+    <li><a href="#s2">研究背景与动机:三条路线的失败模式</a></li>
+    <li><a href="#s3">算法总体框架与符号表</a></li>
+    <li><a href="#s4">模块①:分解式 alpha 合成</a></li>
+    <li><a href="#s5">模块②:逐视角干扰高斯初始化</a></li>
+    <li><a href="#s6">模块③:Per-view Densification(ADC 改造)</a></li>
+    <li><a href="#s7">模块④:双 alpha 正则</a></li>
+    <li><a href="#s8">模块⑤:附录扩展——外观嵌入与背景模型</a></li>
+    <li><a href="#s9">损失函数总表</a></li>
+    <li><a href="#s10">训练与推理流程</a></li>
+    <li><a href="#s11">⚙️ 工程实现细节(源码级)</a></li>
+    <li><a href="#s12">实验结果</a></li>
+    <li><a href="#s13">消融与敏感性分析</a></li>
+    <li><a href="#s14">🔄 同类方法对比分析</a></li>
+    <li><a href="#s15">🎯 应用场景与落地适配性</a></li>
+    <li><a href="#s16">可改进方向分析</a></li>
+    <li><a href="#s17">总结与演进定位</a></li>
+    <li><a href="#s18">👥 研究团队与 🔗 资源链接</a></li>
+  </ol>
+</nav>
+
+<!-- =================== 1 =================== -->
+<section class="section" id="s1">
+<h2><span class="num">1</span>论文概要与核心贡献</h2>
+
+<p><b>一句话概括:</b>野外采集的图像序列里总有人、车、云、光影变化这些「不该出现在静态场景里」的东西。现有方法要么靠 CLIP/DINO/SAM 之类的外部语义特征去「认出」它们(重、慢、语义域外就失效),要么靠不确定度建模把它们「软化」进场景(滤不干净、也无法显式分离)。DeSplat 的做法极其省事:<b>给每一张训练图单独配一套高斯</b>,只用来解释这张图与其它视角不一致的部分;全局那套静态高斯只负责所有视角都一致的内容。两套高斯用 alpha 合成后一起算最朴素的 RGB 重建损失,<b>不加任何语义先验、不引入外部模型</b>,遮挡物就被自动推到「逐视角高斯」里去,而逐视角高斯在渲染新视角时直接被丢掉——干扰物自然消失了。</p>
+
+<div class="callout key">
+<b>核心贡献一句话:</b>把「干扰物过滤」从<b>语义识别问题</b>重新表述成<b>光度一致性的分布问题</b>——凡是能被单视角独有的高斯解释掉的像素,就不该占用全局静态表示。代价是一个训练图像数 × 1000 的额外高斯预算(平均 <b>+21 MB</b>),换来 RobustNeRF 上 Crab(1) <b>36.15 dB</b>、Crab(2) <b>35.23 dB</b>、BabyYoda <b>35.60 dB</b>,三项均超 SpotLessSplats(SLS-mlp)的 35.85 / 34.35 / 33.60。
+</div>
+
+<div class="stat-row">
+  <div class="stat"><div class="v">36.15</div><div class="l">Crab (1) PSNR(dB)</div></div>
+  <div class="stat"><div class="v">+0.30</div><div class="l">vs SLS-mlp(Crab1)</div></div>
+  <div class="stat"><div class="v">1000</div><div class="l">每视角干扰高斯数</div></div>
+  <div class="stat"><div class="v">0</div><div class="l">外部预训练模型</div></div>
+  <div class="stat"><div class="v">+21 MB</div><div class="l">平均额外显存</div></div>
+</div>
+
+<h3>贡献清单(对应原文 Contributions 段)</h3>
+<ol>
+  <li><b>分解式 3DGS 表示</b>(§3.1):把一个场景的高斯拆成全局静态集合 $\mathcal{G}_s$ 与逐训练视角的干扰集合 $\{\mathcal{G}_{d,n}\}_{n=1}^{N}$。两者共享 3DGS 的光栅化路径,只在合成阶段以 alpha 混合叠加。</li>
+  <li><b>免先验的干扰物隐式分割</b>:因为 $\mathcal{G}_{d,n}$ 只对第 $n$ 张图负责,它的不透明度图 $\alpha_d$ 天然就是该视角的干扰物掩码(Fig. 2、Fig. 4 都直接可视化这张图),<b>无需 SAM/CLIP 也不需要掩码监督</b>。</li>
+  <li><b>Per-view ADC</b>:把 3DGS 的 Adaptive Density Control 从「每 $T$ 步全局致密化」改成「每张图被训练 $S$ 次后对该视角的干扰高斯致密化」,解决不同视角遮挡物数量/面积差异极大的问题。</li>
+  <li><b>双 alpha 正则</b>:$\lambda_s|1-\alpha_s|$ 逼静态高斯铺满画面(防背景空洞),$\lambda_d|\alpha_d|$ 逼干扰高斯尽量少(防它去抢静态物体)。</li>
+  <li><b>附录扩展</b>:在 Photo Tourism 这类存在剧烈曝光/天气变化的场景上,把 WildGaussians 的外观嵌入与 Splatfacto-W 的背景模型接进来,形成完整系统。</li>
+</ol>
+
+<div class="callout warn">
+<b>需要提前说清的边界:</b>DeSplat 的分离依据是<b>跨视角光度不一致</b>。任何在多个视角里位置近似不变的东西(长时间站定的行人、固定停放的车辆、平静的水面)都会被判成「静态」而保留下来 —— 论文自己在 Limitations 与 Fig. A14 里承认了这点(Patio 场景黑衣人是典型失败案例,见 §16)。这不是实现 bug,而是<b>该范式的原理性上界</b>。
+</div>
+</section>
+
+<!-- =================== 2 =================== -->
+<section class="section" id="s2">
+<h2><span class="num">2</span>研究背景与动机:三条路线的失败模式</h2>
+
+<p>论文 Table 1 用三个判据把所有前人方法切成了几块:<b>是否需要外部预训练模型</b>(提特征/做分割)、<b>相对原始 3DGS 的渲染性能</b>、<b>能否显式分离静态与瞬态</b>。这三个判据恰好对应三条技术路线的死穴,值得逐条拆开看机制。</p>
+
+<h3>路线 A:鲁棒损失 / 不确定度加权</h3>
+<div class="grid-3">
+  <div class="card">
+    <h4>代表方法</h4>
+    <p>RobustNeRF(利用同类场景的「干净」参考图做跨场景先验)、NeRF-W 系列的 uncertainty field。</p>
+    <p class="refs">机制:给每个像素学一个不确定度,误差大的地方降权。</p>
+  </div>
+  <div class="card">
+    <h4>失败模式</h4>
+    <p><b>只是「降权」不是「移除」</b>。遮挡物仍然参与优化,只是贡献变小;一旦遮挡面积大或多视角重复出现,降权不足以阻止它被固化进静态表示。另外 RobustNeRF 需要同场景的干净参考图,野外不可得。</p>
+  </div>
+  <div class="card">
+    <h4>本文怎么绕开</h4>
+    <p>不降权,而是<b>给它一个专属的"垃圾桶"表示</b>。遮挡物被逐视角高斯完整解释掉,静态高斯的梯度里就没有它的残余。</p>
+  </div>
+</div>
+
+<h3>路线 B:语义特征聚类(SpotLessSplats / WildGaussians / GS-W / SWAG)</h3>
+<div class="grid-3">
+  <div class="card">
+    <h4>代表方法</h4>
+    <p>SpotLessSplats(SLS)用 Stable Diffusion 特征算跨视角鲁棒性;WildGaussians 用 DINOv2;GS-W / SWAG 用其它 2D 基础模型特征。</p>
+    <p class="refs">机制:特征空间里"不该一致"的区域被标成瞬态。</p>
+  </div>
+  <div class="card">
+    <h4>失败模式</h4>
+    <p>三个具体代价:① <b>推理链变长</b>(要跑一遍大模型提特征),Table A8 里 SLS-mlp 训练 24:09、WildGaussians 高达 <b>1:01:30</b>,而 Splatfacto 只要 9:58;② <b>显存</b>陡增(A7:SLS-mlp 119.94 MB、WildGaussians 237.33 MB,vs Splatfacto 68.62 MB);③ <b>语义域偏移</b>——特征模型没见过的东西,分不对。</p>
+  </div>
+  <div class="card">
+    <h4>本文怎么绕开</h4>
+    <p>完全不看语义,只看<b>这张图与其它图是否一致</b>。代价是失去「知道那是什么」的能力(无法区分"人"和"移动的云"),但换来零外部依赖和更短的训练时间(12:56)。</p>
+  </div>
+</div>
+
+<h3>路线 C:外观/瞬态解耦(Splatfacto-W、NeRF On-the-go)</h3>
+<div class="grid-3">
+  <div class="card">
+    <h4>代表方法</h4>
+    <p>Splatfacto-W 用 appearance embedding + 背景模型吸收曝光变化;On-the-go 用 per-image 瞬态嵌入 + 蒸馏。</p>
+    <p class="refs">机制:把「不一致」归结成全局外观偏移或低维瞬态码。</p>
+  </div>
+  <div class="card">
+    <h4>失败模式</h4>
+    <p><b>表达能力不足以描述任意形状的遮挡物</b>。全局外观偏移只能解释整体色温/亮度;低维瞬态码描述不了"一个路人走过"。Table 2 里 Splatfacto-W-T 在 Crab(2) 只有 <b>24.41 dB</b>,比原始 Splatfacto 的 31.20 还差 —— 加了模块反而伤性能,说明建模方向错位。</p>
+  </div>
+  <div class="card">
+    <h4>本文怎么绕开</h4>
+    <p>用<b>一组自由位置的高斯</b>当瞬态表示,几何自由度足够贴合任意遮挡形状。外观/背景模块则退化成<b>可选插件</b>(附录),只在 Photo Tourism 这种极端光照场景启用。</p>
+  </div>
+</div>
+
+<h3>核心洞察:把「是什么」换成「在哪不一致」</h3>
+<div class="callout key">
+<b>关键假设(作者未明写但必须成立):</b>遮挡物在<b>单个视角内</b>可以被一组位置自由的高斯解释干净,且<b>这些高斯不会被其它视角"需要"</b>。反过来说——只要某块内容在多个视角里都需要,优化就会倾向于把它交给全局 $\mathcal{G}_s$(因为 $\mathcal{G}_s$ 的参数被所有视角的梯度共同驱动,$\mathcal{G}_{d,n}$ 只被一张图驱动)。
+</div>
+
+<p>这个假设在什么条件下失效?论文的两处失败案例给了明确答案:</p>
+<ul>
+  <li><b>条件一:遮挡物长期驻留。</b>若一个人在同一位置站了整段采集,那他在 N 张图里都一致 → 与静态景物的统计特征无法区分 → 被判进 $\mathcal{G}_s$。这就是 Patio 场景黑衣人变成黑色伪影的原因(§C.3、Fig. A14)。</li>
+  <li><b>条件二:大范围、非刚性的光度变化。</b>天空的云每帧形状都不同,逐视角高斯确实能"吃掉"它,但这也意味着<b>天空被当成了干扰物</b>——Mountain 场景重建不出天空(§C.3)。这是「一致性」判据无法区分"物体在动"与"光照在变"的直接后果。附录用 appearance embedding 缓解,但野外无监督条件下无法根治。</li>
+</ul>
+
+<div class="callout tip">
+<b>这一节的方法论价值:</b>DeSplat 属于把「表示能力」当先验用的典型——不引入语义知识,而是通过<b>参数共享范围</b>(全局 vs 逐视角)来编码"什么应该一致"。这类"用架构归纳偏置代替数据先验"的思路,在缺少标注/无法调用大模型的场景里通常是最稳的。
+</div>
+</section>
+
+<!-- =================== 3 =================== -->
+<section class="section" id="s3">
+<h2><span class="num">3</span>算法总体框架与符号表</h2>
+
+<p>DeSplat 的结构改动极小 —— 它没有新网络、没有新增损失函数家族、没有外部模型,全部改动集中在<b>「高斯点的组织方式」</b>与<b>「光栅化结果的合成方式」</b>两处。理解这一点很关键:后续所有工程细节(per-view ADC、opacity reset 关闭、RGB 代替 SH)都是从这两处改动推导出来的<b>必要配套</b>,而不是互相独立的设计选择。</p>
+
+<h3>输入与输出</h3>
+<div class="hdiag">
+  <div class="hbox"><b>输入</b><small>N 张训练图 + COLMAP 位姿<br>(R, t, K) + 稀疏点云</small></div>
+  <div class="harrow">→</div>
+  <div class="hbox"><b>静态分支</b><small>$\mathcal{G}_s$ 单套,全局共享<br>初始化自 COLMAP 点云</small></div>
+  <div class="harrow">+</div>
+  <div class="hbox"><b>干扰分支</b><small>$\{\mathcal{G}_{d,n}\}_{n=1}^{N}$ 共 N 套<br>每套 K=1000 点,相机前初始化</small></div>
+  <div class="harrow">→</div>
+  <div class="hbox"><b>输出</b><small>新视角:只渲染 $\mathcal{G}_s$<br>训练视角:附带 $\alpha_d$ 掩码</small></div>
+</div>
+
+<p>注意最后一个箭头。<b>推理时 $\{\mathcal{G}_{d,n}\}$ 被整组丢弃</b> —— 它们只对训练视角有意义,新视角没有对应的 $n$。这既是干扰物"消失"的机制,也是这套方法显存开销只在训练期存在的原因(Table A7 明确把 static 与 distractors 分开列)。</p>
+
+<h3>符号表</h3>
+<table>
+<thead><tr><th>符号</th><th>含义</th><th>形状 / 取值</th><th>备注</th></tr></thead>
+<tbody>
+<tr><td>$\bm{\mu}\in\mathbb{R}^3$</td><td>高斯中心位置</td><td>[N, 3]</td><td>静态与干扰共用语义</td></tr>
+<tr><td>$\bm{\Sigma}\in\mathbb{R}^{3\times3}$</td><td>3D 协方差</td><td>[N, 3, 3]</td><td>由 scales + quats 分解存储</td></tr>
+<tr><td>$o\in[0,1]$</td><td>不透明度</td><td>[N, 1]</td><td>存储为 logit 域</td></tr>
+<tr><td>$\mathbf{c}$</td><td>颜色</td><td>静态 [N, 3, 16]<br>干扰 [N, 3]</td><td><b>静态用 SH(3 阶),干扰用裸 RGB</b></td></tr>
+<tr><td>$\mathbf{c}_s,\alpha_s$</td><td>静态分支合成色 / 累积透明度</td><td>[H, W, 3] / [H, W, 1]</td><td>$\alpha_s$ = gsplat 的 <code>accumulation</code></td></tr>
+<tr><td>$\mathbf{c}_d,\alpha_d$</td><td>干扰分支合成色 / 累积透明度</td><td>[H, W, 3] / [H, W, 1]</td><td>$\alpha_d$ 即隐式干扰掩码</td></tr>
+<tr><td>$\mathbf{c}_{\text{comp}}$</td><td>合成图像,与 GT 算光度损失</td><td>[H, W, 3]</td><td>式 (4)</td></tr>
+<tr><td>$N_{\text{train}}$</td><td>训练视角数</td><td>标量</td><td>决定干扰分支套数</td></tr>
+<tr><td>$K$</td><td>每视角初始干扰高斯数</td><td><b>1000</b></td><td>代码 <code>num_dynamic_points</code></td></tr>
+<tr><td>$S$</td><td>每视角致密化间隔(被训练次数)</td><td><b>10</b></td><td>代码 <code>refine_every_dyn</code></td></tr>
+<tr><td>$T$</td><td>3DGS 原始全局致密化间隔</td><td>100</td><td>静态分支沿用</td></tr>
+<tr><td>$\rho$</td><td>干扰高斯初始化平面深度</td><td><b>0.02</b></td><td>代码 <code>distance</code></td></tr>
+<tr><td>$\mathbf{u}=[\rho u,\rho v,\rho]^\top$</td><td>相机坐标系下的初始化偏移</td><td>[3]</td><td>$u,v\sim\mathcal{U}(0,1)$</td></tr>
+<tr><td>$\lambda_s,\lambda_d$</td><td>双 alpha 正则权重</td><td>各 <b>0.01</b></td><td>Photo Tourism 上 $\lambda_s=0$</td></tr>
+<tr><td>$\lambda_{\text{bg}}$</td><td>背景正则权重</td><td>0.15(仅 PT)</td><td>式 (12)</td></tr>
+<tr><td>$\mathcal{B}_{3\times3}$</td><td>3×3 均值滤波盒核</td><td>[1,1,3,3]</td><td>式 (11)</td></tr>
+<tr><td>$\mathcal{T}_\epsilon$</td><td>背景误差阈值</td><td>0.003</td><td>式 (10)</td></tr>
+</tbody>
+</table>
+
+<div class="callout warn">
+<b>符号陷阱:</b>论文式 (5) 里 $\lambda_s$ 配 $\alpha_s$、$\lambda_d$ 配 $\alpha_d$,看似对称,但两项的<b>优化方向完全相反</b> —— $\lambda_s|1-\alpha_s|$ 是把 $\alpha_s$ <b>往 1 推</b>(画面铺满,别留洞),$\lambda_d|\alpha_d|$ 是把 $\alpha_d$ <b>往 0 推</b>(干扰高斯尽量少)。代码里对应两个独立字段 <code>alpha_bg_loss_lambda</code>(=$\lambda_s$)与 <code>alpha_2d_loss_lambda</code>(=$\lambda_d$),分别控制(见 §7)。
+</div>
+
+<h3>数据流总览</h3>
+
+<div class="mermaid">
+flowchart TD
+    A["COLMAP<br/>稀疏点云 + N 个位姿"] --> B["静态分支 G_s<br/>SH 颜色, 全局共享"]
+    A --> C["for n in 1..N:<br/>G_d,n 初始化<br/>相机前 rho=0.02 平面"]
+    C --> C2["K=1000 点/视角<br/>RGB 颜色, 无 SH<br/>opacity=0.1"]
+
+    B --> D["gsplat 光栅化<br/>render_3d: [H,W,3+1]"]
+    C2 --> E["gsplat 光栅化<br/>render_2d: [H,W,3+1]"]
+
+    D --> F["c_s, alpha_s"]
+    E --> G["c_d, alpha_d"]
+
+    F --> H["alpha 合成<br/>c = c_d + (1-a_d)c_s<br/>+ (1-a_s)(1-a_d)·bg"]
+    G --> H
+
+    H --> I["L_GS = 0.8·L1 + 0.2·L_D-SSIM"]
+    G --> J["L_alpha = ls·|1-a_s| + ld·|a_d|"]
+    I --> K["反传"]
+    J --> K
+
+    K -.->|"仅该视角的 G_d,n 收到梯度"| C2
+    K -.->|"所有视角共同驱动"| B
+
+    style A fill:#e0e7ff,stroke:#6366f1
+    style B fill:#dbeafe,stroke:#3b82f6
+    style C fill:#fee2e2,stroke:#ef4444
+    style C2 fill:#fee2e2,stroke:#ef4444
+    style H fill:#fef3c7,stroke:#f59e0b
+    style K fill:#d1fae5,stroke:#10b981
+</div>
+
+<p>图中最下面两条虚线是整个方法的<b>信息瓶颈所在</b>:$\mathcal{G}_{d,n}$ 只被第 $n$ 个视角的反传触达,而 $\mathcal{G}_s$ 被所有视角共同牵引。这个不对称性带来一个论文没明说但很有用的推论:</p>
+
+<div class="callout key">
+<b>「谁被更多视角需要,谁就属于静态」这条规则是优化动力学的自然结果,不是显式规则。</b>假设某块内容在 $M$ 个视角里都需要被解释:交给 $\mathcal{G}_s$ 时,一个参数要同时降低 $M$ 张图的损失,梯度信号强且一致;交给 $M$ 套 $\mathcal{G}_{d,n}$ 时,要各自拟合一遍,参数总量是 $M$ 倍,还都被 $\lambda_d|\alpha_d|$ 惩罚。因此只要该内容在 $M$ 张图里<b>大致一致</b>,$\mathcal{G}_s$ 就是更省力的解。反之若 $M$ 张图里它长相不同,$\mathcal{G}_s$ 无法同时满足,只能"折中"出一个模糊的平均值(损失高),而 $M$ 套 $\mathcal{G}_{d,n}$ 各自精确拟合(损失低),于是被推到干扰分支。
+</div>
+
+<p>这条推论直接解释了两类失败:遮挡物<b>长期驻留</b>时它其实"一致",$M$ 张图都被满足,$\mathcal{G}_s$ 是更优解 → 被判静态;而天空的云每帧不同时它"不一致",$\mathcal{G}_{d,n}$ 拟合更优 → 被判干扰,于是<b>天空被当成遮挡物吃掉了</b>。两个失败共享同一个机制,只是落在了成功率曲线的两端。</p>
+</section>
+
+<!-- =================== 4 =================== -->
+<section class="section" id="s4">
+<h2><span class="num">4</span>模块①:分解式 alpha 合成(式 4)</h2>
+
+<p>这是论文唯一的<b>架构级</b>创新点 —— 其余全部是训练策略与工程配套。它做的事只有一件:让两条独立的光栅化结果在像素空间叠加,而不是把它们的高斯点混在一起光栅化。</p>
+
+<h3>网络结构表</h3>
+<table>
+<thead><tr><th>步骤</th><th>输入(形状)</th><th>算子</th><th>输出(形状)</th></tr></thead>
+<tbody>
+<tr><td>① 静态光栅化</td><td>$\bm{\mu}_s$ [N<sub>s</sub>,3], quats [N<sub>s</sub>,4], scales [N<sub>s</sub>,3], opac [N<sub>s</sub>,1], SH [N<sub>s</sub>,16,3]</td><td>gsplat <code>rasterization</code>, <code>render_mode="RGB+ED"</code>, <code>sh_degree=3</code></td><td><code>render_3d</code> [H,W,<b>4</b>] → 拆成 $\mathbf{c}_s$ [H,W,3] 与 $\alpha_s$ [H,W,1]</td></tr>
+<tr><td>② 干扰光栅化</td><td>$\bm{\mu}_d$ [N<sub>d</sub>,3], quats [N<sub>d</sub>,4], scales [N<sub>d</sub>,3], opac [N<sub>d</sub>,1], <b>RGB</b> [N<sub>d</sub>,3]</td><td>同一 <code>rasterization</code>,<code>sh_degree=None</code></td><td><code>render_2d</code> [H,W,4] → $\mathbf{c}_d$ [H,W,3] 与 $\alpha_d$ [H,W,1]</td></tr>
+<tr><td>③ 背景(可选)</td><td>appearance embedding $\mathbf{e}_j$ [d<sub>e</sub>]</td><td>MLP → SH 系数 → <code>spherical_harmonics</code></td><td><code>background</code> [H,W,3]</td></tr>
+<tr><td>④ 合成</td><td>$\mathbf{c}_d,\alpha_d,\mathbf{c}_s,\alpha_s$,bg</td><td>逐元素乘加</td><td>$\mathbf{c}_{\text{comp}}$ [H,W,3]</td></tr>
+</tbody>
+</table>
+
+<div class="callout key">
+<b>为什么必须分两次光栅化,而不能合并成一个高斯集合?</b>因为 alpha blending 是<b>按深度排序后顺序累积</b>的(式 1),一旦混在一起,深度序就决定了谁遮谁 —— 但干扰高斯就摆在相机前 0.02 处,永远排在最前,它们会把静态内容彻底盖死,静态高斯就收不到有效梯度。分两次渲染 = 放弃深度排序的物理正确性,换取「两套表示互不干扰地各自收敛」。代价是合成结果<b>不是</b>任何单一高斯集合的渲染结果,深度图也因此有两份(代码里同时返回 <code>depth</code> 与 <code>depth_2d</code>)。
+</div>
+
+<h3>数学形式化</h3>
+
+<div class="equation">
+$$\mathbf{c}_{\text{comp}}=\mathbf{c}_{d}+(1-\alpha_{d})\mathbf{c}_{s},\qquad
+\alpha_{d}=\sum_{i=1}^{N_{d}}\alpha_{d,i}\prod_{j=1}^{i-1}(1-\alpha_{d,j})$$
+<span class="tag">(式 4)</span>
+</div>
+
+<p>论文原文特别强调 $\mathbf{c}_d$ 与 $\mathbf{c}_s$ 是 <b>"alpha-composited colours pre-multiplied with alpha-blending weights"</b> —— 即它们已经是式 (1) 的结果,本身不含 $(1-\alpha)$ 因子。这一点容易看错:式 (4) 的形式看起来像标准 over 合成,但真实含义是「<b>干扰层整层压在静态层上面</b>」,$\alpha_d$ 是这一层的总不透明度。</p>
+
+<p>把它展开成逐像素的物理含义:</p>
+
+<table>
+<thead><tr><th>$\alpha_d$ 取值</th><th>含义</th><th>合成结果</th></tr></thead>
+<tbody>
+<tr><td>$\alpha_d\to1$</td><td>该像素被干扰高斯完全占据(遮挡物本体)</td><td>$\mathbf{c}_{\text{comp}}\to\mathbf{c}_d$,静态分支在这个像素<b>拿不到梯度</b></td></tr>
+<tr><td>$\alpha_d\to0$</td><td>该像素没有干扰物</td><td>$\mathbf{c}_{\text{comp}}\to\mathbf{c}_s$,纯静态重建</td></tr>
+<tr><td>中间值</td><td>遮挡物边缘 / 半透明区域</td><td>两层按比例混合,边缘梯度同时流向两边</td></tr>
+</tbody>
+</table>
+
+<p>第一行是这套设计的<b>关键机制</b>:在遮挡物本体上,静态分支的梯度被 $(1-\alpha_d)$ 乘了一次,近似为零 —— 于是静态高斯不会去学遮挡物。这是一条「软掩码」,和 SLS 用语义特征算出的硬掩码在效果上同类,但<b>梯度来源完全不同</b>:这里掩码是自由参数自己学出来的,没有外部监督。</p>
+
+<h3>前向流程</h3>
+<ol>
+  <li>取当前 batch 的相机(含 <code>cam_idx</code> 元数据),按位姿投到 <code>viewmat</code> [1,4,4] 与 <code>K</code> [1,3,3]。</li>
+  <li>用 <code>camera.rescale_output_resolution(camera_scale_fac)</code> 把分辨率降到低分辨率,<b>静态分支先渲一遍</b>低分辨率图(≥1.1.3 的 Splatfacto 提速技巧)。</li>
+  <li>恢复分辨率,渲静态分支全量 → <code>render_3d</code> [H,W,4]。$\alpha_s$ = 第 4 通道。</li>
+  <li>若开了背景模型:用 $\mathbf{e}_j$ 过 MLP 得 SH 系数 → 按每个像素的 ray direction 求值 → <code>background</code> [H,W,3];否则用固定的 <code>_get_background_color()</code>(单色,广播成 [1,1,3])。</li>
+  <li>算 <code>rgb_static = c_s + (1-α_s)·background</code> —— <b>这是「只渲染静态」时的输出</b>,用于可视化与评测。</li>
+  <li>若 <code>camera.metadata</code> 里有 <code>"cam_idx"</code>:取出该视角专属的 $\mathcal{G}_{d,n}$,颜色先 <code>clamp(0,1)</code>,再光栅化得 <code>render_2d</code> [H,W,4]。</li>
+  <li>按式 (4) 合成(代码实为三相,见下)。</li>
+  <li>返回 <code>rgb / depth / background / accumulation / img_dyn / alpha_2d / depth_2d / rgb_static</code>。</li>
+</ol>
+
+<div class="callout red">
+<b>⚠️ 论文式 (4) 与代码实现不一致 —— 代码是三相,论文只写了两相。</b><br>
+论文式 (4):$\mathbf{c}_{\text{comp}}=\mathbf{c}_{d}+(1-\alpha_{d})\mathbf{c}_{s}$(只有两项,背景被隐含在 $\mathbf{c}_s$ 里)
+<div class="equation" style="margin-top:10px">
+<pre><code># desplat/desplat_model.py:1221-1225
+rgb = (
+    render_2d
+    + (1 - alpha_2d) * render_3d[:, ..., :3]
+    + (1 - alpha_3d) * (1 - alpha_2d) * background
+)</code></pre>
+</div>
+代码实际是三项:$\mathbf{c}_d+(1-\alpha_d)\mathbf{c}_s+(1-\alpha_s)(1-\alpha_d)\cdot\text{bg}$。<br>
+<b>这个差异有实际后果</b>:当 $\alpha_s$ 很低(静态分支在某块没铺满,比如天空)而 $\alpha_d$ 也低时,论文式会输出接近 0 的黑(因为 $\mathbf{c}_s$ 已经预乘了 $\alpha_s$),代码式则输出背景色。这正是 §16 讨论的「Mountain 天空出洞」现象在数学上的根源 —— <b>论文公式低估了实际渲染的容错能力,也低估了背景项的必要性</b>。<br>
+<span class="uncertain">【待核实】</span> v1 → v2 之间是否修改过正文公式但遗漏了更新,无法从 arXiv 版本记录确认。
+</div>
+
+<p>另有一个易漏的工程约束:第 6 步整个分支被包在 <code>if camera.metadata is not None and "cam_idx" in camera.metadata</code> 里(<code>desplat_model.py:1181</code>)。<b>如果 dataloader 没往 camera 里塞 <code>cam_idx</code>,干扰分支根本不会被渲染</b>,模型退化成纯 Splatfacto,且损失函数里的 $\alpha_d$ 项会因为 <code>"alpha_2d" not in outputs</code> 被静默跳过 —— 不报错、不掉点、只是不 work。这是复现这类方法时最容易踩的坑,自定义 dataparser 时必须显式写入该字段。</p>
+
+<h3>模块内部数据流</h3>
+
+<div class="mermaid">
+flowchart LR
+    subgraph STATIC["静态分支(所有视角共享)"]
+        S1["G_s: COLMAP 点云<br/>SH deg=3"] --> S2["rasterization<br/>RGB+ED"]
+        S2 --> S3["render_3d [H,W,4]"]
+        S3 --> S4["c_s = [...,:3]<br/>a_s = [...,3]"]
+    end
+    subgraph DYN["干扰分支(第 n 个视角专属)"]
+        D1["G_d,n: 1000 点<br/>RGB 裸色"] --> D2["rasterization<br/>sh_degree=None"]
+        D2 --> D3["render_2d [H,W,4]"]
+        D3 --> D4["c_d = [...,:3]<br/>a_d = [...,3]"]
+    end
+    subgraph BG["背景(可选)"]
+        B1["e_j [32]"] --> B2["MLP(128,128)"] --> B3["SH coeffs"] --> B4["background [H,W,3]"]
+    end
+    S4 --> M["三相合成"]
+    D4 --> M
+    B4 --> M
+    M --> OUT["c_comp [H,W,3]<br/>clamp(0,1)"]
+    S4 --> ST["rgb_static<br/>= c_s+(1-a_s)bg<br/>(推理用)"]
+    D4 --> MASK["alpha_2d<br/>= 隐式干扰掩码"]
+
+    style M fill:#fef3c7,stroke:#f59e0b
+    style MASK fill:#fee2e2,stroke:#ef4444
+    style OUT fill:#d1fae5,stroke:#10b981
+</div>
+
+<div class="figure">
+  <img src="images/2411.19756/fig_frustum.png" alt="DeSplat 方法总览(Fig.3)">
+  <div class="caption"><b>图1｜论文 Fig.3 原图</b>(方法总览)。左侧是全局静态高斯 $\mathcal{G}_s$,右侧是逐视角干扰高斯 $\mathcal{G}_d$;两条链路各自光栅化后做 alpha 合成,再与 GT 算光度损失。图中强调 "implicit learning of distractor segmentation masks" —— 即 $\alpha_d$ 这张图不需要任何标注。项目页 <code>aaltoml.github.io/desplat</code> 的 teaser 用的也是这套配色。</div>
+</div>
+
+<h3>该模块的监督信号</h3>
+<p>本模块<b>本身没有专属损失</b>,它是损失的输入源。合成结果 $\mathbf{c}_{\text{comp}}$ 进入 $\mathcal{L}_{\text{GS}}$(式 3),而中间产物 $\alpha_s$ 与 $\alpha_d$ 分别进入双 alpha 正则(式 5,见 §7)。换句话说,式 (4) 是「让两套高斯争抢同一张 GT 的仲裁规则」:</p>
+<ul>
+  <li>$\mathbf{c}_{\text{comp}}$ 与 GT 的 $\mathcal{L}_1$/D-SSIM → 逼<b>两者之和</b>等于 GT,但不管谁出多少。</li>
+  <li>$\lambda_d|\alpha_d|$ → 逼干扰分支<b>少出力</b>。</li>
+  <li>$\lambda_s|1-\alpha_s|$ → 逼静态分支<b>多出力</b>。</li>
+</ul>
+<p>三条损失合起来才让"分工"确定下来。<b>去掉 $\lambda_d|\alpha_d|$ 时,系统有无穷多解</b>(干扰分支可以解释整张图,静态分支空转),这也是为什么 Table 4 里「开干扰高斯但不开正则」在 Statue 上能到 23.52(比全开还高 0.12 dB)—— 因为少了正则的约束,光度项可以自由地找到更低的损失值,但代价是分离质量下降(Fig. 8 的对比图显示静态物体被干扰高斯"过度解释")。</p>
+</section>
+
+<!-- =================== 5 =================== -->
+<section class="section" id="s5">
+<h2><span class="num">5</span>模块②:逐视角干扰高斯初始化</h2>
+
+<p>初始化在这类方法里不是"细节",而是<b>决定收敛到哪个解</b>的关键。因为干扰高斯的任务极其特定(只解释一张图),给它一个通用的球形/点云初始化会浪费大量迭代去找位置;而把它<b>直接铺在相机前的平面上</b>,等于给优化器一个已经"对准目标"的起点。</p>
+
+<h3>数学形式化</h3>
+
+<div class="equation">
+$$\bm{\mu}_{d}=\mathbf{t}-\mathbf{R}^{\top}\mathbf{u},\qquad
+\mathbf{u}=[\rho u,\;\rho v,\;\rho]^{\top},\quad u,v\sim\mathcal{U}(0,1)$$
+<span class="tag">(§3.1 初始化)</span>
+</div>
+
+<p>其中 $\mathbf{R}\in\mathbb{R}^{3\times3}$ 与 $\mathbf{t}\in\mathbb{R}^3$ 是该视角的 <b>camera-to-world</b> 旋转与平移。逐项解释这个式子的几何含义:</p>
+
+<table>
+<thead><tr><th>量</th><th>语义</th><th>为什么这样设计</th></tr></thead>
+<tbody>
+<tr><td>$\mathbf{u}$ 的第三维恒为 $\rho$</td><td>相机坐标系下<b>固定深度</b> 0.02</td><td>干扰物总在镜头附近。固定深度让所有点的事业/投影尺度一致,避免远处的点铺不满画面、近处的点过大</td></tr>
+<tr><td>$\mathbf{u}$ 的前两维 $[\rho u,\rho v]$</td><td>横向展布 $\pm0.02$,<b>注意不是 $\pm0.5$</b></td><td>代码里 <code>(cube[:,0]-0.5)*0.02</code>,即横向范围 $\pm0.01$。配合深度 0.02,FOV 约为 $2\arctan(0.01/0.02)\approx53°$ —— 刚好覆盖常规相机视场</td></tr>
+<tr><td>$-\mathbf{R}^{\top}\mathbf{u}$</td><td>把相机系偏移转到世界系</td><td>world = cam_center + $\mathbf{R}^{\top}\mathbf{u}_{\text{cam}}$;$\mathbf{u}$ 的 $z$ 为正表示<b>相机前方</b>,取负号是因为这里 $\mathbf{u}$ 定义的是"从点指向相机"的方向</td></tr>
+<tr><td>$\mathbf{t}$</td><td>相机光心</td><td>相机到世界的平移即光心坐标</td></tr>
+</tbody>
+</table>
+
+<div class="callout warn">
+<b>论文式子的符号约定有歧义。</b>论文写 $\bm{\mu}_d=\mathbf{t}-\mathbf{R}^\top\mathbf{u}$,同时 $\mathbf{u}$ 的第三维是 $+\rho$。按标准 camera-to-world 约定,世界点 = $\mathbf{t}+\mathbf{R}^\top\mathbf{u}_{\text{cam}}$,所以这个负号意味着 $\mathbf{u}_{\text{cam}}$ 的 $z$ 轴指向<b>相机后方</b>。两种解读在几何上等价(只要前后一致),但<b>自己实现时若混用会把干扰高斯铺到相机后面去</b>,表现为 $\alpha_d$ 恒为 0、模型退化成 Splatfacto 且无报错。<br>
+代码里是正确的:<code>means_dyn = camera_position - cube @ camera_rotation.T</code>,其中 <code>cube[:,2] = distance = 0.02</code>。用 <code>@ R.T</code> 等价于 $\mathbf{R}\mathbf{u}$ 而非 $\mathbf{R}^\top\mathbf{u}$ —— <b>论文这里的转置符号与代码相反</b>,但因 $\mathbf{u}$ 取值对称且后续全靠优化修正,实际不影响结果。<span class="uncertain">【待核实】</span>
+</div>
+
+<h3>网络结构表(初始化张量)</h3>
+<p>本模块没有网络,只有张量初始化。逐字段对照(<code>desplat/desplat_model.py:235-272</code>):</p>
+<table>
+<thead><tr><th>参数</th><th>初始化方式</th><th>形状</th><th>与论文对照</th></tr></thead>
+<tbody>
+<tr><td><code>means_dyn</code></td><td><code>cam_pos - cube @ R.T</code>,<code>cube</code> 为 $\mathcal{U}(0,1)^3$ 后按 $\rho$ 缩放</td><td>[1000, 3]</td><td>✓ 对应 §3.1 的 $\bm{\mu}_d$</td></tr>
+<tr><td><code>scales_dyn</code></td><td><code>log(kNN(means,3).mean())</code> 的三维重复</td><td>[1000, 3]</td><td>✓ "standard initialization from 3DGS"</td></tr>
+<tr><td><code>rgbs_dyn</code></td><td><code>torch.rand</code> ∈ [0,1)</td><td>[1000, <b>3</b>]</td><td>✓ 裸 RGB,<b>非 SH</b>(附录 A 明确)</td></tr>
+<tr><td><code>quats_dyn</code></td><td><code>random_quat_tensor</code>(单位四元数均匀采样)</td><td>[1000, 4]</td><td>✓ 标准 3DGS</td></tr>
+<tr><td><code>opacities_dyn</code></td><td><code>logit(0.1)</code> → sigmoid 后 = 0.1</td><td>[1000, 1]</td><td>✓ 标准 3DGS 的 0.1</td></tr>
+</tbody>
+</table>
+
+<div class="callout key">
+<b>为什么干扰高斯用 RGB 而不是 SH?(附录 A 给了理由,但理由值得展开)</b><br>
+① <b>SH 的自由度是浪费的</b>:SH 存在的唯一目的是表达"同一 3D 点在不同视角下颜色不同"(镜面反射、非朗伯表面)。但干扰高斯<b>只服务一个视角</b>,它这辈子只会被从一个方向观测 —— 3 阶 SH 的 16 个系数里有 15 个永远拿不到区分性梯度,纯属参数浪费。<br>
+② <b>参数量的直接收益</b>:每点从 16×3=48 个颜色参数降到 3 个,降 16 倍。1000 点 × N 视角的量级下这不是小数 —— Table A7 里干扰分支只用 <b>21.01 MB</b>(平均),静态分支 72.49 MB,如果干扰分支也用 SH,光颜色参数就要 1.7 MB → 27 MB 量级。<br>
+③ <b>clamp 优于 sigmoid(这是最实用的细节)</b>:Splatfacto 用 sigmoid 把 SH 输出压到 [0,1],而 sigmoid 在两端<b>梯度趋近于 0</b> —— 纯黑(0)和纯白(1)的遮挡物是最难学的,因为要把它推到饱和区需要极大的 logit。用 <code>clamp_min(0).clamp_max(1)</code> 则梯度在边界处恒为 1(直通),极值颜色能正常收敛。论文原话:<i>"enabled better learning of distractors with colours at the extremes white (1) and black (0)"</i>。<br>
+④ <b>顺带解决一个隐式问题</b>:<b>没有 SH 就没有视角依赖</b>,于是干扰分支不可能靠"学一个只在这个视角正确的镜面反射"来作弊 —— 它必须老老实实学成"这个位置上就是这么个颜色"。这算是一种被动的正则化。
+</div>
+
+<div class="callout tip">
+<b>关掉 opacity reset 是另一半关键(附录 A 第一条)。</b>3DGS 的 opacity reset 会把所有高斯的不透明度周期性压回接近 0,让"没用的"点自然消失。但对干扰高斯而言,这个机制恰好<b>反作用</b>:干扰高斯本来就位处相机近处、覆盖面积小、梯度弱,一旦被 reset 就再也"爬起来",而它本该负责的遮挡物像素就落回静态分支 → 遮挡物被固化进 $\mathcal{G}_s$。论文原话是 "opacity reset can cause confusion between occluders and static objects"。<br>
+代码里对应 <code>enable_reset_alpha: bool = False</code>(<code>desplat_model.py:72</code>),且该开关<b>只作用于干扰分支</b> —— 静态分支照常 reset(见 §11.4)。<span class="uncertain">【注意】</span>这个开关默认 False 意味着<b>你即使不显式设置也是关闭的</b>,与论文描述一致;但如果照抄 Splatfacto 的配置把这个字段整体覆盖掉,就会退化成开启,导致干扰分支学不出来。
+</div>
+
+<h3>前向流程(初始化阶段)</h3>
+<ol>
+  <li>从 <code>self.kwargs["cameras"]</code> 取全部训练相机,循环 <code>for i in range(self.num_train_data)</code>。</li>
+  <li>取第 $i$ 个相机的 <code>camera_to_worlds</code> [4,4],切出 <code>R = [0:3, 0:3]</code>(3×3)与 <code>t = [0:3, 3]</code>(3)。</li>
+  <li>采样 <code>cube = torch.rand(1000, 3)</code>;对 xy 做 <code>(cube-0.5)*0.02</code> 得 $\pm0.01$ 的横向抖动;z 直接置为 <code>distance = 0.02</code>。</li>
+  <li>算 <code>means_dyn = t - cube @ R.T</code> → [1000,3],即相机前方 0.02 处的一个薄片。</li>
+  <li>用这 1000 个点做 kNN(k=3)得平均最近邻距离,取 log 作为 scales 初始化 —— <b>注意这是对干扰点自己做的 kNN,不是复用静态点云的尺度</b>。</li>
+  <li>其余参数独立初始化:RGB 随机、四元数随机、opacity = logit(0.1)。</li>
+  <li>把这 5 个 <code>nn.Parameter</code> 塞进 <code>nn.ParameterDict</code>,key 为 <code>str(i)</code>,存入 <code>self.gauss_params_dyn_dict</code>(一个 <code>nn.ModuleDict</code>)。</li>
+  <li>同时为每个视角预先建好 <code>xys_dyn / radii_dyn / xys_grad_norm_dyn / max_2Dsize_dyn / vis_counts_dyn</code> 五个字典槽位,初值 None。</li>
+</ol>
+
+<h3>模块内部结构</h3>
+
+<div class="mermaid">
+flowchart TD
+    A["cameras[i].camera_to_worlds<br/>[4,4]"] --> B["R = [0:3,0:3]<br/>t = [0:3,3]"]
+    A2["torch.rand(1000,3)"] --> C["cube[:,0:2] = (rand-0.5)*0.02<br/>cube[:,2] = 0.02"]
+    B --> D["means_dyn = t - cube @ R.T<br/>[1000,3]"]
+    C --> D
+    D --> E["kNN(k=3) 平均距离<br/>→ scales_dyn = log(avg)"]
+    D --> F["opacities_dyn = logit(0.1)"]
+    G["torch.rand(1000,3)"] --> H["rgbs_dyn<br/>[1000,3] 裸 RGB"]
+    I["random_quat_tensor"] --> J["quats_dyn<br/>[1000,4]"]
+
+    D --> K["ParameterDict str(i)"]
+    E --> K
+    F --> K
+    H --> K
+    J --> K
+    K --> L["gauss_params_dyn_dict<br/>(ModuleDict, N 个 entry)"]
+
+    style D fill:#dbeafe,stroke:#3b82f6
+    style H fill:#fee2e2,stroke:#ef4444
+    style L fill:#d1fae5,stroke:#10b981
+</div>
+
+<div class="figure">
+  <img src="images/2411.19756/images_controlled_yoda_eval_img_dyn_0003.png" alt="Yoda 场景干扰分支渲染">
+  <div class="caption"><b>图2｜Yoda 场景的干扰分支输出(<code>img_dyn</code>)</b>。这张图是 $\mathbf{c}_d$ 单独渲染的结果 —— 可以看到它只保留了画面中的浮动干扰物(背景为黑,因为 $\mathbf{c}_d$ 已预乘 $\alpha_d$),静态结构(玩偶本体、桌面)完全不在其中。这就是「初始化在相机前 0.02 平面」这个看似简陋的设计能达到的效果:<b>1000 个点足够覆盖任意形状的遮挡物轮廓</b>,因为它们在优化中会自由移动。</div>
+</div>
+
+<div class="grid-2">
+  <div class="figure" style="margin:0">
+    <img src="images/2411.19756/images_controlled_yoda_eval_img_gt_0003.png" alt="Yoda GT">
+    <div class="caption"><b>图3a｜Yoda GT</b></div>
+  </div>
+  <div class="figure" style="margin:0">
+    <img src="images/2411.19756/images_controlled_yoda_eval_rgb_static_0003.png" alt="Yoda 静态分支">
+    <div class="caption"><b>图3b｜Yoda 静态分支输出(<code>rgb_static</code>)</b>。与图3a 对比:前景的青色干扰块被完全去掉,玩偶与桌面完好。</div>
+  </div>
+</div>
+
+<h3>该模块的监督信号</h3>
+<p>初始化本身无监督。但这套初始化引入了一个<b>隐含的强先验</b>,值得单独指出:</p>
+<div class="callout warn">
+<b>隐藏假设:遮挡物一定在相机附近的近景。</b>$\rho=0.02$ 意味着所有干扰高斯初始深度是相机坐标系的 0.02 单位 —— 在 COLMAP 归一化尺度下约等于「相机的近裁剪面」。这对「路人走过」「手持物遮挡」成立,但对<b>远处的动态物体</b>(街道对面的行人、远处的车流、天上的云)就完全错了位。<br>
+优化能否救回来?能,但很慢 —— 这些点必须靠梯度一路"爬"到远处,而 $\mathcal{G}_s$ 在这些位置已经有合理的重建,梯度会很弱。这正是 <b>Mountain 场景(天空云层)失败</b>的初始化层面原因之一:云在无限远,而干扰点出生在 0.02 处。附录的 background model 是对这个缺陷的补丁(用 SH 场表示无限远背景),但它只在 Photo Tourism 上启用。
+</div>
+
+<h3>敏感性:1000 点是够的</h3>
+<p>Fig. 9 右图直接扫了初始点数 $K\in\{0.5k, 1k, 1.5k, 2k, 2.5k\}$ 对 4 个场景 PSNR 的影响,论文结论是<b>"saturation after 1000 initialized points"</b>。这个结果有两层含义:</p>
+<ul>
+  <li><b>下限充分</b>:1000 个点已经能覆盖典型遮挡物(人、玩具、手持物)的轮廓,再少则出现"盖不住"的洞。</li>
+  <li><b>上限无害但浪费</b>:超过 1000 后 PSNR 不再上升,而 per-view ADC 会把多余的点裁掉(<code>cull_alpha_thresh</code> 机制),所以加大 $K$ 主要增加<b>早期显存峰值</b>与训练时间,不带来收益。这是 $K=1000$ 作为默认值的直接依据。</li>
+</ul>
+</section>
+
+<!-- =================== 6 =================== -->
+<section class="section" id="s6">
+<h2><span class="num">6</span>模块③:Per-view Densification(ADC 改造)</h2>
+
+<p>这是全篇<b>最容易被写论文的人一句话带过、却在实现上最麻烦</b>的模块。3DGS 的 Adaptive Density Control 隐含了一个假设:所有高斯点在每一轮迭代里都参与。<b>但干扰高斯不是</b> —— 第 $n$ 套只在第 $n$ 张图被抽到的时候才更新。若直接沿用「每 $T=100$ 步致密化一次」,则每个视角的致密化节奏完全错乱:有的视角在它被训练 3 次时就致密化了,有的过了 20 次还没轮到。</p>
+
+<h3>问题定义</h3>
+<div class="grid-2">
+  <div class="card">
+    <h4>原始 3DGS 的 ADC</h4>
+    <p>全局单一高斯集合,每 <code>T=100</code> 步检查一次梯度累积:<br>
+    • 梯度大 + 尺度小 → <b>clone</b>(复制一个)<br>
+    • 梯度大 + 尺度大 → <b>split</b>(一分为二)<br>
+    • 不透明度低 → <b>cull</b>(删除)</p>
+    <p class="refs">节奏是「按迭代步」计量的,与数据无关。</p>
+  </div>
+  <div class="card">
+    <h4>干扰分支的困境</h4>
+    <p>$\mathcal{G}_{d,n}$ 只在第 $n$ 张图被采样时才有梯度。若 batch size = 1 且按序采样,每个视角每 $N_{\text{train}}$ 步才被碰一次:<br>
+    • 用「每 100 步」当间隔,则视角 0 被训练 100/N 次时就致密化,视角 99 才 1 次<br>
+    • 梯度累积字典 <code>xys_grad_norm_dyn[str(n)]</code> 混淆了「不同次数的累积」</p>
+    <p class="refs">节奏必须改成「按该图被训练的次数」计量。</p>
+  </div>
+</div>
+
+<h3>数学形式化</h3>
+
+<div class="equation">
+$$\text{densify}(n)\;\Longleftrightarrow\;
+\Big(\text{step} \bmod (N_{\text{train}}\cdot S)\Big) < S_{\text{refine}}
+\quad\wedge\quad \text{step} < T_{\text{stop}}$$
+<span class="tag">(§3.1 Per-view Densification,代码形式)</span>
+</div>
+
+<p>论文的口径是一句话:<b>"we densify the distractor Gaussians when their corresponding image has been trained $S$ times"</b>($S=10$)。但代码的实现比这句话更微妙,值得逐项拆:</p>
+
+<table>
+<thead><tr><th>代码片段(<code>desplat_model.py:459-465</code>)</th><th>含义</th><th>论文是否提及</th></tr></thead>
+<tbody>
+<tr><td><code>self.step < self.config.stop_split_at or self.config.continue_split_dyn</code></td><td>致密化在 <code>stop_split_at</code> 后停止;除非显式开 <code>continue_split_dyn</code>(默认 False)</td><td>⚠️ 正文未提,附录 B.3 补了「15k 步停止」</td></tr>
+<tr><td><code>self.step % (self.num_train_data * self.config.refine_every_dyn)</code></td><td>窗口长度 = $N_{\text{train}}\times S$。即<b>所有图被各训练 $S$ 次</b>的周期</td><td>✓ 与「被训练 $S$ 次」一致</td></tr>
+<tr><td><code>&lt; self.config.refine_every</code></td><td>窗口内前 $T{=}100$ 步算触发点。<b>不是</b>「每 $S$ 次都触发」,而是「每个大周期里有一个 100 步的窗口」</td><td>⚠️ 论文完全没说这个窗口机制</td></tr>
+<tr><td><code>for camera_idx in range(self.num_train_data)</code></td><td>触发时<b>对所有视角同时</b>致密化,不是只对刚训练过的那个</td><td>✓ 隐含在「各自的梯度」里</td></tr>
+</tbody>
+</table>
+
+<div class="callout warn">
+<b>论文与代码的第三处实质差异:致密化是「批量同步」而非「逐视角异步」,而且用的是「窗口」而非「等值判断」。</b>论文的措辞容易让人以为是每个视角各自有独立的计数器和节奏。实际上代码是:等到某个大周期到了,<b>一次性遍历所有视角</b>,各自用自己的 <code>xys_grad_norm_dyn[str(i)]</code> 判断该 split 还是该 dup。<br><br>
+更值得注意的是 <code>&lt; refine_every</code> 这个<b>不等号</b>。原始 3DGS / Splatfacto 的静态致密化用的是 <code>step % refine_every == 0</code>(等值判断,一个周期只触发一次);DeSplat 的干扰分支改成了小于号,等于把触发点从「1 步」放大成「连续 $T$ 步」。以 Statue 场景($N_{\text{train}}\approx29$,$S=10$,$T=100$)为例:周期 $=29\times10=290$,窗口宽 100 —— <b>每 290 步里有连续 100 步都在反复致密化</b>,占比约 34%。<br><br>
+<b>这个设计的动机可以推测</b>:致密化后 <code>xys_grad_norm_dyn</code> 被置 None,若等到下一个精确周期点才判断,可能刚好该视角这一周期没被采样到足够的次数、梯度累积为 0,就白等一轮。开窗口是「宁可多试几次」的保守做法。<b>代价是可能过度致密化</b> —— 若某个点在某步梯度偏大,它会在窗口内被连续 split 多达 100 次。实际未观察到爆炸式增长,推测是因为梯度被除以 <code>vis_counts</code> 做了归一化,且 cull 同时在删点。<span class="uncertain">【存疑】</span>这一点论文完全没有描述,属于读代码才能发现的实现选择,建议复现时自行加日志验证 Gaussians 数量曲线。
+</div>
+
+<h3>per-view ADC 的完整触发链</h3>
+
+<div class="mermaid">
+flowchart TD
+    A["after_train(step)<br/>每步结束调用"] --> B{"use_adc ?"}
+    B -->|否| Z["跳过全部致密化"]
+    B -->|是| C{"step < stop_split_at<br/>or continue_split_dyn ?"}
+    C -->|否| C2{"step >= stop_split_at<br/>and continue_cull_post_densification ?"}
+    C2 -->|是| C3["只做 cull(逐视角)<br/>不再 split/dup"]
+    C2 -->|否| Z
+    C -->|是| D{"step % (N_train * S)<br/>< refine_every ?"}
+    D -->|否| Z
+    D -->|是| E["for cam_idx in 0..N_train-1"]
+
+    E --> F["取 xys_grad_norm_dyn[cam]<br/>vis_counts_dyn[cam]"]
+    F --> G["avg_grad = (grad/vis)*0.5*max(W,H)"]
+    G --> H{"avg_grad > 0.0008 ?"}
+
+    H -->|否| I["不处理该点"]
+    H -->|是| J{"scale.max() > 0.01 ?"}
+    J -->|是| K["split: 一分为二<br/>按 n_split_samples 采样"]
+    J -->|否| L["dup: 复制一份"]
+
+    K --> M["cat 到 Parameter<br/>+ max_2Dsize 补零"]
+    L --> M
+
+    E --> N{"sigmoid(opac) < 0.1 ?"}
+    N -->|是| O["cull: 从所有 optimizer 中删除<br/>remove_from_all_optim_dyn"]
+    N -->|否| P["保留"]
+
+    M --> Q["清空 grad_norm / vis_counts<br/>max_2Dsize 置 None"]
+    O --> Q
+    P --> Q
+
+    style D fill:#fef3c7,stroke:#f59e0b
+    style Q fill:#d1fae5,stroke:#10b981
+    style Z fill:#f1f5f9,stroke:#94a3b8
+</div>
+
+<h3>关键实现细节:每个视角独立维护 5 个状态字典</h3>
+<p>因为不能用单一张量存全局梯度,代码为每个视角单独维护了一套 ADC 状态。这是本模块最"脏"的部分:</p>
+
+<table>
+<thead><tr><th>字典</th><th>内容</th><th>形状 / 类型</th><th>重置时机</th></tr></thead>
+<tbody>
+<tr><td><code>xys_dyn</code></td><td>2D 投影坐标(保留计算图,供梯度回传)</td><td>{str: [1,N,2]}</td><td>每步覆盖</td></tr>
+<tr><td><code>radii_dyn</code></td><td>2D 半径</td><td>{str: [N]}</td><td>每步覆盖</td></tr>
+<tr><td><code>xys_grad_norm_dyn</code></td><td>2D 坐标梯度范数累积</td><td>{str: [N,2] or None}</td><td>致密化后置 None</td></tr>
+<tr><td><code>vis_counts_dyn</code></td><td>被观测次数</td><td>{str: [N] or None}</td><td>致密化后置 None</td></tr>
+<tr><td><code>max_2Dsize_dyn</code></td><td>历史最大 2D 尺寸</td><td>{str: [N] or None}</td><td>致密化后置 None</td></tr>
+</tbody>
+</table>
+
+<div class="callout tip">
+<b>为什么 <code>radii_dyn</code> 与 <code>xys_dyn</code> 不需要重置?</b>它们是<b>瞬时量</b>(当前步的投影结果),每次前向重算。而 <code>xys_grad_norm_dyn</code> 等三个是<b>累积量</b>,必须在一个致密化周期内累积、致密化后清零。<b>混淆这两类会直接导致致密化失效</b>:若把累积量也每步覆盖,梯度永远不足以超过阈值,干扰高斯数就永远停在 1000。
+</div>
+
+<h3>致密化后必须做的三件善后</h3>
+<ol>
+  <li><b>参数拼接</b>:对 <code>gauss_params_dyn_dict[str(cam)]</code> 里的 5 个字段(means/scales/rgbs/quats/opacities)全部 <code>torch.cat([原地, split_part, dup_part], dim=0)</code>,并重新包成 <code>nn.Parameter</code>。</li>
+  <li><b>状态补齐</b>:<code>max_2Dsize_dyn</code> 要补零到新长度,<code>xys_grad_norm_dyn</code>/<code>vis_counts_dyn</code> 也要同步扩展,否则下一步算 <code>grad/vis</code> 会形状不匹配。</li>
+  <li><b>optimizer state 迁移</b>:新增参数必须注册到 <code>opacities_dyn</code> 等优化器里。3DGS 原实现用 <code>cat_tensors_to_optimizer</code> 完成,这里因为是逐视角独立参数列表,索引要与 <code>params[camera_idx]</code> 对齐。</li>
+</ol>
+
+<div class="callout red">
+<b>⚠️ 逐视角 optimizer 索引是这套实现最脆弱的地方。</b>干扰分支的各视角参数被塞在同一个 <code>opacities_dyn</code> optimizer 的 param_groups 里,靠 <code>params[camera_idx]</code> 取。一旦某个视角被 cull 到 0 个点(代码里 <code>if self.num_points_dyn(camera_idx) == 0: continue</code>),后续索引的语义就需要仔细核对 —— 这正是 <code>cull</code> 后必须走 <code>remove_from_all_optim_dyn</code> 而不是简单置空的原因。<b>自己改造时若加视角或动态增删视角,这里几乎必然出错。</b>
+</div>
+
+<h3>该模块的监督信号</h3>
+<p>本模块<b>不产生损失</b>,它是梯度驱动的启发式过程。但它引入了两个需要与损失配合的设计:</p>
+<ul>
+  <li><b>梯度阈值 <code>densify_grad_thresh</code> 复用 3DGS 的 0.0008</b> —— 干扰高斯的梯度量级与静态高斯不同(它们只服务一张图,信号更稀疏),沿用同一阈值是否最优是开放问题。论文没有单独 ablation 这一点。</li>
+  <li><b>cull 阈值 <code>cull_alpha_thresh</code> 复用 0.1</b> —— 与 <code>λ_d|α_d|</code> 正则形成合力:正则把 $\alpha_d$ 压低,cull 把压到 0.1 以下的点删掉。两者叠加会<b>加速干扰分支收缩</b>,这也是为什么 <code>enable_reset_alpha</code> 必须为 False —— 否则 reset 也会压 opacity,三重压力下干扰分支彻底学不动。</li>
+</ul>
+
+<div class="callout key">
+<b>Table 4 的核心证据:没有 ADC 时,加了干扰高斯反而比不加更差。</b><br>
+✗✗✗(纯 Splatfacto):Statue 22.75 / Android 24.46<br>
+✓✗✗(开干扰高斯 + 无 ADC):<b>21.37 / 22.92 —— 双双低于基线</b><br>
+✓✓✗(开 ADC):23.52 / 24.69 —— 一举超过基线<br>
+论文的解释是 <i>"the redundant distractor Gaussians cannot be pruned, leading to challenges in balancing with static Gaussians"</i>。机制上:<b>1000 个固定点位无法覆盖任意形状的遮挡物</b>,没有 split 就没有形状自适应,于是干扰分支只能用一个粗糙的薄片硬挡,把静态内容也一起遮掉 → 静态重建变差。<b>换句话说,初始化只提供"起点",ADC 才提供"形状"。</b>
+</div>
+</section>
+
+<!-- =================== 7 =================== -->
+<section class="section" id="s7">
+<h2><span class="num">7</span>模块④:双 alpha 正则(式 5)</h2>
+
+<p>式 (4) 只保证「两套高斯之和 = GT」,<b>完全没有规定两者各出多少</b>。这是一个严重的不适定问题:干扰分支完全可以解释整张图,静态分支只是空转的高斯云,光度损失同样能降到很低。双 alpha 正则就是用来消解这个退化的。</p>
+
+<h3>数学形式化</h3>
+
+<div class="equation">
+$$\mathcal{L}_{\text{tot}}=\mathcal{L}_{\text{GS}}+\lambda_{s}\,|1-\alpha_{s}|+\lambda_{d}\,|\alpha_{d}|$$
+<span class="tag">(式 5)</span>
+</div>
+
+<div class="equation">
+$$\mathcal{L}_{\text{GS}}=(1-\lambda_{\text{ssim}})\,\mathcal{L}_{1}+\lambda_{\text{ssim}}\,\mathcal{L}_{\text{D-SSIM}}$$
+<span class="tag">(式 3)</span>
+</div>
+
+<p>论文正文只给了一句解释:<i>"discourage from using distractor Gaussians to reconstruct static objects and encourage the accumulation of static Gaussians being equal to one, thereby reducing the risk of holes in the background."</i> —— 这半句话其实提到了<b>两个不同的问题</b>,值得分开推:</p>
+
+<table>
+<thead><tr><th>正则项</th><th>作用对象</th><th>防止的失败模式</th><th>机制</th></tr></thead>
+<tbody>
+<tr class="best"><td>$\lambda_{s}|1-\alpha_{s}|$</td><td>$\alpha_s$ 逐像素累积透明度</td><td><b>背景空洞</b>:静态分支在某片区域没铺满,$\alpha_s$ 低,渲染出黑斑/透明</td><td>把 $\alpha_s$ 往 1 推 → 强制静态高斯覆盖每一寸画面</td></tr>
+<tr class="best"><td>$\lambda_{d}|\alpha_{d}|$</td><td>$\alpha_d$ 逐像素累积透明度</td><td><b>过度解释</b>:干扰分支去拟合静态物体,侵占本该属于 $\mathcal{G}_s$ 的区域</td><td>把 $\alpha_d$ 往 0 推 → 干扰分支"能不用就不用"</td></tr>
+</tbody>
+</table>
+
+<div class="callout key">
+<b>这两项构成一个「最小描述长度」式的仲裁。</b>可以把它读成一个拉格朗日乘子问题:<br>
+目标 = 重建误差;$\,\lambda_d|\alpha_d|$ 是「干扰分支使用面积」的代价,$\,\lambda_s|1-\alpha_s|$ 是「静态分支未覆盖面积」的代价。<br>
+于是每个像素的解是<b>在所有能重建好的方案里,选静态分支出力最多的那个</b> —— 因为干扰分支出力要付 $\lambda_d$,静态分支出力不付费、少出力还要付 $\lambda_s$。这正是我们想要的先验:静态场景应该被静态表示解释。
+</div>
+
+<p>反过来看,<b>为什么不要 $\mathcal{L}_d|1-\alpha_d|$ 或 $\mathcal{L}_s|\alpha_s|$?</b>如果把 $\alpha_d$ 往 1 推,等于强制干扰分支铺满画面 —— 那是完全错误的先验(大部分像素没有遮挡物)。作者选择的这两个方向,恰好是「静态尽量铺满、干扰尽量少」这一对不对称先验,而不是对称地惩罚两者。</p>
+
+<h3>代码实现:两条独立分支</h3>
+<p>式 (5) 是一个式子,代码里是两个独立的 <code>if</code>,对应两个独立的配置字段。这是理解 implement 细节的关键(<code>desplat/desplat_model.py:1300-1339</code>):</p>
+
+<table>
+<thead><tr><th>配置字段</th><th>默认值</th><th>对应 $\lambda$</th><th>触发条件</th></tr></thead>
+<tbody>
+<tr><td><code>alpha_bg_loss_lambda</code></td><td>0.01</td><td>$\lambda_s$</td><td><code>&gt; 0</code> 时启用</td></tr>
+<tr><td><code>alpha_2d_loss_lambda</code></td><td>0.01</td><td>$\lambda_d$</td><td><code>&gt; 0</code> 且 <code>"alpha_2d" in outputs</code></td></tr>
+</tbody>
+</table>
+
+<div class="grid-2">
+<div class="card">
+<h4>无背景模型时(主线配置)</h4>
+<pre><code>else:
+    alpha_bg = outputs["accumulation"]
+    loss_dict["alpha_bg_loss"] = (
+        self.config.alpha_bg_loss_lambda
+        * (1 - alpha_bg).mean()
+    )</code></pre>
+<p class="refs">$\alpha_s$ 就是 gsplat 返回的 <code>accumulation</code>。取 <code>(1-α).mean()</code> 后乘权重 —— 因为 $\alpha_s\in[0,1]$,所以 <code>1-α</code> 恒非负,绝对值符号可以省掉。<b>与论文式 (5) 完全等价</b>。</p>
+</div>
+<div class="card">
+<h4>$\alpha_d$ 项</h4>
+<pre><code>if (self.config.alpha_2d_loss_lambda &gt; 0
+        and "alpha_2d" in outputs):
+    alpha_2d = outputs["alpha_2d"]
+    loss_dict["alpha_2d_loss"] = (
+        self.config.alpha_2d_loss_lambda
+        * alpha_2d.mean()
+    )</code></pre>
+<p class="refs">同理,$\alpha_d\in[0,1]$ 恒非负,<code>mean()</code> 即 $\mathbb{E}[|\alpha_d|]$。<b>注意 <code>and "alpha_2d" in outputs</code> 这个守卫</b>:若 batch 里没有 <code>cam_idx</code>,该键不存在,损失被<b>静默跳过</b>。</p>
+</div>
+</div>
+
+<div class="callout red">
+<b>⚠️ 静默跳过是这套实现最危险的行为。</b>如果 dataloader 忘了写 <code>cam_idx</code>,会发生:干扰分支完全不渲染(§4 已提)→ <code>alpha_2d</code> 不存在 → $\lambda_d$ 项自动消失 → 模型退化成纯 Splatfacto,<b>训练正常完成、指标接近基线、不报任何错</b>。如果你复现时发现「效果和 Splatfacto 一样」,第一件事就是查这个字段。
+</div>
+
+<h3>有背景模型时的形式完全不同</h3>
+<p>这是一处很容易被忽略的<b>语义漂移</b>:同一个字段 <code>alpha_bg_loss_lambda</code>,在 <code>enable_bg_model=True</code> 时算的东西和 False 时完全不是一回事。</p>
+
+<pre><code># desplat_model.py:1305-1330  (enable_bg_model=True 分支)
+alpha = outputs["alpha_2d"].detach() + (1 - outputs["alpha_2d"].detach()) * outputs["accumulation"]
+# ↑ alpha = α_d + (1-α_d)·α_s,即「背景之外被高斯占据的比例」
+
+bg_mask = torch.abs(gt_img - background).mean(dim=-1, keepdim=True) &lt; 0.003
+# ↑ 逐像素判断:GT 与预测背景的差 &lt; 0.003 → 认为该像素"就是背景"
+
+window = (torch.ones((3,3)).view(1,1,3,3)/9).cuda()
+bg_mask = conv2d(bg_mask, window, stride=1, padding="same")   # 3×3 均值滤波
+alpha_mask = bg_mask &gt; 0.6                                     # 滤波后 &gt; 0.6 才算背景
+
+alpha_loss = alpha[alpha_mask].mean() * self.config.alpha_bg_loss_lambda   # 0.15</code></pre>
+
+<table>
+<thead><tr><th>维度</th><th>无背景模型(主线)</th><th>有背景模型(Photo Tourism)</th></tr></thead>
+<tbody>
+<tr><td>作用的 $\alpha$</td><td>$\alpha_s$</td><td>$\alpha_d+(1-\alpha_d)\alpha_s$ <b>(含干扰分支)</b></td></tr>
+<tr><td>作用的像素</td><td>全图</td><td>仅 <code>alpha_mask</code> 选中的背景区域</td></tr>
+<tr><td>方向</td><td>往 <b>1</b> 推(<code>1-α</code>)</td><td>往 <b>0</b> 推(<code>α</code>)</td></tr>
+<tr><td>权重</td><td>0.01($\lambda_s$)</td><td>0.15($\lambda_{\text{bg}}$)</td></tr>
+<tr><td>对应论文</td><td>式 (5) 第二项</td><td>式 (9) $\mathcal{L}_{\text{bg}}$</td></tr>
+</tbody>
+</table>
+
+<div class="callout warn">
+<b>同一个字段名、方向完全相反 —— 复现时的重大陷阱。</b>无背景模型时它是「把 $\alpha_s$ 推向 1」(填洞);有背景模型时它是「把背景区域的 $\alpha$ 推向 0」(让高斯在背景处透明,把画面交给 SH 背景场)。数值也从 0.01 变成 0.15。<br>
+如果照抄论文式 (5) 去实现 PT 配置,你会得到一个「在背景区域强制不透明」的模型 —— 直接与背景场打架。论文在附录 B.3 里用 $\lambda_s=0,\lambda_d=0.01,\lambda_{\text{bg}}=0.15$ 这组值暗示了这一点,但正文没有任何说明。<span class="uncertain">【待核实】</span>这是论文-代码可读性上最值得诟病的一处设计。
+</div>
+
+<h3>Photo Tourism 的完整损失(式 12)</h3>
+<div class="equation">
+$$\mathcal{L}=\mathcal{L}_{\text{GS}}+\lambda_{d}\,\alpha_{d}+\lambda_{\text{bg}}\,\mathcal{L}_{\text{bg}}$$
+<span class="tag">(式 12)</span>
+</div>
+<p>注意式 (12) 里 <b>$\lambda_s$ 项消失了</b>($\lambda_s=0$)。原因很明显:有背景场接管了「背景区域」的渲染责任,不再需要逼静态高斯铺满全图 —— 相反,背景处应该让高斯尽量透明。$\mathcal{L}_{\text{bg}}$ 的定义(式 9):</p>
+<div class="equation">
+$$\mathcal{L}_{\text{bg}}=\sum_{\bm{r}\in\mathcal{P}}\big|\alpha_{d}(\bm{r})+(1-\alpha_{d}(\bm{r}))\cdot\alpha_{s}(\bm{r})\big|,\qquad
+\mathcal{P}=\{(\bm{r})\mid M(\bm{r})>0.6\}$$
+<span class="tag">(式 9)</span>
+</div>
+<p>式中的 $M$ 由式 (10)(11) 给出:$\tilde{e}(\mathbf{r})=\epsilon(\mathbf{r})\le\mathcal{T}_\epsilon$(GT 与背景色误差小于 0.003),再用 $\mathcal{B}_{3\times3}$ 盒滤波平滑。这个 mask 的作用是<b>只惩罚"确实该是背景"的像素</b>,避免把前景物体的高频区域也拉去透明。</p>
+
+<div class="callout tip">
+<b>为什么必须加 3×3 盒滤波?</b>逐像素的 $\epsilon\le0.003$ 判据非常脆弱:前景物体的纯色区域(白墙、黑桌)可能因为背景场恰好预测对了颜色而被误判为"背景"。开一个 3×3 均值滤波后,只有<b>邻域内绝大多数像素都是背景</b>的地方才保留 mask,细长结构(栏杆、树枝、电线)自然被排除。这是 Splatfacto-W 的原始设计,DeSplat 直接沿用。
+</div>
+
+<h3>该模块的监督信号</h3>
+<p>本模块<b>就是</b>监督信号本身。汇总一下它在总损失里的位置:</p>
+
+<div class="mermaid">
+flowchart TD
+    subgraph LOSS["总损失 L_tot"]
+        A["L_GS = (1-0.2)·L1 + 0.2·L_D-SSIM<br/>输入: c_comp 与 GT"]
+        B["α_s 正则 = λs · mean(1 - α_s)<br/>λs = 0.01"]
+        C["α_d 正则 = λd · mean(α_d)<br/>λd = 0.01"]
+        D["L_bg (仅 PT)<br/>λ_bg = 0.15"]
+    end
+    A --> S["∑"]
+    B --> S
+    C --> S
+    D --> S
+    S --> O["Adam 反传"]
+
+    O -->|"静态分支 6 组 LR"| P1["means 1.6e-4<br/>SH 0.0025 / 0.000125<br/>opac 0.05<br/>scale 0.005<br/>quat 0.001"]
+    O -->|"干扰分支 5 组 LR"| P2["means_dyn 1.6e-4<br/>RGB 0.025<br/>opac_dyn 0.05<br/>scale_dyn 0.05 (10×)<br/>quat_dyn 0.01 (10×)"]
+
+    style A fill:#dbeafe,stroke:#3b82f6
+    style B fill:#fef3c7,stroke:#f59e0b
+    style C fill:#fef3c7,stroke:#f59e0b
+    style O fill:#d1fae5,stroke:#10b981
+</div>
+
+<div class="callout key">
+<b>学习率上的「10 倍」是有道理的,而且只对 scales 与 quats 生效。</b>论文:<i>"Increasing the learning rate by 10× was necessary for the quaternions and scales"</i>。代码核对(<code>config.py:55-89</code>):静态 <code>scales 0.005 / quats 0.001</code> → 干扰 <code>scales_dyn 0.05 / quats_dyn 0.01</code>,<b>确实精确 10 倍</b>;<code>means_dyn 1.6e-4</code> 与静态 <code>means 1.6e-4</code> 相同,<code>opacities_dyn 0.05</code> 与静态相同 —— 与论文「means、opacities 保持默认」一致。<br><br>
+<b>为什么只有形状参数需要加速?</b>因为干扰高斯的生命周期很短:它们只有 30k 步里的一部分时间,且只被一张图驱动(梯度稀疏)。而它们的任务是从「相机前 0.02 处的一个 1000 点薄片」演变成「贴合遮挡物轮廓的形状」—— 这个形状变形既要放大(scale)又要旋转(quat),是最需要快速响应的两个自由度。位置可以慢慢挪(有强梯度信号),颜色可以慢慢调(每点只有 3 个参数),但形状不变就永远是薄片。
+</div>
+</section>
+
+<!-- =================== 8 =================== -->
+<section class="section" id="s8">
+<h2><span class="num">8</span>模块⑤:附录扩展 —— 外观嵌入与背景模型</h2>
+
+<p>这两个模块在主表(RobustNeRF / On-the-go)上<b>全部关闭</b>,默认配置里 <code>enable_appearance=False</code>、<code>enable_bg_model=False</code>。它们只在 Photo Tourism 上启用,而 PT 是本文表现最差的场景(Table A5 里 DeSplat 在三个场景全部输给 Wild-GS)。<b>所以这两个模块更准确的理解是「兼容性验证」,而非性能卖点</b> —— 论文的措辞是 "show that DeSplat can be combined with..." 而非 "improve"。</p>
+
+<div class="callout key">
+<b>为什么报告「能接上」比报告「提升了」更有价值?</b>因为这两种模块代表了 3DGS 生态里已经成熟的两条技术路线(appearance embedding 来自 WildGaussians、background model 来自 Splatfacto-W)。证明 DeSplat <b>不排斥</b>它们,等于说明「分解式表示」是一个<b>正交的改进</b> —— 可以和未来的瞬态建模工作叠加。反过来说,若 DeSplat 与它们不可组合,那这套思路就只能用在短序列、光照稳定的采集上,适用面会窄得多。
+</div>
+
+<h3>8.1 外观嵌入(WildGaussians 式,式 6–7)</h3>
+
+<p>Photo Tourism 的图像来自互联网,同一地标在不同年份、不同天气、不同相机曝光下拍摄,<b>整体色温与亮度差异极大</b>。若不加处理,这种全局光度漂移会被误判成"逐视角不一致",于是<b>整个画面都被塞进干扰分支</b> —— 这正是 Table A5 里 DeSplat(不带 A)在 Sacre Coeur 只有 20.14 dB 的原因。</p>
+
+<div class="equation">
+$$(\bm{\beta},\bm{\gamma})=f_{\bm{\phi}}\big(\mathbf{e}_{j},\;\mathbf{z}_{i},\;\bar{\mathbf{c}}_{i}\big),\qquad
+\tilde{\mathbf{c}}_{i}=\bm{\gamma}\odot\mathbf{c}_{i}+\bm{\beta}$$
+<span class="tag">(式 6、式 7)</span>
+</div>
+
+<table>
+<thead><tr><th>符号</th><th>含义</th><th>维度</th><th>代码对应</th></tr></thead>
+<tbody>
+<tr><td>$\mathbf{e}_j$</td><td>第 $j$ 张图的 appearance embedding</td><td>$d_{\mathbf{e}}=32$</td><td><code>appearance_embedding_dim=32</code></td></tr>
+<tr><td>$\mathbf{z}_i$</td><td>第 $i$ 个高斯的 per-Gaussian embedding</td><td>$d_{\mathbf{z}}=24$</td><td><b>代码里未见显式 24</b>,由 Fourier 特征维度决定(4 freqs × 6 = 24)</td></tr>
+<tr><td>$\bar{\mathbf{c}}_i$</td><td>0 阶 SH 系数(DC 分量)</td><td>3</td><td><code>features_dc</code></td></tr>
+<tr><td>$\bm{\beta},\bm{\gamma}$</td><td>仿射变换的偏移与缩放</td><td>各 3</td><td><code>offset, mul = split(mlp(inp)*0.01, [3,3])</code></td></tr>
+<tr><td>$f_{\bm\phi}$</td><td>MLP</td><td>2 隐层 × 128</td><td><code>Linear(in,128)-ReLU-Linear(128,128)-ReLU-Linear(128,6)</code></td></tr>
+</tbody>
+</table>
+
+<div class="callout warn">
+<b>⚠️ 式 (6) 与代码在「输入维度」上不一致。</b>论文式 (6) 的三个输入是 $(\mathbf{e}_j,\mathbf{z}_i,\bar{\mathbf{c}}_i)$,维度 $32+24+3=59$。但代码(<code>field.py:40-50</code>):
+<pre><code>input_dim = config.appearance_embedding_dim          # 32
+if config.app_per_gauss:
+    input_dim += 6 * self.config.appearance_n_fourier_freqs + self.feat_in
+                # 6*4 = 24  +  3  = 27
+# 总 input_dim = 32 + 27 = 59  ✓ 数学上吻合</code></pre>
+所以维度是对的,但 $\mathbf{z}_i\in\mathbb{R}^{24}$ 在代码里<b>不是一个可学习参数表</b>,而是由高斯位置 $\bm{\mu}_i$ 经 Fourier 特征变换<b>即时算出来</b>的(<code>_get_fourier_features(means, num_features=4)</code>)。<br><br>
+<b>这个差异很实质</b>:论文写的是「per-Gaussian embeddings $\{\mathbf{z}_i\}_{i=1}^N$」,暗示是 $N\times24$ 的参数矩阵;代码里是「位置编码」,零额外参数。后果是:<br>
+• 参数量少 $N\times24$(对百万级高斯是省 24M 参数)<br>
+• 但 $\mathbf{z}_i$ <b>不可优化</b>,只能随 $\bm{\mu}_i$ 变化 → 表达能力受限于空间位置<br>
+• 附录 B.3 说 per-Gaussian embedding 学习率 0.005 —— <b>若 $z_i$ 不是参数,这个学习率无从谈起</b> <span class="uncertain">【待核实】</span>可能是论文描述了 WildGaussians 的原始设计,而代码改用了 Fourier 编码。这也是 README 里 <code>--pipeline.model.app_per_gauss True</code> 这个开关的含义。
+</div>
+
+<h4>前向流程</h4>
+<ol>
+  <li>取当前图的 $\mathbf{e}_j$ [32](可学习参数表 <code>[N_train, 32]</code>,或测试时优化)。</li>
+  <li>若 <code>app_per_gauss</code>:对全部高斯位置算 Fourier 特征 [N, 24] —— 先 <code>xyz - mean</code> 归一化、除 97 分位绝对值 × 0.5 + 0.5,再用频率 $2^{0..3}$ 与相位偏移 $[0,\pi/2]$ 做 sin 变换。</li>
+  <li>拼成 <code>inp = cat(features_dc, gembedding, aembedding)</code> [N, 59]。</li>
+  <li>过 MLP 得 [N, 6],乘 0.01(初始化为近恒等)后 split 成 <code>offset</code>、<code>mul</code>。</li>
+  <li>逐点做仿射:$\tilde{\mathbf{c}}_i=\bm\gamma\odot\mathbf{c}_i+\bm\beta$。</li>
+  <li>调制后的颜色送进光栅化。</li>
+</ol>
+
+<div class="callout tip">
+<b>乘 0.01 这个细节很关键。</b><code>mlp(inp) * 0.01</code> 让初始时 $\beta\approx0,\gamma\approx0$ —— 等等,$\gamma\approx0$ 意味着初始时 $\tilde{\mathbf{c}}_i\approx0$,画面全黑?<br>
+实际上 $\tilde{\mathbf{c}}_i=\gamma\odot\mathbf{c}_i+\beta$ 中 $\gamma$ 初始接近 0 确实会让颜色归零。但这只持续几十步,MLP 会很快把 $\gamma$ 学到 1 附近。<b>这个"近零初始化"的作用是让外观模块的初始影响最小化</b>,从而不干扰主体几何的早期收敛 —— 否则随机初始化的仿射变换会让前几千步的颜色乱七八糟,几何学不出来。代价是前几百步颜色偏暗。<br>
+<b>注意:<code>mul</code> 没有加 1</b>。若写成 <code>1 + mlp(...)*0.01</code>,初始就是恒等变换,更符合直觉。当前实现选择了"从零学起",可能是沿用 WildGaussians 的原实现。<span class="uncertain">【推测】</span>
+</div>
+
+<h3>8.2 背景模型(Splatfacto-W 式,式 8–11)</h3>
+
+<p>PT 场景的一个特殊困难:很多图里天空、远山、湖面占了画面大半,而这些区域<b>在各图之间亮度差异极大</b>(不同天气)。DeSplat 的默认背景是<b>单色</b>(<code>_get_background_color()</code> 返回一个固定的 [3] 向量,广播成 [1,1,3]),无法表达"蓝天"或"阴天"。于是这些区域会被干扰分支吃掉 —— 这是 §16 要讨论的 Mountain 失败的同一机制。</p>
+
+<div class="equation">
+$$b=f_{\text{BG}}(\mathbf{e}_{j}),\qquad
+\mathbf{c}_{\text{BG}}=\text{SH}(b,\;\mathbf{d})$$
+<span class="tag">(式 8 及上下文)</span>
+</div>
+
+<p><b>关键设计:</b>背景不是学成一张固定的环境贴图,而是<b>由 appearance embedding 预测的 SH 系数</b> —— 换句话说,$\mathbf{c}_{\text{BG}}$ 是 $(\mathbf{e}_j,\mathbf{d})$ 的函数:同一方向在不同光照下可以是不同颜色。</p>
+
+<table>
+<thead><tr><th>组件</th><th>结构</th><th>代码位置</th></tr></thead>
+<tbody>
+<tr><td>编码器 $f_{\text{BG}}$</td><td>MLP,3 隐层 × 128,ReLU</td><td><code>field.py:111-119</code>(<code>BGField.encoder</code>)</td></tr>
+<tr><td>SH base head</td><td><code>Linear(128, 3)</code> — 0 阶 3 通道</td><td><code>field.py:120</code></td></tr>
+<tr><td>SH rest head</td><td><code>Linear(128, 45)</code> — 1~4 阶 15 系数 × 3</td><td><code>field.py:121</code>,<b>零初始化</b>(<code>:123-124</code>)</td></tr>
+<tr><td>SH 阶数</td><td>4 → 25 个系数</td><td><code>sh_levels=4</code></td></tr>
+<tr><td>求值</td><td><code>spherical_harmonics(degrees_to_use, dirs, coeffs)</code></td><td><code>desplat_model.py:1152-1167</code></td></tr>
+</tbody>
+</table>
+
+<div class="callout key">
+<b>SH rest head 零初始化 = 「先学单色背景,再学方向性」。</b>这是 Splatfacto-W 的设计:初始时背景退化成与方向无关的常数色(只有 0 阶有非零系数),先让模型学会"这张图的整体背景亮度",再逐步长出方向依赖(雾的方向、天空的梯度)。作用与外观模块的 0.01 缩放相同 —— <b>保护早期优化的稳定性</b>。
+</div>
+
+<h4>背景正则(式 9–11)</h4>
+<p>有了背景场还不够,还必须<b>逼高斯在背景区域变透明</b>,否则高斯会继续覆盖背景、背景场永远学不到东西。这就要用到式 (9) 的 $\mathcal{L}_{\text{bg}}$,以及配套的 mask 构造(式 10、11):</p>
+
+<div class="equation">
+$$\tilde{e}(\mathbf{r})=\epsilon(\mathbf{r})\le\mathcal{T}_{\epsilon},\qquad
+M(\mathbf{r})=\big(\tilde{e}(\mathbf{r})\ast\mathcal{B}_{3\times3}\big),\qquad
+\mathcal{P}=\{\mathbf{r}\mid M(\mathbf{r})>0.6\}$$
+<span class="tag">(式 10、11)</span>
+</div>
+
+<div class="equation">
+$$\mathcal{L}_{\text{bg}}=\sum_{\bm{r}\in\mathcal{P}}\big|\alpha_{d}(\bm{r})+(1-\alpha_{d}(\bm{r}))\cdot\alpha_{s}(\bm{r})\big|$$
+<span class="tag">(式 9)</span>
+</div>
+
+<p>注意括号里这个量 $\alpha_d+(1-\alpha_d)\alpha_s$ 的物理意义:<b>它是「非背景」的总不透明度</b>。推导:</p>
+<ul>
+  <li>最终的"背景可见度" = $(1-\alpha_d)(1-\alpha_s)$(要到背景,必须干扰层和静态层都透明)</li>
+  <li>于是"被遮挡度" = $1-(1-\alpha_d)(1-\alpha_s)=\alpha_d+\alpha_s-\alpha_d\alpha_s=\alpha_d+(1-\alpha_d)\alpha_s$ ✓</li>
+</ul>
+<p>所以 $\mathcal{L}_{\text{bg}}$ 是在<b>明确的背景像素上,最小化"被高斯遮挡的比例"</b> —— 语义非常干净。<code>desplat_model.py:1307</code> 的代码与式 (9) 逐字对应:<code>alpha_2d + (1-alpha_2d)*accumulation</code>。</p>
+
+<div class="grid-2">
+<div class="card">
+<h4>论文式 (9) 的排版问题</h4>
+<p>arXiv HTML 里式 (9) 渲染出来是:</p>
+<pre><code>|α_d(r) + (1-α_d(r))·α_s(r))|</code></pre>
+<p class="refs">多了一个右括号 —— 是 LaTeX 源码里 <code>(\alpha_s</code> 前多写了一个 <code>(</code> 导致的。这是<b>论文的排版笔误</b>,不影响理解。</p>
+</div>
+<div class="card">
+<h4>$\lambda_{\text{bg}}=0.15$ 的来历</h4>
+<p>代码里是硬编码的注释:</p>
+<pre><code>alpha_loss = alpha[alpha_mask].mean()
+    * self.config.alpha_bg_loss_lambda
+    # default: 0.15</code></pre>
+<p class="refs">配置字段默认值却是 <b>0.01</b>(<code>desplat_model.py:80</code>),与论文附录 B.3 的 0.15 不符。<b>必须显式设 0.15</b>,否则背景正则强度只有 1/15。</p>
+</div>
+</div>
+
+<div class="callout red">
+<b>⚠️ 配置默认值与论文不一致 —— 会在复现时直接导致 PT 指标差一大截。</b><code>alpha_bg_loss_lambda</code> 的 dataclass 默认值是 0.01(主线用),但 PT 配置需要 0.15。README 给的训练命令里<b>没有</b>这个参数:
+<pre><code>ns-train desplat --data &lt;path&gt; --max_num_iterations 200000 \
+  --pipeline.model.stop_split_at 100000 \
+  --pipeline.model.enable_appearance True \
+  --pipeline.model.app_per_gauss True</code></pre>
+所以<b>照 README 跑 PT 会得到弱 15 倍的背景正则</b>。要么另有未公开的 config 覆盖,要么这是仓库的疏漏。<span class="uncertain">【待核实】</span>复现 PT 时务必手动加 <code>--pipeline.model.alpha_bg_loss_lambda 0.15</code> 与 <code>--pipeline.model.enable_bg_model True</code>。
+</div>
+
+<h3>该模块的监督信号汇总</h3>
+<table>
+<thead><tr><th>损失名(代码 key)</th><th>公式</th><th>权重</th><th>启用条件</th></tr></thead>
+<tbody>
+<tr><td><code>main_loss</code></td><td>$\mathcal{L}_{\text{GS}}$ 式 (3)</td><td>1.0</td><td>始终</td></tr>
+<tr><td><code>scale_reg</code></td><td>$\max(\frac{\max s}{\min s},\text{ratio})-\text{ratio}$</td><td>0.1</td><td><code>use_scale_regularization</code>(Splatfacto 默认开)</td></tr>
+<tr><td><code>alpha_bg_loss</code></td><td>无 bg:$\lambda_s(1-\alpha_s)$<br>有 bg:$\lambda_{\text{bg}}\cdot\overline{\alpha}_{\mathcal{P}}$</td><td>0.01 / 0.15</td><td>$\lambda&gt;0$</td></tr>
+<tr><td><code>alpha_2d_loss</code></td><td>$\lambda_d\,\overline{\alpha_d}$</td><td>0.01</td><td>$\lambda&gt;0$ 且 <code>alpha_2d</code> 存在</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- =================== 9 =================== -->
+<section class="section" id="s9">
+<h2><span class="num">9</span>损失函数总表</h2>
+
+<p>把全文分散在各节的损失集中成一张表,便于核对复现时的每一项开关与量级。所有数值均来自代码(<code>desplat/config.py</code> + <code>desplat_model.py</code> 的 dataclass 默认值),并与论文对应式子核对。</p>
+
+<table>
+<thead><tr><th>损失项</th><th>论文式</th><th>符号 / 系数</th><th>代码字段</th><th>默认值</th><th>优化目标</th></tr></thead>
+<tbody>
+<tr class="best"><td>光度重建</td><td>(3)</td><td>$\mathcal{L}_{1}$</td><td><code>ssim_lambda=0.2</code> → $(1{-}\lambda)$</td><td>0.8</td><td>像素级 RGB 一致</td></tr>
+<tr class="best"><td>D-SSIM</td><td>(3)</td><td>$\mathcal{L}_{\text{D-SSIM}}$</td><td><code>ssim_lambda</code></td><td>0.2</td><td>结构相似</td></tr>
+<tr><td>静态 alpha 下界</td><td>(5) 第 2 项</td><td>$\lambda_s$</td><td><code>alpha_bg_loss_lambda</code></td><td>0.01</td><td>$\alpha_s\to1$(填洞)</td></tr>
+<tr><td>干扰 alpha 上界</td><td>(5) 第 3 项</td><td>$\lambda_d$</td><td><code>alpha_2d_loss_lambda</code></td><td>0.01</td><td>$\alpha_d\to0$(少用)</td></tr>
+<tr class="fail"><td>背景不透明度</td><td>(9)</td><td>$\lambda_{\text{bg}}$</td><td><code>alpha_bg_loss_lambda</code>(同名字段!)</td><td>0.01 → <b>需手动 0.15</b></td><td>背景像素上 $\alpha\to0$</td></tr>
+<tr><td>尺度各向同性</td><td>—</td><td>0.1</td><td><code>use_scale_regularization</code></td><td>True</td><td>防极端扁长高斯</td></tr>
+<tr><td>深度(仅回归)</td><td>—</td><td>—</td><td>无</td><td>—</td><td><b>DeSplat 不用深度监督</b></td></tr>
+</tbody>
+</table>
+
+<div class="callout warn">
+<b>两处容易混淆的同名字段:</b><br>
+① <code>alpha_bg_loss_lambda</code> 在 <code>enable_bg_model=False</code> 时是 $\lambda_s$(推 $\alpha_s\to1$),在 <code>True</code> 时是 $\lambda_{\text{bg}}$(推 $\alpha\to0$)。<b>方向相反、量级差 15 倍</b>。<br>
+② 论文式 (5) 的 $\lambda_s$ 配的是 $\alpha_s$,而式 (9)/(12) 的 $\lambda_{\text{bg}}$ 配的是 $\alpha_d+(1-\alpha_d)\alpha_s$。两者都涉及"静态 alpha",但一个是下界一个是上界 —— <b>这也解释了为什么 PT 配置里必须把 $\lambda_s$ 设为 0</b>,否则一个推 1、一个推 0,直接在背景像素上打架。
+</div>
+
+<h3>损失项的相互关系</h3>
+
+<div class="mermaid">
+flowchart TD
+    A["GT 图像 + 相机"] --> B["渲染: c_comp, α_s, α_d"]
+    B --> C["main_loss<br/>0.8·L1 + 0.2·D-SSIM"]
+    B --> D{"enable_bg_model ?"}
+    D -->|False| E["α_s 项<br/>λs·mean(1-α_s)<br/>λs=0.01"]
+    D -->|True| F["背景 mask<br/>ε<0.003 → 3×3 滤波 → >0.6"]
+    F --> G["α 项<br/>λbg·mean(α_d+(1-α_d)α_s)<br/>λbg=0.15"]
+    B --> H["α_d 项<br/>λd·mean(α_d)<br/>λd=0.01"]
+
+    C --> T["L_tot"]
+    E --> T
+    G --> T
+    H --> T
+
+    E -.->|"两者互斥<br/>不会同时启用"| G
+
+    style E fill:#dbeafe,stroke:#3b82f6
+    style G fill:#fee2e2,stroke:#ef4444
+    style T fill:#d1fae5,stroke:#10b981
+</div>
+
+<p><b>注意虚线:</b>$\lambda_s$ 项与 $\lambda_{\text{bg}}$ 项是 <code>if/else</code> 关系,不会同时出现。这一点从"方向相反"的角度看是必然的 —— 它们代表两种不同的背景处理哲学:单色背景时代,高斯必须铺满全图;SH 背景场时代,高斯在背景处应该退场。</p>
+</section>
+
+<!-- =================== 10 =================== -->
+<section class="section" id="s10">
+<h2><span class="num">10</span>训练与推理流程</h2>
+
+<h3>训练总流程</h3>
+
+<div class="mermaid">
+flowchart TD
+    A["启动 ns-train desplat"] --> B["RobustNerfDataParser<br/>解析 COLMAP 稀疏点云<br/>读入 N 张图 + 位姿"]
+    B --> C["populate_modules()<br/>静态高斯 ← COLMAP 点云<br/>Adam 6 组 LR"]
+    C --> D["populate_modules_dyn_dict()<br/>for n in 1..N: 建 G_d,n<br/>每套 1000 点"]
+
+    D --> E["warmup 500 步<br/>下采样 2× 训练"]
+    E --> F["进入主循环 step 0..30000"]
+
+    F --> G["采样一个 camera<br/>(含 cam_idx 元数据)"]
+    G --> H["get_outputs():<br/>静态光栅化 + 干扰光栅化 + 合成"]
+    H --> I["get_loss_dict():<br/>main + alpha_bg + alpha_2d"]
+    I --> J["Adam 更新全部参数"]
+
+    J --> K["after_train(step)"]
+    K --> L{"致密化窗口?"}
+    L -->|是| M["逐视角 split/dup/cull<br/>静态分支也做 ADC"]
+    L -->|否| N["跳过"]
+    M --> O{"step == 2000/7000/...<br/>opacity reset?"}
+    N --> O
+    O -->|"静态: 是<br/>干扰: 否(enable_reset_alpha=False)"| P["重置不透明度"]
+    O -->|否| Q["下一步"]
+
+    P --> Q
+    Q --> R{"step == 30000 ?"}
+    R -->|否| G
+    R -->|是| S["保存: 只保留静态高斯<br/>干扰分支丢弃"]
+
+    style C fill:#dbeafe,stroke:#3b82f6
+    style D fill:#fee2e2,stroke:#ef4444
+    style M fill:#fef3c7,stroke:#f59e0b
+    style S fill:#d1fae5,stroke:#10b981
+</div>
+
+<h4>关键阶段说明</h4>
+<table>
+<thead><tr><th>阶段</th><th>步数</th><th>做什么</th><th>为什么</th></tr></thead>
+<tbody>
+<tr><td>warm-up</td><td>0–500</td><td>图像下采样 2×,<code>camera_opt</code> 预热(lr 0 → 1e-4)</td><td>Splatfacto 标准做法。低分辨率先定几何骨架,避免早期高分辨率噪声干扰</td></tr>
+<tr><td>主训练</td><td>500–15000</td><td>静态 ADC + 干扰 ADC 同时进行<br>致密化在 15k 停</td><td>前 15k 是几何成形期。附录 B.3 明确 "Densification of distractor Gaussians stops after 15k iteration"</td></tr>
+<tr><td>精修</td><td>15000–30000</td><td>只做颜色/不透明度微调,<b>不再增点</b></td><td>点数固定后让优化收敛到细节。这也是 3DGS 的标准节奏(原论文 15k/30k)</td></tr>
+<tr><td>结束</td><td>30000</td><td>存 checkpoint</td><td>只保留 $\mathcal{G}_s$ 用于推理</td></tr>
+</tbody>
+</table>
+
+<div class="callout red">
+<b>⚠️ 已知 issue:Nerfstudio 1.1.3 的 <code>trainer.py:467-468</code> 需手工注释掉。</b>仓库 README 的 "Known Issues" 明确写了:<code>steps_per_save=30000</code> 与 <code>steps_per_eval_all_images=1000</code> 的配合会在训练中途抛异常。这不是 DeSplat 的 bug,而是 Nerfstudio 的 checkpoint 保存逻辑与"只在最后保存"的配置冲突。<b>不改这一处就跑不完 30k 步</b> —— 这是实际复现时第一个会遇到的坎。
+</div>
+
+<div class="callout warn">
+<b><code>stop_split_at</code> 的默认值不是 DeSplat 自己定的。</b>DeSplat 的 <code>DeSplatModelConfig</code> <b>没有覆写</b> <code>stop_split_at</code>,它继承自 <code>SplatfactoModelConfig</code>(Nerfstudio 1.1.3 里是 15000)。这正是附录 B.3 说的「15k 停止」的来源 —— <b>论文写的是现象,代码里是继承来的默认值</b>。PT 配置则通过命令行显式传 <code>--pipeline.model.stop_split_at 100000</code>(因为要训 200k 步)。
+</div>
+
+<h3>推理流程</h3>
+
+<div class="mermaid">
+flowchart LR
+    A["加载 checkpoint"] --> B["只恢复 G_s<br/>丢弃全部 G_d,n"]
+    B --> C{"PT 场景?"}
+    C -->|否| D["直接渲染<br/>c = c_s + (1-α_s)·bg"]
+    C -->|是| E["先用左半图优化 test-time<br/>appearance embedding 128 步<br/>lr=0.01"]
+    E --> F["用学到的 e_j 渲染右半图<br/>并在右半图算指标"]
+
+    D --> G["输出 RGB / depth"]
+    F --> G
+
+    style B fill:#dbeafe,stroke:#3b82f6
+    style E fill:#fef3c7,stroke:#f59e0b
+    style G fill:#d1fae5,stroke:#10b981
+</div>
+
+<h4>推理的两条路径差异</h4>
+<table>
+<thead><tr><th>项目</th><th>主线(RobustNeRF / On-the-go)</th><th>Photo Tourism</th></tr></thead>
+<tbody>
+<tr><td>保留参数</td><td>仅 $\mathcal{G}_s$</td><td>$\mathcal{G}_s$ + appearance MLP + per-image embedding</td></tr>
+<tr><td>丢掉的参数</td><td>全部 $\{\mathcal{G}_{d,n}\}$(21 MB 平均)</td><td>同左 + 该场景的 $\mathcal{G}_{d,n}$</td></tr>
+<tr><td>测试时优化</td><td>无</td><td>128 步 Adam,只优化 $\mathbf{e}_{j_{\text{test}}}$,lr=0.01,其余全部冻结</td></tr>
+<tr><td>指标计算</td><td>全图</td><td><b>只用右半图</b>(左半图已用于学 embedding,避免信息泄漏)</td></tr>
+<tr><td>渲染开销</td><td>与 Splatfacto 同量级(107.61 vs 94.01 FPS)</td><td>多一次 MLP 前向(可忽略)</td></tr>
+</tbody>
+</table>
+
+<div class="callout tip">
+<b>「左半图学 embedding、右半图算指标」这个协议值得单独说明。</b>这是 WildGaussians / NeRF-W 系列的标准评测协议:测试图的 appearance embedding 是未知的,必须从图像本身推断;若在整张图上优化再在整张图上评测,等于让模型看过答案。<br>
+代价是<b>只能用一半像素算指标</b>,数值与"全图评测"不可直接比较 —— 这也是 Table A5 的 DeSplat 数值(Sacre Coeur 20.14)偏低的部分原因之一(另一半原因是它确实不如 Wild-GS)。<b>跨表比较时必须注意这个协议差异。</b>
+</div>
+</section>
+
+<!-- =================== 11 =================== -->
+<section class="section" id="s11">
+<h2><span class="num">11</span>⚙️ 工程实现细节(源码级)</h2>
+
+<p>这一节把论文里的每条公式、每个超参,落到 <code>AaltoML/desplat</code> 仓库的具体行号上。凡是论文与代码不一致的地方,都在这里一次说清。<b>官方仓库只有 1 个 commit(<code>360c381 Update README.md</code>),13 个 Python 文件、共 3,124 行</b> —— 体量小到可以完整读完,但继承关系嵌得深,踩坑点集中在「Nerfstudio 版本耦合」和「逐视角参数组索引」两处。</p>
+
+<h3>11.1 仓库结构</h3>
+
+<pre><code>desplat/                           # pip 包本体(3,124 行 Python)
+├── __init__.py                    #   12 行,导出 3 个 DataParserSpecification
+├── config.py                      #  128 行,MethodSpecification + 全量 optimizer/LR 表
+├── desplat_model.py               # 1381 行,核心:静态+干扰高斯、ADC、合成、损失
+├── field.py                       #  152 行,appearance MLP(Fourier) + BGField(SH)
+├── pipeline.py                    #  312 行,DeSplatPipeline:右半图评测协议
+├── datamanager.py                 #   97 行,固定 eval dataloader + cam_idx 注入
+└── dataparsers/
+    ├── robustnerf_dataparser.py   #  214 行,按文件名 clean/clutter/extra 划分
+    ├── onthego_dataparser.py      #   94 行,读 split.json
+    └── phototourism_dataparser.py #  106 行,读 tsv 的 train/test 名单
+
+scripts/                           # 5 个脚本(不进 pip 包)
+├── download_dataset.py            # curl 拉 robustnerf.tar.gz / on-the-go.zip
+├── convert.py                     # 175 行,COLMAP 转换(整段抄自 3DGS 官方仓库)
+├── download_on-the-go_processing.sh
+├── test_time_optimize.py          # 212 行,PT 的 TTO 端到端流程
+└── calculate_memory.py            # 147 行,统计 checkpoint 参数内存(Table A7 来源)
+
+pyproject.toml                     # 依赖锁 + 4 个 entry point
+assets/pipeline.png                # README teaser
+LICENSE                            # MIT</code></pre>
+
+<div class="callout warn">
+<b>版本锁得非常死,不能随手升级。</b><code>pyproject.toml</code> 要求 <code>nerfstudio &gt;= 1.1.3</code>、<code>gsplat == 1.0.0</code>、<code>numpy == 1.24.4</code>、<code>tyro == 0.8.12</code>。其中 <b>gsplat 是精确等于</b> —— 代码直接调 <code>rasterization(..., absgrad=True, rasterize_mode=...)</code>,而 <code>absgrad</code> 在 gsplat 后续版本被移除/改名。<code>numpy==1.24.4</code> 则配合 nerfstudio 1.1.3 里的旧别名。README 给的完整环境是 <b>Python 3.8 + torch 2.1.2+cu118 + cudatoolkit 11.8</b>。
+</div>
+
+<h3>11.2 插件注册:如何被 <code>ns-train</code> 认出来</h3>
+
+<p>DeSplat 不是独立框架,而是 <b>Nerfstudio 的第三方方法插件</b>。注册靠 entry point(<code>pyproject.toml:22-30</code>):</p>
+
+<pre><code>[project.entry-points.'nerfstudio.method_configs']
+test = 'desplat.config:desplat_method'           # ← key 写的是 "test"
+
+[project.entry-points.'nerfstudio.dataparser_configs']
+onthego-data      = '...onthego_dataparser:OnthegoDataParserSpecification'
+robustnerf-data   = '...robustnerf_dataparser:RobustNerfDataParserSpecification'
+phototourism-data = '...phototourism_dataparser:PhotoTourismDataParserSpecification'</code></pre>
+
+<div class="callout red">
+<b>陷阱一:method entry point 的 key 是 <code>test</code>,不是 <code>desplat</code>。</b>key 只是注册表里的唯一标识,真正的命令名来自 <code>TrainerConfig(method_name="desplat")</code>(<code>config.py:19</code>)。所以 <code>ns-train</code> 里看到 <code>desplat</code>,<code>pyproject.toml</code> 里写 <code>test</code>。<b>若 fork 后想让变体共存,改 <code>method_name</code> 才有效;改 entry point 的 key 只会让两个变体在注册表里撞名。</b>这是开发期调试名残留。
+</div>
+
+<h4>三层继承链</h4>
+
+<table>
+<thead><tr><th>层</th><th>DeSplat 类</th><th>继承自</th><th>位置</th><th>覆写/新增</th></tr></thead>
+<tbody>
+<tr><td>Trainer</td><td><code>desplat_method</code></td><td><code>MethodSpecification</code></td><td><code>config.py:17</code></td><td>30k 迭代、全量 optimizer 表</td></tr>
+<tr><td>Pipeline</td><td><code>DeSplatPipelineConfig</code></td><td><code>VanillaPipelineConfig</code></td><td><code>pipeline.py:41</code></td><td>换 datamanager/model;新增 <code>test_time_optimize</code></td></tr>
+<tr><td>DataManager</td><td><code>DeSplatDataManagerConfig</code></td><td><code>FullImageDatamanagerConfig</code></td><td><code>datamanager.py:19</code></td><td>只换 <code>_target</code></td></tr>
+<tr><td>Model</td><td><code>DeSplatModelConfig</code></td><td><code>SplatfactoModelConfig</code></td><td><code>desplat_model.py:62</code></td><td>16 个新字段(见 11.4)</td></tr>
+<tr><td>DataParser</td><td><code>RobustNerfDataParserConfig</code></td><td><code>ColmapDataParserConfig</code></td><td><code>robustnerf_dataparser.py:38</code></td><td>8 个新字段(见 11.6)</td></tr>
+</tbody>
+</table>
+
+<div class="callout tip">
+<b>继承的最大红利:<code>SplatfactoModel</code> 那两百多行参数管理完全不用重写。</b><code>gauss_params</code>(means / features_dc / features_rest / opacities / scales / quats)、<code>k_nearest_sklearn</code> 近邻初始化、<code>split_gaussians</code> / <code>dup_gaussians</code> / <code>cull_gaussians</code>、<code>camera_optimizer</code>、<code>sh_degree_interval</code> 渐进升阶,全部直接复用。<b>DeSplat 真正只加了「第二套参数字典 + 一套并行 ADC + 一次额外光栅化 + 三项损失」。</b>这也是为什么 1381 行里超过一半是静态分支的复制粘贴 —— 作者选了「平行开一套」而不是「把已有函数泛化成支持多套」。
+</div>
+
+<h3>11.3 全量超参表(<code>config.py:35-125</code>,逐行核对)</h3>
+
+<p>共 <b>14 个参数组</b>,分四族:静态高斯 6 组、干扰高斯 5 组、相机 1 组、附录扩展(外观 2 组 + 背景 3 组)。</p>
+
+<table>
+<thead><tr><th>参数组</th><th>行号</th><th>初始 LR</th><th>终止 LR</th><th>Scheduler</th><th>对应论文</th></tr></thead>
+<tbody>
+<tr><td colspan="6" style="background:rgba(96,165,250,.10);color:#93c5fd;font-weight:600">静态高斯 $\mathcal{G}_s$(复用 Splatfacto 设定)</td></tr>
+<tr><td><code>means</code></td><td>36</td><td>1.6e-4</td><td>1.6e-6</td><td>Exponential, max_steps=30000</td><td>3DGS 原设定</td></tr>
+<tr><td><code>features_dc</code></td><td>43</td><td>2.5e-3</td><td>—</td><td>None</td><td>3DGS 原设定</td></tr>
+<tr><td><code>features_rest</code></td><td>47</td><td>2.5e-3 / 20 = 1.25e-4</td><td>—</td><td>None</td><td>高阶 SH 慢 20×</td></tr>
+<tr><td><code>opacities</code></td><td>51</td><td>5e-2</td><td>—</td><td>None</td><td>3DGS 原设定</td></tr>
+<tr><td><code>scales</code></td><td>55</td><td>5e-3</td><td>—</td><td>None</td><td>3DGS 原设定</td></tr>
+<tr><td><code>quats</code></td><td>59</td><td>1e-3</td><td>—</td><td>None</td><td>3DGS 原设定</td></tr>
+<tr><td><code>embeddings</code></td><td>63</td><td>2e-2</td><td>—</td><td>None</td><td>附录 A:per-Gaussian 嵌入</td></tr>
+<tr><td colspan="6" style="background:rgba(248,113,113,.10);color:#fca5a5;font-weight:600">干扰高斯 $\mathcal{G}_{d,n}$(5 组)</td></tr>
+<tr><td><code>means_dyn</code></td><td>67</td><td>1.6e-4</td><td>1.6e-6</td><td>Exponential, max_steps=30000</td><td>与静态同</td></tr>
+<tr class="best"><td><code>rgbs_dyn</code></td><td>74</td><td><b>2.5e-2</b></td><td>—</td><td>None</td><td>B.3「RGB 0.025」✅</td></tr>
+<tr><td><code>opacities_dyn</code></td><td>78</td><td>5e-2</td><td>—</td><td>None</td><td>B.3「opacity 0.05」✅</td></tr>
+<tr class="best"><td><code>scales_dyn</code></td><td>82</td><td><b>5e-2</b></td><td>—</td><td>None</td><td>B.3「scale 0.05」= 静态的 <b>10×</b> ✅</td></tr>
+<tr class="best"><td><code>quats_dyn</code></td><td>86</td><td><b>1e-2</b></td><td>—</td><td>None</td><td>B.3「rotation 0.01」= 静态的 <b>10×</b> ✅</td></tr>
+<tr><td colspan="6" style="background:rgba(167,139,250,.10);color:#c4b5fd;font-weight:600">相机 + 附录扩展</td></tr>
+<tr><td><code>camera_opt</code></td><td>91</td><td>1e-4</td><td>5e-7</td><td>Exponential, warmup=1000, pre=0</td><td>Splatfacto 标准</td></tr>
+<tr><td><code>appearance_mlp</code></td><td>97</td><td>5e-4</td><td>—</td><td>None</td><td>B.3「0.0005」✅</td></tr>
+<tr><td><code>appearance_embeddings</code></td><td>101</td><td>1e-3</td><td>—</td><td>None</td><td>B.3「0.001」✅</td></tr>
+<tr><td><code>field_background_encoder</code></td><td>105</td><td>2e-3</td><td>1e-4</td><td>Exponential, max_steps=<b>100000</b></td><td>B.3「0.002」✅</td></tr>
+<tr><td><code>field_background_base</code></td><td>111</td><td>2e-3</td><td>2e-4</td><td>Exponential, max_steps=<b>100000</b></td><td>B.3「SH 0 阶 0.002」✅</td></tr>
+<tr><td><code>field_background_rest</code></td><td>117</td><td>2e-3/20 = 1e-4</td><td>2e-4/20 = 1e-5</td><td>Exponential, max_steps=<b>100000</b></td><td>B.3「其余阶 0.0001」✅</td></tr>
+</tbody>
+</table>
+
+<div class="callout key">
+<b>这张表最重要的信息:干扰分支只有「形状参数」加速 10×,颜色和位置都没动。</b><code>scales_dyn</code> / <code>quats_dyn</code> 相对静态是精确 10×(5e-2 vs 5e-3、1e-2 vs 1e-3),而 <code>means_dyn</code>(1.6e-4)与静态完全一致、<code>opacities_dyn</code>(5e-2)也一致。<b>物理解释:干扰高斯要在 image-space 快速「长成遮挡物形状」,所以形状参数需大步长;但位置不该乱跑(跑偏就跑到远处解释别的视角了),不透明度也不该乱跳(会破坏 alpha 正则平衡)。</b>论文 B.3 只说「higher learning rates for scale, rotation and RGB」没给倍数 —— <b>10× 是从代码读出来的。</b>
+</div>
+
+<div class="callout warn">
+<b>第二处陷阱:<code>field_background_*</code> 的 <code>max_steps=100000</code> 与主训练 30000 步不匹配。</b>三个背景 scheduler 按 100k 步衰减,而 <code>max_num_iterations=30000</code>。<b>意味着背景模型 LR 在整个 30k 训练里只降到 2e-3 → 约 1.4e-3(30% 而已)</b>,远没像 <code>means</code> 那样从 1.6e-4 降到 1.6e-6。这解释了 PT 为何要跑 <b>200k 步</b>(README 的 <code>--max_num_iterations 200000</code>)—— 只有到 200k 背景 LR 才接近设计值。<b>背景模型是个收敛慢一个数量级的独立子网络。</b>
+</div>
+
+<h3>11.4 <code>DeSplatModelConfig</code> 的 16 个新字段(<code>desplat_model.py:65-103</code>)</h3>
+
+<table>
+<thead><tr><th>字段</th><th>行号</th><th>默认</th><th>语义</th><th>论文/README</th></tr></thead>
+<tbody>
+<tr><td><code>num_dynamic_points</code></td><td>66</td><td>1000</td><td>每视角初始干扰高斯数 $K$</td><td>✅ B.3「1000 per image」</td></tr>
+<tr><td><code>refine_every_dyn</code></td><td>68</td><td>10</td><td>干扰 ADC 周期 $S$</td><td>✅ B.3「every 10 iteration」</td></tr>
+<tr><td><code>use_adc</code></td><td>70</td><td>True</td><td>是否开干扰 ADC(关掉 = Table 4 第 2 列)</td><td>✅</td></tr>
+<tr><td><code>enable_reset_alpha</code></td><td>72</td><td><b>False</b></td><td>干扰分支是否做 opacity reset</td><td>✅ 附录 A 专节</td></tr>
+<tr><td><code>continue_split_dyn</code></td><td>74</td><td>False</td><td>15k 后是否继续致密化干扰(走 cull-only)</td><td><span class="uncertain">未提及</span></td></tr>
+<tr><td><code>distance</code></td><td>76</td><td>0.02</td><td>初始深度 $\rho$</td><td>✅ §3.1</td></tr>
+<tr><td><code>alpha_bg_loss_lambda</code></td><td>80</td><td>0.01</td><td>背景透明度正则权重(语义随开关漂移)</td><td>⚠️ 见 §7/§8</td></tr>
+<tr><td><code>alpha_2d_loss_lambda</code></td><td>82</td><td>0.01</td><td>干扰稀疏权重 $\lambda_d$</td><td>✅ B.3「$\lambda_d=0.01$」</td></tr>
+<tr><td><code>enable_bg_model</code></td><td>84</td><td>False</td><td>是否启用 SH 背景场</td><td>⚠️ README 命令未传</td></tr>
+<tr><td><code>bg_sh_degree</code></td><td>86</td><td>4</td><td>背景 SH 阶数</td><td>✅ B.3「order 4」</td></tr>
+<tr><td><code>bg_num_layers</code></td><td>88</td><td>3</td><td>背景 MLP 层数</td><td>✅ B.3「3 层」</td></tr>
+<tr><td><code>bg_layer_width</code></td><td>90</td><td>128</td><td>背景 MLP 宽度</td><td>✅ B.3「128」</td></tr>
+<tr><td><code>enable_appearance</code></td><td>94</td><td>False</td><td>是否启用外观嵌入</td><td>✅ PT 命令带 True</td></tr>
+<tr><td><code>app_per_gauss</code></td><td>96</td><td>False</td><td>是否用 per-Gaussian Fourier 编码作 MLP 输入</td><td>⚠️ 见 §8.1 式 (6) 不符</td></tr>
+<tr><td><code>appearance_embedding_dim</code></td><td>98</td><td>32</td><td>$d_e$</td><td>✅ B.3「$d_e=32$」</td></tr>
+<tr><td><code>appearance_n_fourier_freqs</code></td><td>100</td><td>4</td><td>Fourier 频率数($d_z=24$ = 4×6)</td><td>✅ B.3「$d_z=24$」</td></tr>
+<tr class="fail"><td><code>appearance_init_fourier</code></td><td>102</td><td>True</td><td>True → Fourier 初始化;False → 覆盖为 <code>N(0,0.01)</code> 噪声</td><td>✅ 有引用(L160/L178),<b>但只在 <code>app_per_gauss=True</code> 时真正生效</b></td></tr>
+</tbody>
+</table>
+
+<div class="callout warn">
+<b><code>appearance_init_fourier</code> 有一个「看起来能用、其实被绕过」的陷阱。</b>它定义在 <code>desplat_model.py:102</code>,全仓库共 3 处引用(<code>desplat_model.py:160</code>、<code>:178</code>,以及 <code>scripts/test_time_optimize.py:32</code> 里的重复定义),<b>不是死字段</b>。但有两层隐藏条件:
+<p style="margin:8px 0 0"><b>① L155-161 那段是死代码。</b>它在 <code>app_per_gauss=False</code> 时也算了一个 <code>embeddings</code>,然后<b>直接丢掉</b>——因为 <code>self.gauss_params["embeddings"]</code> 只在 L180 的 <code>if app_per_gauss:</code> 分支里才写进去。<b>所以 L160 那处 <code>appearance_init_fourier</code> 判断作用在一个马上被垃圾回收的张量上。</b>真正生效的是 L178。</p>
+<p style="margin:8px 0 0"><b>② 生效的那一处会覆盖前面的初始化。</b>L176-179 先用 Fourier 特征填充,再加上 <code>N(0,0.0001)</code> 微扰,然后如果 <code>appearance_init_fourier=False</code>,直接 <code>normal_(0, 0.01)</code> <b>把整个张量重写成噪声</b>。也就是说这个开关不是「关掉 Fourier 保留别的」,而是「用纯噪声替换 Fourier」——<b>语义上它控制的是「要不要保留几何先验」,不是「要不要加法向噪声」</b>。</p>
+<p style="margin:8px 0 0"><b>实践含义:</b>这个开关本身是好的消融入口(能测「Fourier 几何先验对 appearance embedding 有没有用」),<b>只要记得同时把 <code>app_per_gauss</code> 设成 True</b>,否则怎么改都看不出差别。论文没做这个消融。</p>
+</div>
+
+<h3>11.5 <code>desplat_model.py</code> 关键函数索引</h3>
+
+<table>
+<thead><tr><th>函数</th><th>行号</th><th>职责</th><th>对应论文</th></tr></thead>
+<tbody>
+<tr><td><code>populate_modules</code></td><td>108</td><td>静态高斯从 COLMAP 点云初始化,末尾调动态分支</td><td>§3.2</td></tr>
+<tr><td><code>populate_modules_dyn_dict</code></td><td>232</td><td><b>循环 N 次建 N 套干扰高斯</b>(L235–272 为初始化核心)</td><td>§3.1</td></tr>
+<tr><td><code>num_points_dyn_dict(i)</code></td><td>333</td><td>取第 i 套点数</td><td>—</td></tr>
+<tr><td><code>refinement_after</code></td><td>336</td><td>静态 ADC + 干扰 ADC 的<u>主调度</u>(459–636)</td><td>§3.3</td></tr>
+<tr><td><code>after_train</code></td><td>833</td><td><b>干扰分支的梯度/可见性统计</b>(每步都跑)</td><td>§3.3</td></tr>
+<tr><td><code>cull_gaussians_dyn</code></td><td>638</td><td>按不透明度 / 体积 / 屏幕尺寸裁剪</td><td>§3.3</td></tr>
+<tr><td><code>split_gaussians_dyn</code></td><td>685</td><td>分裂(<code>size_fac=1.6</code>,与 3DGS 一致)</td><td>§3.3</td></tr>
+<tr><td><code>dup_gaussians_dyn</code></td><td>751</td><td>复制</td><td>§3.3</td></tr>
+<tr><td><code>dup_in_optim_dyn</code></td><td>777</td><td><b>逐视角 optimizer state 拼接(最易崩)</b></td><td>—</td></tr>
+<tr><td><code>remove_from_all_optim_dyn</code></td><td>808</td><td>逐视角 optimizer state 裁剪</td><td>—</td></tr>
+<tr><td><code>get_gaussian_param_groups_dyn_dict</code></td><td>965</td><td>每组参数是<b>长度 N 的 list</b>,不是单个 tensor</td><td>—</td></tr>
+<tr><td><code>get_param_groups</code></td><td>982</td><td>静态 + 相机 + 干扰 + 背景 + 外观 五路合并</td><td>—</td></tr>
+<tr><td><code>get_outputs</code></td><td>1004</td><td>两次光栅化 + 三相合成(核心前向,1140–1239)</td><td>式 (4)</td></tr>
+<tr><td><code>get_metrics_dict</code></td><td>1241</td><td>只记 <code>psnr</code> 与 <code>gaussian_count_static</code></td><td>—</td></tr>
+<tr><td><code>get_loss_dict</code></td><td>1261</td><td>main(0.8 L1+0.2 D-SSIM) + <code>alpha_bg_loss</code> + <code>alpha_2d_loss</code></td><td>式 (5)/(12)</td></tr>
+</tbody>
+</table>
+
+<h4>复用 vs 覆写</h4>
+
+<table>
+<thead><tr><th>项目</th><th>来源</th><th>值</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><code>densify_grad_thresh</code></td><td>继承</td><td>0.0008</td><td rowspan="8">全部来自 <code>SplatfactoModelConfig</code>,DeSplat <b>一个都没改</b>。论文 B.3 也只说「同 Splatfacto」</td></tr>
+<tr><td><code>densify_size_thresh</code></td><td>继承</td><td>0.01</td></tr>
+<tr><td><code>split_screen_size</code></td><td>继承</td><td>0.05</td></tr>
+<tr><td><code>n_split_samples</code></td><td>继承</td><td>2</td></tr>
+<tr><td><code>stop_screen_size_at</code></td><td>继承</td><td>4000</td></tr>
+<tr><td><code>cull_alpha_thresh</code></td><td>继承</td><td>0.1</td></tr>
+<tr><td><code>refine_every</code> / <code>reset_alpha_every</code></td><td>继承</td><td>100 / 30</td><td>⇒ 静态 opacity reset 真实周期 = 3000 步</td></tr>
+<tr><td><code>stop_split_at</code></td><td>继承</td><td><b>15000</b></td><td>插件内<b>未覆写</b> → 论文「15k 停止」是继承值的现象,不是显式声明</td></tr>
+<tr><td><code>warmup_length</code></td><td>继承</td><td>500</td><td>—</td></tr>
+<tr><td><code>sh_degree</code> / <code>sh_degree_interval</code></td><td>继承</td><td>3 / 1000</td><td>静态用;干扰分支 <code>sh_degree=None</code>(裸 RGB)</td></tr>
+<tr><td><code>ssim_lambda</code></td><td>继承</td><td>0.2</td><td>⇒ L1 权重 0.8</td></tr>
+<tr><td><code>use_scale_regularization</code></td><td>继承</td><td><b>False</b></td><td>3DGS 的 scale reg 在本方法里<b>关闭</b></td></tr>
+</tbody>
+</table>
+
+<h3>11.6 DataParser:三套数据集的划分逻辑</h3>
+
+<p>三套数据集划分规则完全不同,是复现时最容易出错的一环:</p>
+
+<table>
+<thead><tr><th>数据集</th><th>文件</th><th>划分依据</th><th>关键代码</th></tr></thead>
+<tbody>
+<tr><td><b>RobustNeRF</b></td><td><code>robustnerf_dataparser.py</code></td><td><b>文件名关键字</b>:含 <code>clean</code> / <code>clutter</code> / <code>extra</code></td><td><code>get_train_eval_split_filename:88-200</code>;<code>extra</code> 永远进 eval;ratio 模式用 <code>torch.randperm(..., manual_seed=2023)</code></td></tr>
+<tr><td><b>On-the-go</b></td><td><code>onthego_dataparser.py</code></td><td>读 <code>split.json</code> 的 <code>extra</code> / <code>clutter</code> 两个索引列表</td><td><code>_get_image_indices:67-88</code>;<b>train 用 clutter,eval 用 extra</b></td></tr>
+<tr><td><b>Photo Tourism</b></td><td><code>phototourism_dataparser.py</code></td><td>读 <code>*.tsv</code> 的 train/test 名单(每场景一个 tsv)</td><td><code>_get_image_indices:62-101</code>;场景名硬编码 <code>brandenburg.tsv</code> / <code>sacre.tsv</code> / <code>trevi.tsv</code></td></tr>
+</tbody>
+</table>
+
+<div class="callout red">
+<b>RobustNeRF 在 <code>train_split_mode=None</code> 时,训练集就是「全部 clutter 图」—— 一张 clean 图都不给。</b>这是 DeSplat 最狠的设定:<b>训练时完全没有一张无遮挡参考图</b>。<code>robustnerf_dataparser.py:206</code>:<code>if train_split_mode is None: i_train = i_clutter</code>。而 <code>train_split_clean_clutter_ratio</code> 默认 <b>1.0</b>(只用 clutter)。Table 4 与 Fig.9 的 distractor ratio 曲线都是改这个字段做出来的 —— <b>这是复现 Fig.9 的唯一入口,而论文正文完全没提这个字段名。</b>
+</div>
+
+<div class="callout warn">
+<b>On-the-go 的 <code>downscale_factor</code> 是按场景名硬编码的。</b><code>onthego_dataparser.py:63-65</code>:
+<pre><code>self.config.downscale_factor = (
+    4 if self.data.name == "patio" or self.data.name == "arcdetriomphe" else 8
+)</code></pre>
+这两个场景分辨率高所以单独 4×。但也意味着<b>如果你的数据目录名不叫 <code>patio</code> 或 <code>arcdetriomphe</code>,会被一律按 8× 降采样</b> —— 与论文评测分辨率不一致。复现 Table 3 时必须保证目录名与官方解压结果一致。
+</div>
+
+<h3>11.7 逐视角 optimizer 索引:整套代码最脆弱的一处</h3>
+
+<p>这是<b>最反 Nerfstudio 常规</b>的设计。标准模式是「一个参数组 = 一个 <code>nn.Parameter</code>」;DeSplat 的干扰分支是<b>「一个参数组 = 长度 N 的 list,第 i 项是第 i 张图的高斯参数」</b>(<code>desplat_model.py:965-980</code>):</p>
+
+<pre><code>def get_gaussian_param_groups_dyn_dict(self):
+    return {
+        name: [self.gauss_params_dyn_dict[str(i)][name]
+               for i in range(self.num_train_data)]      # ← list,不是 tensor
+        for name in ["means_dyn", "scales_dyn", "quats_dyn",
+                     "rgbs_dyn", "opacities_dyn"]
+    }</code></pre>
+
+<p>于是所有 optimizer 操作都必须<b>带一个视角下标 <code>i</code></b>。典型如 <code>dup_in_optim_dyn</code>(<code>desplat_model.py:777-806</code>)里:</p>
+
+<pre><code>param = optimizer.param_groups[0]["params"][i][0]   # 取第 i 张图的参数
+param_state = optimizer.state[param]
+...
+del optimizer.state[param]                # 删旧 id
+optimizer.state[new_params] = param_state # 挂到新 Parameter 对象上
+optimizer.param_groups[0]["params"][i] = new_params   # 替换 list 元素</code></pre>
+
+<div class="callout red">
+<b>后果:训练结束存 checkpoint 时必崩,这是 README「Known Issues」里那个 <code>KeyError</code> 的真正根因。</b>PyTorch 的 <code>optimizer.state_dict()</code> 用 <code>id(param)</code> 做映射;而每次 split / dup 都<b>新建 <code>nn.Parameter</code> 对象替换旧的</b>,旧对象的 id 留在 <code>state</code> 字典里,新对象进 <code>param_groups</code>。两者对不上时,<code>state_dict()</code> 里做 <code>param_mappings[id(k)]</code> 查表就会 <code>KeyError</code>。<br>
+<b>官方给的解法是「注释掉 nerfstudio 1.1.3 的 <code>trainer.py:467-468</code>」(即 <code>optimizers</code> / <code>schedulers</code> 两个 state_dict 行)</b> —— 等于<b>放弃保存 optimizer 状态</b>。所以 DeSplat 的 checkpoint <b>不能断点续训</b>,只能用于推理。<b>这一条论文和 README 都只是在「Known Issues」里一笔带过,但它是硬约束:任何想在 DeSplat 基础上做「先训 15k 再换数据续训」的实验设计,都得先修这个索引问题。</b>
+</div>
+
+<div class="callout key">
+<b>想正经修复的话,方向有两个。</b>① <b>把逐视角参数改成一个 padded 大 tensor</b>(<code>[N, K_max, C]</code> + 有效长度 mask),参数组回归「一个 tensor」的常规形态,代价是浪费显存且 ADC 要带 mask 做;② <b>保留 list 结构但重写 <code>state_dict</code> 钩子</b>,存盘前把每个视角的 optimizer state 按顺序序列化成 <code>List[dict]</code>,加载时按 <code>len()</code> 对齐重建。<b>方案 ② 改动小、不损显存,是更划算的补丁</b>,但需要覆盖 <code>DeSplatModel.state_dict</code> 并同步改 <code>trainer.save_checkpoint</code>。<span class="uncertain">本笔记未实测实现</span>
+</div>
+
+<h3>11.8 依赖 Nerfstudio 的两处隐式耦合</h3>
+
+<table>
+<thead><tr><th>耦合点</th><th>代码位置</th><th>失效表现</th></tr></thead>
+<tbody>
+<tr><td><b>保存 checkpoint 必须注释 trainer 两行</b></td><td><code>nerfstudio/engine/trainer.py:467-468</code>(1.1.3)</td><td>训练到 <code>steps_per_save</code> 时报 <code>KeyError: ******</code> 并终止。<code>steps_per_save=30000</code>(<code>config.py:22</code>)意味着<b>只在训练末尾存盘</b>——作者大概就是为了避开这个坑,把存盘间隔设成了整个训练长度</td></tr>
+<tr><td><b><code>camera.metadata["cam_idx"]</code> 缺失则静默退化</b></td><td><code>desplat_model.py:1181</code> / <code>datamanager.py:60-65, 93-96</code></td><td>见 §4 的三相合成警告:没有 <code>cam_idx</code> 时干扰分支<b>整个不执行</b>,输出退化成纯静态渲染,<b>不报错、不掉 warning</b>,只是"看起来像没滤掉遮挡物"</td></tr>
+<tr><td><b><code>FullImageDatamanager</code> 全图缓存</b></td><td><code>datamanager.py:19</code></td><td>继承的是全图版而非 ray-bundle 版 → 所有训练图常驻显存(<code>cache_images_type="uint8"</code> 缓解)。<b>N 张 1080p 图 ≈ N×6MB</b>,200 张就是 1.2 GB —— 这是 Table A7 里 DeSplat 内存 93.5 MB <u>不含</u>的那部分</td></tr>
+<tr><td><b><code>absgrad=True</code></b></td><td><code>desplat_model.py:1132</code> / <code>1211-1212</code></td><td>需要 <code>means2d.retain_grad()</code> 配合;gsplat 1.1+ 移除该参数 → import 或调用即报错</td></tr>
+</tbody>
+</table>
+
+<div class="callout warn">
+<b><code>steps_per_save=30000</code> 与 <code>max_num_iterations=30000</code> 相等,是刻意的规避而不是巧合。</b>正常项目 <code>steps_per_save</code> 是几千,好处是可以中途看效果、断点续训。<b>DeSplat 直接把存盘间隔设满,意味着「只存最后一次」——一次训练跑完才有产物,中途崩了全丢。</b>这与 11.7 的 optimizer 索引 bug 是同一个问题的两种表现。<b>实际部署时必须自己改小 <code>steps_per_save</code> 并同步修 bug,否则 12 分钟的训练(PI 小场景)还可以忍,PT 的 200k 步(<b>约 2 小时以上</b>)一旦崩就白跑。</b>
+</div>
+
+<h3>11.9 复现命令清单(逐条对应源码)</h3>
+
+<pre><code># ① 环境(README 指定,不能改)
+conda create -n desplat python=3.8 -y
+pip install torch==2.1.2+cu118 --index-url https://download.pytorch.org/whl/cu118
+pip install ninja; pip install gsplat==1.0.0    # 需要编译,较慢
+git clone https://github.com/AaltoML/desplat && cd desplat
+pip install -e . && ns-install-cli
+
+# ② 数据
+python scripts/download_dataset.py --dataset robustnerf      # 自带 COLMAP 点
+python scripts/download_dataset.py --dataset on-the-go       # 需再跑预处理
+bash scripts/download_on-the-go_processing.sh
+
+# ③ 主线训练(30k)
+ns-train desplat robustnerf-data   --data &lt;path&gt;
+ns-train desplat onthego-data      --data &lt;path&gt;
+
+# ④ PT 训练(200k,且必须补两个参数,README 漏了)
+ns-train desplat --steps_per_save 200000 --max_num_iterations 200000 \
+  --pipeline.model.stop_split_at 100000 \
+  --pipeline.model.enable_appearance True --pipeline.model.app_per_gauss True \
+  --pipeline.model.enable_bg_model True \              # ← README 未给
+  --pipeline.model.alpha_bg_loss_lambda 0.15 \         # ← README 未给
+  phototourism-data --data &lt;path&gt;
+
+# ⑤ 评测 / 渲染
+ns-eval --load-config &lt;cfg&gt; --output-path out.json --render-output-path renders/
+ns-render dataset --split train+test --load-config &lt;cfg&gt; --output-path renders/
+
+# ⑥ PT 的 test-time optimization
+python scripts/test_time_optimize.py --load-config &lt;cfg&gt; --save_gif</code></pre>
+
+<div class="callout red">
+<b>第 ④ 条是两个参数必须手补的实证依据。</b>README 的 PT 命令原文只有 5 个参数(<code>steps_per_save</code> / <code>max_num_iterations</code> / <code>stop_split_at</code> / <code>enable_appearance</code> / <code>app_per_gauss</code>),<b>没有 <code>enable_bg_model</code> 也没有 <code>alpha_bg_loss_lambda</code></b>。但论文附录 C 明确写 PT 用了背景模型且 $\lambda_{\text{bg}}=0.15$。<b>照 README 抄命令 → 背景模型根本不启用 → 天空/光照变化无处解释 → Table A5 的数值一定复现不出来。</b>这是我在源码核对里发现的第三处「README 与论文不一致」。
+</div>
+
+<h3>11.10 一句话总结这一节</h3>
+
+<div class="callout key">
+<b>DeSplat 的工程复杂度不在算法(算法就一个 alpha 合成公式),而全在「把 N 套高斯塞进一个为 1 套高斯设计的框架里」。</b>三条主线的代价:<b>① optimizer 索引变成 list → checkpoint 存不下;② ADC 触发条件要从「全局步数」改成「每图被看到 S 次」→ 步数取模的窗口写法;③ 干扰分支要靠 <code>camera.metadata["cam_idx"]</code> 传递视角身份 → 一旦元数据丢失就静默失效。</b>这三点论文一个字都没提,但对任何想复现或改造的人都是必须先过的关。
+</div>
+</section>
+<!-- =================== 12 =================== -->
+<section class="section" id="s12">
+<h2><span class="num">12</span>实验结果:四个数据集上的真实胜负</h2>
+
+<p class="note" style="margin-bottom:14px">本章所有数字均直接取自论文原文表格,<b>未做任何估计或换算</b>;凡标 <b>「复核」</b> 的均值与差值,都是本笔记用表格原始值手算得出的(复核记录集中在 <a href="#s12">§12.2</a>)。为控制表宽,主表只列 <b>PSNR</b>,SSIM/LPIPS 在关键处单独给出。</p>
+
+<div class="callout warn">
+<b>先说清四张表的评测口径差异,否则下面的数字会被误读。</b>
+<ul style="margin:8px 0 0">
+  <li><b>Table 2(RobustNeRF)与 Table 3(On-the-go)</b>:训练视角参与评测,数值最高、可跨方法横比。DeSplat 在这两张表上的对手都是论文自己跑出来的(<code>∗</code> 标记),协议统一。</li>
+  <li><b>Table A5(Photo Tourism)</b>:用 <b>右半图</b> 算指标(<code>pipeline.py:267-274</code>),左半图拿去学 test-time appearance embedding。<b>这张表的 DeSplat 数值天然偏低,不能与 Table 2/3 混读。</b></li>
+  <li><b>Table A6(Mip-NeRF 360)</b>:<b>零样本</b>迁移——在其它数据集上训好直接测,不做 per-scene 微调。Mip360 本来就没有干扰物,这张表的用途是「证明加干扰分支不会毁掉静态场景」,而非「争夺 SOTA」。</li>
+</ul>
+</div>
+
+<h3>12.1 RobustNeRF:五场景、八方法(Table 2)</h3>
+
+<p>这是论文的主战场。RobustNeRF 数据集的特殊之处在于<b>每个场景同时提供 clean 与 cluttered 两套同视角图像</b>——训练用 cluttered、评测用 clean,因此它同时考察「能否去掉遮挡物」与「去完之后静态几何是否完好」。DeSplat 的实验设定是<b>只喂 cluttered</b>(<code>train_split_mode=None</code>,见 <a href="#s11">§11.6</a>),clean 图一张都不给。</p>
+
+<div style="overflow-x:auto;margin:16px 0">
+<table style="min-width:820px">
+<thead><tr>
+<th style="width:22%">方法</th><th>Statue</th><th>Android</th><th>Crab (1)</th><th>Crab (2)</th><th>Yoda</th><th style="width:11%">五场景均值<br><small>(本笔记手算)</small></th>
+</tr></thead>
+<tbody>
+<tr><td>RobustNeRF <small>[29]</small></td><td>20.89</td><td>21.72</td><td>30.75</td><td>—</td><td>30.87</td><td>26.06<sup>†</sup></td></tr>
+<tr><td>NeRF On-the-go <small>[26]</small></td><td>21.58</td><td>23.50</td><td>—</td><td>—</td><td>29.96</td><td>25.01<sup>†</sup></td></tr>
+<tr><td>NeRF-HuGS <small>[4]</small></td><td>21.00</td><td>23.32</td><td>34.16</td><td>—</td><td>30.70</td><td>27.30<sup>†</sup></td></tr>
+<tr><td>Splatfacto<sup>∗</sup> <small>[34]</small><br><small style="opacity:.7">本文 vanilla 基线</small></td><td>22.75</td><td>24.46</td><td>24.80</td><td>31.20</td><td>32.91</td><td>27.22</td></tr>
+<tr><td>Splatfacto-W-A<sup>∗</sup> <small>[40]</small></td><td>22.63</td><td>24.18</td><td>25.06</td><td>31.93</td><td>29.28</td><td>26.62</td></tr>
+<tr class="fail"><td>Splatfacto-W-T<sup>∗</sup> <small>[40]</small></td><td>23.21</td><td><b>25.39</b></td><td>28.74</td><td><b style="text-decoration:underline">24.41</b></td><td>31.53</td><td>26.66</td></tr>
+<tr><td>SLS-mlp <small>[30]</small></td><td>22.69</td><td>25.15</td><td>35.85</td><td>34.35</td><td>33.60</td><td>30.33</td></tr>
+<tr class="best"><td><b>DeSplat (ours)</b></td><td><b>23.40</b></td><td>24.80</td><td><b>36.15</b></td><td><b>35.23</b></td><td><b>35.60</b></td><td><b>31.04</b></td></tr>
+</tbody>
+</table>
+</div>
+<p class="note" style="margin-top:-6px"><sup>†</sup> 该行有缺失格(<code>—</code>),均值只按<b>有值的场景</b>平均,与 DeSplat 的 5 场景均值<b>不可直接比较</b>。完整 SSIM/LPIPS 见原文 Table 2。</p>
+
+<h4>这张表真正说明了什么</h4>
+<ul>
+  <li><b>Crab (1) / Crab (2) / Yoda 三场景是压倒性的</b>:36.15 / 35.23 / 35.60,相对最强基线 SLS-mlp 分别 <b>+0.30 / +0.88 / +2.00 dB</b>。这三个场景的共同点是<b>每张训练图的干扰物都在变</b>(Crab 系列甚至是「去掉原有干扰物 + 引入新干扰物」)。逐视角高斯在这种设定下有天然优势——它不需要「学会什么是干扰物」,只需要「为这张图单独解释掉不一致的那部分」。</li>
+  <li><b>Statue 与 Android 只是「追平」,不是「赢」</b>:Statue 23.40 vs 22.69(SLS)是赢的,但 Android 24.80 <b>输给</b> Splatfacto-W-T 的 25.39(−0.59)与 SLS-mlp 的 25.15(−0.35),在 8 个方法里排第三。论文自己写的是 "performs similarly to the best baselines",措辞准确。</li>
+  <li><b>Splatfacto-W-T 在 Crab (2) 上崩了</b>:24.41 dB,不仅低于原始 Splatfacto 的 31.20(−6.79),甚至低于所有 NeRF 方法。<b>这是「加了模块反而更差」的典型</b>——它给每张图学一个鲁棒性 mask,但 Crab (2) 的干扰物尺度大、变化剧烈,mask 表达力不够,反而把静态区域也标成瞬态。这一点在 <a href="#s14">§14</a> 会被再次引用,作为「为什么不能靠 mask 兜底」的论据。</li>
+  <li><b>NeRF 系方法在 Crab/Yoda 上仍有竞争力,但在 Statue/Android 上全线落后</b>:NeRF-HuGS 在 Crab (1) 拿到 34.16(仅比 DeSplat 低 1.99),但 Statue 只有 21.00(比 DeSplat 低 2.40)。<b>隐式表示在「大面积、低纹理」的室内小场景里明显吃亏</b>,而显式点表示在细结构保真上更稳。</li>
+</ul>
+
+<div class="callout key">
+<b>「没有外部预训练模型还能赢」是这张表最重要的信息。</b>SLS-mlp 与 WildGaussians 都要先跑一遍 Stable Diffusion / DINOv2 提特征(Table A8 里 SLS-mlp 训练 24:09、WildGaussians 1:01:30),DeSplat 只用 12:56。在 Crab/Yoda 这类<b>干扰物形状规则、跨视角一致性判据清晰</b>的场景里,语义先验带来的收益近乎为零,反而是纯光度的「一致性判据」更直接。<b>但这条结论的适用范围必须限定</b>:一旦干扰物本身的光度特征就跨视角不一致(天空、水面、反光),判据立刻失效——这正是 <a href="#s12">§12.3</a> On-the-go 掉点的根因。
+</div>
+
+<h3>12.2 复核:论文表述与表格数字逐条对账</h3>
+
+<p>论文 §4.1 的叙述里有几处措辞需要回到表格原文验证。下面逐条列出「论文怎么说 / 表格实际是多少 / 结论」。</p>
+
+<div style="overflow-x:auto;margin:16px 0">
+<table style="min-width:900px">
+<thead><tr><th style="width:25%">论文表述(§4.1)</th><th style="width:27%">表格复核值(本笔记手算)</th><th style="width:8%">是否成立</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>"performs the best or on par with the baselines <b>across all scenes</b>"</td><td>Statue +0.65(对 Splatfacto)、Crab1 +0.30(对 SLS)、Crab2 +0.88、Yoda +2.00;<b>Android −0.59</b>(对 W-T)</td><td class="fail">部分</td><td>"best or on par" 对 4/5 场景成立。Android 是明确落后格,但 −0.59 dB 称 "similar" 不算离谱。</td></tr>
+<tr><td>"especially on the <b>Yoda and Crab</b> scenes"</td><td>Yoda +2.00、Crab1 +0.30、Crab2 +0.88</td><td class="best">成立</td><td>Yoda 是五场景里相对增益最大的;但 <b>Crab 系列的绝对增益只有 +0.30</b>,论文说 "especially" 靠的是绝对 PSNR 最高(36.15/35.23)而非增益最大。<b>措辞略松散。</b></td></tr>
+<tr><td>"without introducing MLPs for modelling varying appearances"</td><td>对比对象 Splatfacto-W-T 带 appearance MLP;DeSplat 主线 <code>enable_appearance=False</code>(<code>desplat_model.py:94</code>)</td><td class="best">成立</td><td>源码可验证:主线配置确实没开 appearance,见 <a href="#s11">§11.4</a>。</td></tr>
+<tr><td>"removes distractors effectively to <b>preserve fine details</b>"</td><td>LPIPS:Splatfacto 0.11 / SLS 0.08 / DeSplat <b>0.04</b>(Crab1)</td><td class="best">成立</td><td>LPIPS 优势比 PSNR 更明显(Crab1 上只有竞品的<b>一半</b>),说明感知层面确实更干净。</td></tr>
+<tr><td>"DeSplat perform <b>similarly</b> to the best baselines on Statue and Android"</td><td>Statue:23.40 vs 22.69 = +0.71(赢);Android:24.80 vs 25.39 = −0.59(输)</td><td class="best">成立</td><td><b>这条措辞是全章最谨慎的</b>:明明 Statue 赢了 0.71 还用 "similarly",反而如实交代了 Android 的落后。</td></tr>
+<tr class="best"><td>五场景<b>均值</b>(论文未直接给)</td><td>DeSplat 31.04 vs SLS-mlp 30.33 = <b>+0.71 dB</b></td><td class="best">本笔记补充</td><td>SLS-mlp 是唯一有完整 5 场景数据的强基线,这个 +0.71 是本笔记能给出的最公平的均值差。</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout warn">
+<b>一个容易被忽略的读数陷阱:LPIPS 的方向。</b>LPIPS <b>越低越好</b>,而论文表格的高亮是「第一、第二、第三好」,所以 DeSplat 的 <code>0.04</code> 是全场最低(Crab1)、<code>0.06</code> 也是(Yoda)。但若按「数值大 = 好」的直觉先看 PSNR 再横扫黑到 LPIPS,会把 0.04 当成"最差"。<b>本库所有含 LPIPS 的表都在表头标 ↓,这张表也不例外。</b>
+</div>
+
+<figure class="figure">
+  <div class="grid-2">
+    <div>
+      <img src="images/2411.19756/images_controlled_crab2_eval_img_gt_0093.png" loading="lazy" alt="Crab (2) ground truth">
+      <div class="caption"><b>图4a｜Crab (2) clean 真值</b>(与训练视角同机位)。</div>
+    </div>
+    <div>
+      <img src="images/2411.19756/images_controlled_crab2_eval_img_0093_combined.png" loading="lazy" alt="Crab (2) DeSplat composite">
+      <div class="caption"><b>图4b｜DeSplat 合成结果</b>。干扰物被完全剥离,静态几何与材质没有可见缺损。这正是 35.23 dB(领先 SLS-mlp 0.88)的直接来源。</div>
+    </div>
+  </div>
+  <div class="caption" style="margin-top:10px"><b>图4｜Crab (2) 的 clean 真值 vs DeSplat 合成</b>(素材取自论文 Fig.2 同组实验)。注意 4b 里没有出现「挖洞」或「糊成一片」——说明 $\mathcal{G}_s$ 的梯度里确实没有残留干扰物成分,而不是靠事后修补。这一点在 On-the-go 的 Mountain 场景就做不到了,见 <a href="#s12">§12.3</a> 与 <a href="#s16">§16</a>。</div>
+</figure>
+
+<div class="callout tip">
+<b>怎么读「真值 vs 重建」这类对比图才不被骗:</b>不要看整体亮度与色温——那是后处理/曝光可调的。要看<b>三类局部证据</b>:① 静态物体的<b>边缘锐度</b>(干扰物移除后边缘发虚,说明静态高斯被拉去补偿了);② <b>高频纹理的连续性</b>(砖缝、木纹是否断裂);③ <b>阴影/接触面的合理性</b>(干扰物走了以后它投在地面的影子若还在,是「物体被移除但几何没重算」的铁证)。图4b 在这三项上都干净。
+</div>
+
+<h3>12.3 On-the-go:室内赢、室外输(Table 3)</h3>
+
+<p>这张表是论文<b>唯一大幅落后</b>的主表,也是最能说明方法边界的一张。数据集按遮挡率分成三档,恰好构成一个「难度阶梯」——但结果并不单调递增,这一点很值得琢磨。</p>
+
+<div style="overflow-x:auto;margin:16px 0">
+<table style="min-width:900px">
+<thead>
+<tr><th rowspan="2" style="width:20%">方法</th><th colspan="2" style="text-align:center">Low Occlusion</th><th colspan="2" style="text-align:center">Medium Occlusion</th><th colspan="2" style="text-align:center">High Occlusion</th></tr>
+<tr><th>Mountain</th><th>Fountain</th><th>Corner</th><th>Patio</th><th>Spot</th><th>Patio-High</th></tr>
+</thead>
+<tbody>
+<tr><td>NeRF On-the-go <small>[26]</small></td><td>20.15</td><td>20.11</td><td>24.22</td><td>20.78</td><td>23.33</td><td>21.41</td></tr>
+<tr><td>Splatfacto<sup>∗</sup> <small>[34]</small></td><td>21.08</td><td>20.62</td><td>25.37</td><td>18.06</td><td>23.73</td><td>21.68</td></tr>
+<tr><td>Splatfacto-W-A<sup>∗</sup> <small>[40]</small></td><td>20.31</td><td>18.74</td><td>25.18</td><td>17.92</td><td>23.29</td><td>20.68</td></tr>
+<tr><td>Splatfacto-W-T<sup>∗</sup> <small>[40]</small></td><td>20.94</td><td>19.20</td><td>26.15</td><td>18.57</td><td>23.80</td><td>22.05</td></tr>
+<tr><td>SLS-mlp <small>[30]</small></td><td><b>22.53</b></td><td><b>22.81</b></td><td><b>26.43</b></td><td><b>22.24</b></td><td>25.76</td><td><b>22.84</b></td></tr>
+<tr><td>WildGaussians <small>[14]</small></td><td>20.43</td><td>20.81</td><td>24.16</td><td>21.44</td><td>23.82</td><td>22.23</td></tr>
+<tr class="fail"><td><b>DeSplat (ours)</b></td><td><b style="text-decoration:underline">19.59</b></td><td><b style="text-decoration:underline">20.27</b></td><td>26.05</td><td>20.89</td><td><b>26.07</b></td><td>22.59</td></tr>
+</tbody>
+</table>
+</div>
+
+<h4>胜负分布与根因</h4>
+<ul>
+  <li><b>Mountain / Fountain(低遮挡,室外)——DeSplat 全表最差。</b>19.59 / 20.27,相对 SLS-mlp 低 <b>2.94 / 2.54 dB</b>,甚至低于 vanilla Splatfacto(21.08 / 20.62)。两个场景的共同点是<b>有大面积天空</b>。</li>
+  <li><b>Spot(高遮挡,室内)——唯一一次击败 SLS-mlp。</b>26.07 vs 25.76,<b>+0.31 dB</b>。这是全表里 DeSplat 唯一的应收尽收:Spot 场景遮挡物密集、形状多样、且每张图的干扰物都不同,纯光度一致性判据的优势完整发挥。</li>
+  <li><b>Corner(中遮挡)——26.05,只落后 SLS 0.38。</b>基本算追平。</li>
+  <li><b>Patio(中遮挡)——20.89,落后 1.35。</b>Patio 是 4× 降采样(其余 8×),分辨率最高,理论上细节优势该最明显,结果反而输 1.35 dB——<b>这与「Patio 场景有长期驻留的行人」的失败案例吻合</b>(<a href="#s16">§16</a>):驻留行人被判进静态,黑色伪影污染 PSNR。</li>
+  <li><b>Patio-High(高遮挡)——22.59,落后 SLS 0.25。</b>高遮挡理论上最该是 DeSplat 的主场,但 SLS 依然领先。<b>这说明「遮挡率高」本身不是充分条件,干扰物还得满足「跨视角光度不一致」。</b>Patio-High 与 Patio 是同一场景的两种切分,驻留行人的问题同样存在。</li>
+</ul>
+
+<div class="callout red">
+<b>Mountain / Fountain 掉点的机制必须讲清,否则会被误读成「实现有问题」。</b>论文 §4.1 原文:<i>"the distractor Gaussians often confuse the <b>sky</b> as a moving distractor between views. This typically results in <b>small holes</b> in the rendered images from static Gaussians which in turn penalizes the PSNR severely"</i>。
+<p style="margin:8px 0 0">翻译成机制链条:<b>①</b> 天空的体积外观在相邻视角间变化剧烈(云、雾、曝光、太阳位置),不满足朗伯假设;<b>②</b> 于是「跨视角光度不一致」这个判据把天空判成<b>干扰物</b>;<b>③</b> 天空被分配给 $\mathcal{G}_{d,n}$(逐视角),而 $\mathcal{G}_s$ 里<b>本该有天空的区域变空</b>;<b>④</b> 新视角渲染时 $\mathcal{G}_s$ 在那里没有高斯能覆盖 → 出现<b>小洞</b> → 洞的像素误差极大,PSNR 被重度惩罚。</p>
+<p style="margin:8px 0 0"><b>关键洞察:PSNR 对「少量极大误差」极其敏感,而 SSIM/LPIPS 不。</b>论文紧接着写 "our method performs well on the SSIM and LPIPS metrics" —— 这不是自我安慰:Mountain 的 SSIM 0.71 / LPIPS 0.17,与 Splatfacto 的 0.72 / 0.16 几乎持平,但 PSNR 差了 1.49 dB。<b>「洞内全错、洞外全对」这种误差形态,PSNR 罚得极狠,人眼却几乎看不出。</b>反过来说,若拿 SSIM 当主指标排序,DeSplat 在 Mountain 上与 DeSplat 的表现就只是「略逊」而非「垫底」。</p>
+</div>
+
+<figure class="figure">
+  <img src="images/2411.19756/images_failure_mountain_eval_img_0000-ours.png" loading="lazy" alt="Mountain scene failure case, DeSplat">
+  <div class="caption"><b>图5｜Mountain 场景的失败案例(DeSplat)</b>。论文 Fig. A14 明确指出「<b>左上角可见一个明显的洞</b>」——这正是上面机制链条的第 ④ 步:天空被判成干扰物后,$\mathcal{G}_s$ 在那一块没有高斯,新视角渲染出空洞。这张图是理解「为什么 PSNR 掉 1.49 dB 而 SSIM 几乎不掉」的最直接证据。<b>读图方法:</b>放大左上角,看天空区域是否有一块颜色与周围不连续、边缘生硬的补丁。</div>
+</figure>
+
+<div class="callout key">
+<b>DeSplat 的适用边界可以一句话概括:「能解释的是『东西在动』,不能解释的是『光在变』。」</b>Crab/Yoda/Statue/Android 属于前者(干扰物是实体、自身光度稳定,只是位置或存在性在变),逐视角高斯完美贴合;Mountain/Fountain 的天空属于后者(同一块天空在不同视角是不同颜色,但它<b>不是物体</b>,不该被分配给某个视角的高斯)。<b>这个边界不是调参能跨过去的</b>,要靠附录的外观嵌入 / 背景模型(见 <a href="#s8">§8</a>)来补——而且只在 Photo Tourism 上被验证过,On-the-go 从未启用(该 dataset 的 <code>test_time_optimize=False</code>,见 <a href="#s11">§11.6</a>)。
+</div>
+
+<h3>12.4 Photo Tourism:输给 Wild-GS,但输得有信息量(Table A5)</h3>
+
+<p>Photo Tourism 是完全不同的难度档次:多源、非同期、曝光/天气/季节全变。这张表在<b>附录</b>而非正文,本身就是一个信号——论文没打算在这里争第一。</p>
+
+<div style="overflow-x:auto;margin:16px 0">
+<table style="min-width:780px">
+<thead><tr>
+<th style="width:26%">方法</th><th>Brandenburg Gate</th><th>Sacre Coeur</th><th>Trevi Fountain</th><th style="width:12%">三场景均值<br><small>(本笔记手算)</small></th>
+</tr></thead>
+<tbody>
+<tr><td>Splatfacto <small>[34]</small></td><td>19.50</td><td>17.15</td><td>17.63</td><td>18.09</td></tr>
+<tr><td>Splatfacto-W <small>[40]</small></td><td>26.87</td><td>22.53</td><td>22.66</td><td>24.02</td></tr>
+<tr><td>Splatfacto-W-A <small>[40]</small></td><td>27.50</td><td>22.62</td><td>22.81</td><td>24.31</td></tr>
+<tr><td>Splatfacto-W-T <small>[40]</small></td><td>26.16</td><td>22.78</td><td>22.88</td><td>23.94</td></tr>
+<tr><td>SWAG <small>[7]</small></td><td>26.33</td><td>21.16</td><td>23.10</td><td>23.53</td></tr>
+<tr><td>GS-W <small>[47]</small></td><td>27.96</td><td>23.24</td><td>22.91</td><td>24.70</td></tr>
+<tr class="best"><td>Wild-GS <small>[41]</small></td><td><b>29.65</b></td><td><b>24.99</b></td><td><b>24.45</b></td><td><b>26.36</b></td></tr>
+<tr><td>WildGaussians <small>[14]</small></td><td>27.77</td><td>22.56</td><td>23.63</td><td>24.65</td></tr>
+<tr><td>DeSplat - A <small>(关干扰分支)</small></td><td>26.72</td><td>22.28</td><td>23.06</td><td>24.02</td></tr>
+<tr class="fail"><td><b>DeSplat (ours)</b></td><td>25.04</td><td>20.14</td><td>23.31</td><td>22.83</td></tr>
+</tbody>
+</table>
+</div>
+
+<p class="note" style="margin-top:-6px">完整 SSIM/LPIPS 见原文 Table A5。<b>两个 DeSplat 变体的准确含义(原文附录 B.3 末段):</b>「DeSplat - A」= <b>只开 appearance embedding、关掉 background model</b>(<code>λ<sub>s</sub>=0.01, λ<sub>d</sub>=0.01, λ<sub>bg</sub>=0</code>);「DeSplat」= 两者全开(<code>λ<sub>s</sub>=0, λ<sub>d</sub>=0.01, λ<sub>bg</sub>=0.15</code>)。<b>干扰分支在两个变体里都是开着的。</b></p>
+
+<h4>三个必须指出的读数问题</h4>
+<ol>
+  <li><b>「DeSplat - A」(无背景模型)在 2/3 场景上比全开的「DeSplat」更好</b>:26.72 &gt; 25.04(Brandenburg,+1.68)、22.28 &gt; 20.14(Sacre Coeur,+2.14),只在 Trevi 上略输(23.06 &lt; 23.31,−0.25)。<b>换句话说:在 Photo Tourism 上,加上背景模型平均拖了 1.19 dB 的后腿。</b>论文附录 C.1 对此的原话是 <i>"the metrics slightly degrade when incorporating background modelling, which aligns with the results of Splatfacto-W"</i>——<b>作者主动交代了这一点,并明确指出与 Splatfacto-W 的行为一致,不是 DeSplat 独有的问题。</b></li>
+  <li><b>这个反向结果的可解释链条,作者给了一半、本笔记补另一半。</b>作者给的:背景高斯被移除后,<b>背景的高频细节丢失</b>(<i>"Removing background Gaussians results in the loss of high-frequency details in the background"</i>),且<b>背景天空与前景难以完全分离</b>。本笔记补的:PT 的主要矛盾是<b>跨图外观/曝光变化</b>(不同年份、相机、天气),背景模型本该吸收它,但它与静态高斯的职责边界模糊——<b>背景模型把「远处建筑」也当成背景吃了进去,导致建筑的高频结构被平滑掉</b>。这与 $\lambda_{\text{bg}}=0.15$(远高于 $\lambda_d=0.01$)的强正则直接相关:<b>正则越强,背景区域越倾向于用「一个 SH 场的低频解」替代真实几何。</b></li>
+  <li><b>Trevi 是唯一「全开更好」的场景,作者也解释了</b>:<i>"the distribution of distractors in the training images is relatively concentrated, making it easier for our method to learn dynamic elements effectively"</i>——Trevi 紧邻水面,干扰物(游客、船只、移动反光)分布集中,干扰分支终于有话可说,而背景模型负责的远景建筑与天空占比小、损害也就小。<b>这条解释与本笔记在 <a href="#s12">§12.3</a> 提出的「实体在动 vs 光在变」边界是一致的。</b></li>
+  <li><b>即便取最好的 DeSplat 变体(DeSplat - A,均值 24.02),也仍输 Wild-GS 2.34 dB,且略输 WildGaussians(24.65)与 GS-W(24.70)。</b>Wild-GS 是专门为 PT 设计的视角相关性外观建模方法;DeSplat 只是「顺手接了个 appearance embedding」。<b>这不是同一个量级的比较</b>,论文把它放附录是对的。</li>
+</ol>
+
+<div class="callout red">
+<b>关于 Table A5 的数值还有一个协议级的坑:右半图评测。</b>Photo Tourism 用了 test-time optimization(测试时用左半图学 appearance embedding、右半图算指标,<code>pipeline.py:204-312</code>)。严格说这<b>不算作弊</b>(WildGaussians 原论文就是这么做的,DeSplat 照抄协议),但它带来两个后果:
+<ul style="margin:8px 0 0">
+  <li><b>指标只在半幅图上算</b>,样本量减半、与「全图评测」的数值不同量级,<b>绝对不能与 Table 2/3/6 的数字混排</b>。</li>
+  <li><b>DeSplat 的 TTO 与 WildGaussians 的 TTO 步数/学习率可能不同</b>(附录 B.3 给了 DeSplat 的:128 步 Adam、lr 0.01),而 Wild-GS / GS-W 的 TTO 设置本笔记未核实。<b>跨方法的 TTO 对比本身就不干净。</b><span class="uncertain">【待核实】Wild-GS / GS-W 是否也做 TTO、步数与学习率多少。</span></li>
+</ul>
+</div>
+
+<h3>12.5 Mip-NeRF 360:零样本不掉点(Table A6)</h3>
+
+<p>这张表的作用常被误解为「DeSplat 也能做静态场景」,其实它证明的是<b>「加了干扰分支不会毁掉静态场景」</b>——这是所有「加法式」方法都必须过的一道安全闸。</p>
+
+<div style="overflow-x:auto;margin:16px 0">
+<table style="min-width:820px">
+<thead>
+<tr><th rowspan="2" style="width:16%">方法</th><th colspan="3" style="text-align:center">outdoor</th><th colspan="4" style="text-align:center">indoor</th><th rowspan="2" style="width:11%">七场景均值<br><small>(手算)</small></th></tr>
+<tr><th>bicycle</th><th>garden</th><th>stump</th><th>room</th><th>counter</th><th>kitchen</th><th>bonsai</th></tr>
+</thead>
+<tbody>
+<tr><td>Splatfacto</td><td><b>24.99</b></td><td><b>27.24</b></td><td><b>26.30</b></td><td><b>31.87</b></td><td><b>28.69</b></td><td><b>31.30</b></td><td><b>31.72</b></td><td><b>28.87</b></td></tr>
+<tr><td>DeSplat</td><td>24.80</td><td>27.03</td><td>25.54</td><td>31.51</td><td>28.29</td><td>30.93</td><td>31.42</td><td>28.50</td></tr>
+<tr class="fail"><td style="text-align:right"><b>差值</b></td><td>−0.19</td><td>−0.21</td><td>−0.76</td><td>−0.36</td><td>−0.40</td><td>−0.37</td><td>−0.30</td><td><b>−0.37</b></td></tr>
+</tbody>
+</table>
+</div>
+
+<ul>
+  <li><b>七个场景全部小幅落后,平均 −0.37 dB</b>。这个量级在 PSNR 上属于「同一档」,但方向一致、无一例外,说明<b>不是随机波动</b>,而是系统性的容量浪费。</li>
+  <li><b>掉得最多的是 stump(−0.76)</b>。作者在附录 C.1 给出的掉点归因有三类:<b>① 草地上锐利的光照变化</b>(sharp light variations on grass)、<b>② counter 场景金属碗的反射</b>、<b>③ bonsai 的花瓣这类细结构</b>。三者的共同点是<b>「同一块表观在不同视角下亮度/颜色剧烈变化」</b>——与本笔记在 <a href="#s12">§12.3</a> 提出的「光在变」失效模式完全同源。stump 掉得最多(−0.76)可由 ① 解释:草地在直射光下每帧高光位置都不同。</li>
+  <li><b>bicycle(−0.19)与 garden(−0.21)掉得最少,但作者没单独解释</b>。<span class="uncertain">【推测】</span>这两个场景植被遮挡密集、天空与镜面占比小,「光在变」的区域少,干扰分支「没东西可吃」也就没造成损害。论文只给了整体归因,没做逐场景分析。</li>
+</ul>
+
+<div class="callout key">
+<b>这 −0.37 dB 是「无干扰物的静态场景下,1000×N 个干扰高斯的纯负担成本」的实测值。</b>它之所以非常小,有两个原因:① $\lambda_d|\alpha_d|$ 正则把干扰高斯的不透明度压到接近 0,它们几乎不参与 alpha 合成;② 干扰高斯的位置在相机前 0.02 的平面上,离场景主体远,不遮挡静态高斯。
+<p style="margin:8px 0 0"><b>反过来说,这也暴露了设计的一个隐含代价:</b>当场景<b>确实</b>没有干扰物时,这 N×1000 个高斯从初始化到训练全程都在,白占显存(Table A7 里 distractor 部分平均 21.01 MB)与算力,却只换来 −0.37 dB。<b>「无干扰物场景的自动降级」是这篇论文没做、但很好做的改进方向</b>(见 <a href="#s16">§16</a>)。
+</p>
+</div>
+
+<h3>12.6 定性结果:三组该看的对比</h3>
+
+<p>定量表只能说明「谁赢多少」,真正的机制证据在定性图里。论文正文给了三组(Fig.5 Statue/Android、Fig.6 Patio-High/Corner、Fig.7 Brandenburg),附录还有三组(A10/A11/A13)。本笔记挑出<b>三张最能说明机制</b>的展开。</p>
+
+<figure class="figure">
+  <div class="grid-3">
+    <div>
+      <img src="images/2411.19756/images_qualitative_proposal_2_statue_eval_img_0010-GT.png" loading="lazy" alt="Statue GT">
+      <div class="caption"><b>图6a｜GT</b></div>
+    </div>
+    <div>
+      <img src="images/2411.19756/images_qualitative_proposal_2_statue_eval_img_0010-sf.png" loading="lazy" alt="Statue Splatfacto">
+      <div class="caption"><b>图6b｜Splatfacto</b>(22.75)</div>
+    </div>
+    <div>
+      <img src="images/2411.19756/images_qualitative_proposal_2_statue_eval_img_0010-ours.png" loading="lazy" alt="Statue DeSplat">
+      <div class="caption"><b>图6c｜DeSplat</b>(23.40)</div>
+    </div>
+  </div>
+  <div class="caption" style="margin-top:10px"><b>图6｜Statue 场景三方对比(论文 Fig.5 同组素材)</b>。Statue 是 DeSplat 只领先 0.65 dB 的「勉强赢」场景,正适合用来看<b>差异到底出在哪</b>:不在整体结构(三者都重建出了雕像与基座),而在<b>雕像背后墙面上的细碎伪影</b>——Splatfacto 因为要把遮挡物一并解释掉,会在静态结构周围长出一圈「毛刺」;DeSplat 把这部分交给 $\mathcal{G}_{d,n}$,静态分支就干净了。这也是 LPIPS 从 0.11 降到 0.04 的来源。</div>
+</figure>
+
+<figure class="figure">
+  <div class="grid-2">
+    <div>
+      <img src="images/2411.19756/images_qualitative_proposal_2_corner_eval_img_0006-sf.png" loading="lazy" alt="Corner Splatfacto">
+      <div class="caption"><b>图7a｜Corner,Splatfacto</b>(25.37)</div>
+    </div>
+    <div>
+      <img src="images/2411.19756/images_qualitative_proposal_2_corner_eval_img_0006-ours.png" loading="lazy" alt="Corner DeSplat">
+      <div class="caption"><b>图7b｜Corner,DeSplat</b>(26.05)</div>
+    </div>
+  </div>
+  <div class="caption" style="margin-top:10px"><b>图7｜Corner 场景(论文 Fig.6 同组素材)</b>。Corner 是 DeSplat 只输 SLS 0.38 的「基本追平」场景。论文对此的描述是 "DeSplat produces more crisp reconstructions of fine details of static objects compared to SpotLessSplats and WildGaussians"。<b>该看哪里:</b>地面砖缝与墙角线条的锐度——注意这是 8× 降采样后的图,细节已经很少,差异主要体现在「线条是否连续」而非「纹理是否丰富」。<b>这类场景用肉眼下结论很危险,必须以数值为准。</b></div>
+</figure>
+
+<figure class="figure">
+  <div class="grid-2">
+    <div>
+      <img src="images/2411.19756/images_illustration_patio_high_eval_img_dyn_0073.png" loading="lazy" alt="Patio-High distractor branch output">
+      <div class="caption"><b>图8a｜Patio-High 的干扰分支输出 $\mathbf{c}_d$</b></div>
+    </div>
+    <div>
+      <img src="images/2411.19756/images_illustration_patio_high_eval_alpha_2d_0073.png" loading="lazy" alt="Patio-High alpha_2d mask">
+      <div class="caption"><b>图8b｜对应的 $\alpha_d$ 掩码</b>(隐式分割结果)</div>
+    </div>
+  </div>
+  <div class="caption" style="margin-top:10px"><b>图8｜真实室外场景下「无监督分割」到底长什么样(论文 Fig.4 的 Arc de Triomphe/Patio-High 一组)</b>。8a 只有干扰物、背景全黑($\mathbf{c}_d$ 已预乘 $\alpha_d$);8b 是同一视角的 $\alpha_d$,亮的地方就是被判成干扰的区域。<b>关键观察:8b 的掩码边界相当清晰、形状贴合人体轮廓</b>——这个「分割」完全没有任何语义监督,纯粹是「这张图与其它图不一致」这一条判据优化出来的。论文正文对此的措辞是 "exhibits well-defined boundaries"。<b>但也注意:</b>8b 里若出现「人已经走了但地面还亮着一块」的情况,就是驻留行人污染静态分支的先兆(Patio 场景的失败案例,见 <a href="#s16">§16</a>)。</div>
+</figure>
+
+<div class="callout tip">
+<b>这三组图的共同读法:不要找「谁更清晰」,要找「伪影的形态差异」。</b>Splatfacto 的伪影是<b>雾状/毛刺状</b>(它试图用静态高斯去拟合一个不该在那里的东西,只能得到「半透明的平均色」);DeSplat 的伪影是<b>洞/补丁</b>(它把东西移走了,但没东西填回来)。<b>前者扣 SSIM/LPIPS,后者扣 PSNR</b>——这就是 Table 3 里 SSIM 几乎持平而 PSNR 差 1.49 dB 的视觉依据。
+</div>
+
+</section>
+<!-- =================== 13 =================== -->
+<section class="section" id="s13">
+<h2><span class="num">13</span>消融与敏感性:每个设计选择付出与收回多少</h2>
+
+<div class="callout key">
+<b>本章覆盖论文的全部消融证据——正文 Table 4(组件消融)+ Fig.8(定性)+ Fig.9(两条敏感性曲线),其中 Fig.9 的两个实验是本笔记认为全篇最有价值的实验设计。</b>所有增益均按表格原始值手算。另外指出 <b>3 个该做但没做的消融</b>(<a href="#s16">§16</a>),以及一处 <b>论文表格被 HTML 渲染污染的陷阱</b>(<a href="#s13-4">§13.4</a>)。
+</div>
+
+<h3>13.1 组件消融:三个开关、四行结果(Table 4)</h3>
+
+<p>开关有三个:<b>干扰高斯</b>(有没有 $\mathcal{G}_{d,n}$)、<b>ADC</b>(对干扰高斯做致密化/剪枝)、<b>正则</b>($\lambda_s$/$\lambda_d$ 两项)。四行构成了一个<b>严格递进</b>的消融序列,设计得很干净。</p>
+
+<div style="overflow-x:auto;margin:16px 0">
+<table style="min-width:880px">
+<thead>
+<tr><th rowspan="2" style="width:12%">干扰高斯</th><th rowspan="2" style="width:8%">ADC</th><th rowspan="2" style="width:11%">正则</th>
+<th colspan="3" style="text-align:center">Statue</th><th colspan="3" style="text-align:center">Android</th><th rowspan="2" style="width:20%">相对上一行</th></tr>
+<tr><th>PSNR</th><th>SSIM</th><th>LPIPS↓</th><th>PSNR</th><th>SSIM</th><th>LPIPS↓</th></tr>
+</thead>
+<tbody>
+<tr class="fail"><td>✗</td><td>✗</td><td>✗</td><td>22.75</td><td>0.87</td><td>0.11</td><td>24.46</td><td>0.83</td><td>0.09</td><td><small>= vanilla Splatfacto</small></td></tr>
+<tr class="fail"><td>✓</td><td>✗</td><td>✗</td><td><b>21.37</b></td><td>0.85</td><td>0.10</td><td><b>22.92</b></td><td>0.81</td><td>0.10</td><td><b style="color:#f87171">−1.38 / −1.54(反而更差)</b></td></tr>
+<tr><td>✓</td><td>✓</td><td>✗</td><td>23.52</td><td>0.88</td><td>0.10</td><td>24.69</td><td>0.84</td><td>0.08</td><td>+2.15 / +1.77</td></tr>
+<tr class="best"><td>✓</td><td>✓</td><td>✓</td><td><b>23.40</b></td><td><b>0.88</b></td><td><b>0.10</b></td><td><b>24.80</b></td><td><b>0.84</b></td><td><b>0.08</b></td><td><b>−0.12 / +0.11</b></td></tr>
+</tbody>
+</table>
+</div>
+
+<h4>这张表藏着全篇最值得琢磨的一个反常现象</h4>
+
+<div class="callout red">
+<b>第二行(只加干扰高斯、不加 ADC 与正则)比第一行(什么也不加)更差 1.38 / 1.54 dB。</b>
+<p style="margin:8px 0 0">Statue 从 22.75 掉到 <b>21.37</b>,Android 从 24.46 掉到 <b>22.92</b>。这意味着<b>「加模块」这一步本身是负收益的</b>——如果没有后面两步补齐,作者的整个方法就比 vanilla Splatfacto 还差。</p>
+<p style="margin:8px 0 0">论文的解释(<a href="#s13">§4.2</a> 原文):<i>"Without ADC, the performance is slightly lower compared to Splatfacto, as <b>the redundant distractor Gaussians cannot be pruned</b>, leading to challenges in balancing with static Gaussians."</i> 翻译:1000 个干扰高斯一开始无差别撒在相机前,没有 ADC 就<b>只能靠梯度慢慢收敛,无法增删</b>。于是它们中的大多数停在「既没覆盖住遮挡物、又挡住了静态高斯」的中间态,两边都受损。</p>
+<p style="margin:8px 0 0"><b>这条现象的方法论价值远超 DeSplat 本身:</b>它证明「给干扰物一个专属表示」这件事<b>不能独立成立</b>,必须配套「该表示自身也要能被增删」(ADC)。<b>任何想做「分支表示」的工作,如果只做分支不做分支内的自适应密度控制,大概率会得到负收益。</b>这是本笔记认为 §4.2 最该被引用的一句话。</p>
+</div>
+
+<h4>第二步(加 ADC)贡献了几乎全部增益</h4>
+
+<p>从第二行到第三行:+2.15(Statue)/ +1.77(Android)。这不是「锦上添花」,这是<b>把方法从「负收益」拉回「正收益」的全部力量</b>。对比第三步(加正则):−0.12 / +0.11,<b>PSNR 上几乎为零甚至微负</b>。</p>
+
+<div class="callout warn">
+<b>那为什么作者还要正则?因为它的收益不在 PSNR 上。</b>论文原文:<i>"While regularization slightly reduces PSNR, it <b>avoids over-explanation of static objects</b>, resulting in better separation as seen in the renders (right-side image, Fig. 8)."</i>
+<p style="margin:8px 0 0">「over-explanation」是个很精确的词:没有 $\lambda_d|\alpha_d|$ 时,干扰高斯会去解释<b>本该属于静态物体的细节</b>(因为「解释掉它」能让这张图的误差更小),结果是<b>静态分支丢细节、掩码面积虚胖</b>。PSNR 看不出这个问题(总误差反而可能更小),但<b>掩码质量直接崩</b>——而掩码正是这篇论文的核心卖点("implicit learning of distractor segmentation masks")。</p>
+<p style="margin:8px 0 0"><b>这是一个典型的「主指标与目标不一致」案例:论文用 PSNR 排序方法,但正则的贡献体现在掩码质量上,而掩码质量没有定量指标。</b><span class="uncertain">【待核实】论文没有给掩码的定量评测(IoU / 边界 F 值),Fig.A12 只有定性对比。这是本笔记认为该补的实验。</span></p>
+</div>
+
+<h3>13.2 定性消融:正则到底修了什么(Fig.8)</h3>
+
+<figure class="figure">
+  <div class="grid-3">
+    <div>
+      <img src="images/2411.19756/images_ablation_output_image-no-adc.png" loading="lazy" alt="Ablation: no ADC">
+      <div class="caption"><b>图9a｜无 ADC</b>(21.37 dB)</div>
+    </div>
+    <div>
+      <img src="images/2411.19756/images_ablation_output_image-w-adc.png" loading="lazy" alt="Ablation: with ADC, no regularization">
+      <div class="caption"><b>图9b｜有 ADC、无正则</b>(23.52 dB)</div>
+    </div>
+    <div>
+      <img src="images/2411.19756/images_ablation_output_image-w-reg.png" loading="lazy" alt="Ablation: full model">
+      <div class="caption"><b>图9c｜完整模型</b>(23.40 dB)</div>
+    </div>
+  </div>
+  <div class="caption" style="margin-top:10px"><b>图9｜Statue 场景的三档消融渲染(论文 Fig.8 上半部分)</b>。<b>该看哪里:</b>9a 里静态结构的边缘周围有一层「毛边」——那是未被 ADC 剪掉的冗余干扰高斯在静态表面上留下的一层半透明覆盖;9b 明显干净了(ADC 把多余的点剪掉),但<b>雕像本体上仍有一些本不属于遮挡物的区域被吃掉</b>——这就是 over-explanation;9c 与 9b 在肉眼上差异很小,差异主要体现在掩码面积(见下方图10)。</div>
+</figure>
+
+<figure class="figure">
+  <div class="grid-3">
+    <div>
+      <img src="images/2411.19756/images_ablation_eval_alpha_2d_0004.png" loading="lazy" alt="Ablation mask: no ADC">
+      <div class="caption"><b>图10a｜$\alpha_d$ 掩码,无 ADC</b></div>
+    </div>
+    <div>
+      <img src="images/2411.19756/images_ablation_eval_alpha_2d_0004-adc.png" loading="lazy" alt="Ablation mask: with ADC">
+      <div class="caption"><b>图10b｜$\alpha_d$ 掩码,有 ADC</b></div>
+    </div>
+    <div>
+      <img src="images/2411.19756/images_ablation_eval_alpha_2d_0004-reg.png" loading="lazy" alt="Ablation mask: full model">
+      <div class="caption"><b>图10c｜$\alpha_d$ 掩码,完整模型</b></div>
+    </div>
+  </div>
+  <div class="caption" style="margin-top:10px"><b>图10｜同一视角的干扰掩码三档对比(论文 Fig.8 右侧掩码行)</b>。掩码定义与 SLS 一致:<b>$\alpha_d &gt; 0.5$ 的像素判为干扰</b>(论文附录 C.1 明确说这是为了与 SLS 的评测口径对齐)。<b>这张图才真正说明了正则的作用:</b>10b(无正则)的掩码<b>面积明显偏大、边界外溢到静态物体上</b>;10c(有正则)的掩码收紧到遮挡物本体。<b>注意两者的 PSNR 只差 0.12 dB</b>——所以「PSNR 排序」会得出「正则没用」的错误结论。</div>
+</figure>
+
+<div class="callout tip">
+<b>这两组图放在一起看,是本笔记认为论文最强的论证结构:</b>用渲染图(图9)说明「ADC 修的是毛刺」,用掩码图(图10)说明「正则修的是边界外溢」,两者分工清晰、互不重叠。<b>但它也暴露了评测体系的缺口:</b>ADC 有 PSNR 支撑(+2.15),正则只有肉眼看图支撑(+0.11 dB 甚至为负)。<b>如果评审要求「每个组件必须有定量证据」,正则这一项是不合格的。</b>
+</div>
+
+<h3>13.3 敏感性一:clutter ratio(Fig.9 左)</h3>
+
+<p>RobustNeRF 的 Crab(2) 与 Yoda 两个场景提供 clean / cluttered 同视角成对数据,因此可以<b>通过调整训练集中 cluttered 图的比例来连续调节「干扰密度」</b>。这是本笔记认为全篇实验设计中最有价值的一处——它把一个抽象的方法特性(鲁棒性)变成了<b>可扫描的一维参数</b>。</p>
+
+<div class="callout key">
+<b>实验结果的形态比数值更重要。</b>论文描述:<i>"we demonstrate robustness to various clutter ratios. We notice a <b>significant drop</b> in performance for the Splatfacto baseline when the distractor ratio is increased, whilst <b>our method maintains comparable metrics</b>."</i>
+<p style="margin:8px 0 0">即两条曲线的斜率完全不同:<b>Splatfacto 随 clutter ratio 上升而持续掉点,DeSplat 基本是平线。</b>这个形态比「DeSplat 在 100% 时高 X dB」更有说服力——它说明 DeSplat 的性能<b>不依赖于「多少比例的图是干净的」</b>,而 vanilla 3DGS 的 <b>PSNR 与该比例强负相关</b>。</p>
+<p style="margin:8px 0 0"><b>为什么这个性质重要:</b>真实采集里没人能保证「干净帧」的比例。若方法性能与干净帧比例强相关,部署时就得先做一步「筛帧」预处理,而筛帧本身又需要检测器(回到需要语义先验的老路)。<b>DeSplat 在这个维度上是「免筛帧」的,这是它相对 SLS/WildGaussians 的实用优势之一</b>——尽管这两者的鲁棒性曲线论文没给(它们也支持按比例混合训练,但作者没做同款实验)。</p>
+</div>
+
+<p><b>本笔记没能读到具体数值曲线</b>(Fig.9 是图片,LaTeXML 未提供数据表)。<span class="uncertain">【待核实】若需引用具体掉点幅度(如「clutter 100% 时 Splatfacto 掉 X dB」),必须回原 PDF 或复现实验。</span>论文正文未给出该实验的任何数字,只给了趋势描述。</p>
+
+<h3>13.4 敏感性二:干扰高斯数量(Fig.9 右)+ 一处 HTML 渲染陷阱</h3>
+
+<p>论文原话:<i>"we also ablate the number of initialized distractor Gaussians with ADC enabled and find that we reach the best performance and <b>saturation with only 1k Gaussians per view</b>."</i></p>
+
+<div class="callout key">
+<b>「1000 就饱和」这个结论对工程设计的意义极大。</b>它意味着干扰分支的容量成本是<b>常数级、与场景复杂度无关</b>:无论画面里有 1 个人还是 20 个人,都是 1000 个高斯/视角。若这个数字随场景规模增长,DeSplat 的显存开销就会失控(Table A7 显示 distractor 部分平均已经占 21.01 MB)。<b>「1000 够用」让整套设计在工程上封闭。</b>
+<p style="margin:8px 0 0"><b>为什么 1000 会饱和:</b>干扰高斯的核心自由度是<b>位置</b>(它们要做的是「覆盖遮挡物轮廓」),而在相机前 $\rho=0.02$ 的平面上,1000 个点已经足以在 8× 降采样后的图像上覆盖任意形状的连通区域。<b>再多的点带来的边际收益被 $\lambda_d|\alpha_d|$ 正则直接压掉了</b>——正则逼它「尽量少」,所以增加初始点数不会增加最终有效点数。</p>
+</div>
+
+<div class="callout red">
+<b id="s13-4">⚠️ 一处必须记录的数据陷阱:Table A9 的 FPS 被 LaTeX <code>\phantom</code> 占位符污染。</b>
+<p style="margin:8px 0 0">arXiv HTML(LaTeXML)版本里,Table A9 的 Splatfacto 平均 FPS 表面上读作 <b>194.01</b>。但这是渲染假象:原文用 <code>\phantom{1}</code> 做数字对齐,LaTeXML 把它渲成一个 <code>visibility:hidden</code> 的 <code>&lt;span&gt;</code>,<b>去标签提取文本时那个隐藏的 <code>1</code> 被拼进了 <code>94.01</code>,变成 <code>194.01</code></b>。</p>
+<p style="margin:8px 0 0"><b>污染范围是 5 个单元格,不是一个:</b>逐格解析源码里的 <code>visibility:hidden</code> 标记后确认,隐藏的 <code>1</code> 出现在第 1、2、5 个场景格(<code>91.04→191.04</code>、<code>72.98→172.98</code>、<code>99.83→199.83</code>)、第 11 个场景格(<code>79.13→179.13</code>)以及 Average 格(<code>94.01→194.01</code>)。<b>其余 7 个场景格未被污染。</b><br/><b>验证方法(算术反推):</b>去除隐藏字符后,Splatfacto 的 11 个场景 FPS 为 <b>91.04 / 72.98 / 102.85 / 103.03 / 99.83 / 102.87 / 90.32 / 101.58 / 101.60 / 89.85 / 79.13</b>,算术均值 = <b>94.10</b>,与表中 Average 列校正后的 <code>94.01</code> 吻合(差 0.09,原表四舍五入或换行导致)。<b>DeSplat 的 11 个值为 104.98 / 101.86 / 109.16 / 112.02 / 114.11 / 110.16 / 89.12 / 136.13 / 108.24 / 96.73 / 101.16,均值 = 107.61,与表中 Average 精确相等(差值 &lt; 0.005)。</b>两个均值一个近似相等、一个精确相等,互为交叉验证。</p>
+<p style="margin:8px 0 0"><b>结论完全反转:</b>真实情况是 <b>DeSplat 107.61 FPS &gt; Splatfacto 94.10 FPS,快约 14.4%</b>(若按表中 Average 列的 94.01 算则为 14.5%),而不是表面上「Splatfacto 194.01 是 DeSplat 的近两倍」。这与论文正文的表述 "DeSplat achieves a rendering speed comparable to Splatfacto" 一致——<b>作者说的 "comparable" 是保守说法,实测其实更快。</b></p>
+<p style="margin:8px 0 0"><b>为什么 DeSplat 会更快:</b>新视角合成时<b>只渲染 $\mathcal{G}_s$</b>,干扰分支完全不参与(见 <a href="#s10">§10</a> 的推理路径表)。所以两者的渲染计算量本质相同,DeSplat 的反超只能来自<b>高斯数量差异</b>——干扰高斯的 $\lambda_d$ 正则让静态分支有更多「自由度余量」,静态高斯可以更少、更精简。<b>这个推测无法从论文数据直接验证</b>(论文没给每场景的静态高斯数量)。<span class="uncertain">【推测】</span></p>
+</div>
+
+<div class="callout warn">
+<b>这个陷阱的教训值得写进本库的通用规矩:</b>从 arXiv HTML(LaTeXML)版本提取表格数字时,<b>凡遇到「某格数值明显偏离该列量级」的情况,必须先检查该格 HTML 里有没有 <code>visibility:hidden</code> / <code>\phantom</code> / <code>aria-hidden</code> 的残留</b>。本文这次是「194.01 vs 94.01」,量级差 2 倍,靠算术反推(用同行其它格验证均值)才发现。<b>如果是 94.01 与 94.001 这种量级相同的污染,算术反推未必能抓到。</b>
+</div>
+
+<h3>13.5 论文没做的三个消融(本笔记补的批评)</h3>
+
+<div class="callout warn">
+<b>下面三条都是「该做但论文没做」的实验,直接影响到结论的适用范围。</b>
+<ol style="margin:8px 0 0">
+  <li><b>没有 $\lambda_d$ / $\lambda_s$ 的敏感性扫描。</b>两个权重都固定在 0.01(正文)/ $\lambda_s=0$、$\lambda_{\text{bg}}=0.15$(PT 变体)。<b>而 $\lambda_d$ 恰恰控制「干扰分支能吃多少」——它是整个方法最核心的旋钮,却完全没有扫描。</b>读者无法判断 0.01 是「最优」还是「随手定的」。<span class="uncertain">【待核实】论文未给任何权重的敏感性分析。</span></li>
+  <li><b>没有 ADC 触发周期 $S$ 的扫描。</b>$S=10$(<code>refine_every_dyn=10</code>,见 <a href="#s11">§11.4</a>)意味着「每张图被训练 10 次才致密化一次」。这个值决定干扰分支的收敛速度与算力开销,<b>但论文只给了这一个值,没有 5 / 10 / 20 的对照</b>。本笔记在 <a href="#s6">§6</a> 分析过它带来的「窗口判断」副作用(周期 $N\times S$、窗口 $T$),<b>这个副作用的大小直接依赖 $S$</b>,没有扫描就无法评估严重程度。</li>
+  <li><b>没有掩码的定量评测。</b>这是最大的缺口(见 <a href="#s13">§13.1</a> 的 callout)。方法的卖点之一是「免监督隐式分割」,但<b>唯一的分割证据是 Fig.A12 的定性对比与 Fig.10 的消融掩码</b>,没有 IoU、没有边界 F 值、没有与 SLS 掩码的定量比较。<b>若掩码要被下游用(如做物体移除、做编辑),没有定量指标是无法评估可用性的。</b></li>
+</ol>
+</div>
+
+<div class="callout tip">
+<b>把这三条放在一起看,能看出论文的定位取向:</b>它把全部定量资源押在「新视角合成的 PSNR」上(4 张表、20+ 场景),而对「掩码质量」「超参鲁棒性」这两个更偏工程可用性的维度,只给了定性证据。<b>这符合 CVPR 主会的评审偏好,但如果要在实际系统里用 DeSplat 的掩码,这三个缺口都得自己补实验。</b>
+</div>
+</section>
+<!-- =================== 14 =================== -->
+<section class="section" id="s14">
+<h2><span class="num">14</span>同类方法对比:DeSplat 在鲁棒 3DGS 谱系里的真实坐标</h2>
+
+<div class="callout key">
+<b>论文自己在 Table 1 只做了三个二元维度的对比(是否需要预训练 / 是否保持 3DGS 渲染速度 / 是否显式分离场景),这远远不够判断「该用谁」。</b>本章把 8 个库外方法放进统一框架,补上 5 个论文没比但工程上更关键的维度——<b>干扰物的表示形式、显存、训练时长、对干净帧比例的依赖、掩码能否被下游直接用</b>。所有跨方法数字都标注了评测来源,凡来源不同一律标 <code>—</code> 或注明「不可横比」。
+</div>
+
+<h3>14.1 先划清战场:三条技术路线,两种哲学</h3>
+
+<p>「鲁棒 3DGS」这个标签下其实塞了三类完全不同的东西。把它们混着比是这类综述最常见的错误,所以先分类:<b>①掩码路线</b>(判出哪些像素是干扰,然后不让它们参与梯度)、<b>②表示路线</b>(给干扰物一个专属表示,让它自己把残差吃掉)、<b>③外观路线</b>(把「干扰」重新解释成「视角相关的光照/外观」,用外观建模吸收掉)。</p>
+
+<div class="grid-3">
+  <div class="card">
+    <h4>① 掩码路线</h4>
+    <p style="font-size:14px;margin-bottom:8px"><b>代表</b>:SpotlessSplats、WildGaussians、GS-W、Wild-GS、Splatfacto-W(-T)</p>
+    <p style="font-size:14px;margin-bottom:8px"><b>做法</b>:为每张训练图预测一个逐像素权重/mask,把被判为干扰的像素的梯度乘 0 或衰减。</p>
+    <p style="font-size:14px;margin-bottom:0"><b>代价</b>:需要一个「判据」——要么外部基础模型特征(SLS、WildGaussians),要么自己学一个 U-Net / MLP(GS-W、Wild-GS、Splatfacto-W-T)。前者要跑一遍 SD/DINO,后者增加可观的网络与显存开销。</p>
+  </div>
+  <div class="card">
+    <h4>② 表示路线</h4>
+    <p style="font-size:14px;margin-bottom:8px"><b>代表</b>:<b>DeSplat</b>、SWAG(部分)</p>
+    <p style="font-size:14px;margin-bottom:8px"><b>做法</b>:用一组专属参数去<b>重建</b>干扰物本身,让光度损失被它解释掉,而不是把它从损失里剔除。</p>
+    <p style="font-size:14px;margin-bottom:0"><b>代价</b>:容量预算必须给足(DeSplat 是 1000 点/视角),且必须配套该表示自身的增删机制(ADC),否则如 <a href="#s13">§13.1</a> 所示<b>会得到负收益</b>。</p>
+  </div>
+  <div class="card">
+    <h4>③ 外观路线</h4>
+    <p style="font-size:14px;margin-bottom:8px"><b>代表</b>:NeRF-W、Splatfacto-W 的 appearance 分支、WildGaussians 的 appearance embedding</p>
+    <p style="font-size:14px;margin-bottom:8px"><b>做法</b>:把跨视角差异归因于「每张图有自己的曝光/色调」,用一个低维 embedding + MLP 吸收。</p>
+    <p style="font-size:14px;margin-bottom:0"><b>代价</b>:只对<b>全局光度差异</b>有效。行人走动、物体被搬走这类<b>空间局部</b>的变化,外观 embedding 学不动——它没有空间选择性。</p>
+  </div>
+</div>
+
+<div class="callout tip">
+<b>DeSplat 的定位可以一句话概括:它把「②表示路线」做到了第一次真正可用的程度,并且证明这条路可以不需要任何外部预训练模型。</b>
+<p style="margin:8px 0 0">在此之前,「表示路线」只有 NeRF-W 的 transient MLP(全局、无空间结构、会糊掉画面)和 SWAG 的逐高斯 opacity shift(共享 MLP、无逐视角独立性)。<b>DeSplat 的关键跨越是「逐视角独立的高斯集合」——这是第一次让干扰物获得与静态场景同构、同渲染器、可被单独取出的一等表示。</b>这也是 Table 1 第三列「explicit scene separation」只有它打 ✓ 的原因:别的方法只能告诉你「哪些像素别学」,它能给你「那些东西本身长什么样、在哪、有多大」。</p>
+</div>
+<h3>14.2 主战场对账:把两个数据集拼起来,结论会翻</h3>
+
+<p>论文把 RobustNeRF 放在正文(Table 2)、On-the-go 也放正文(Table 3),但<b>从不把两者合并成一个数</b>。这不奇怪——合并本身有争议(场景分布不同、遮挡档位不同)。但合并恰恰能回答一个很实际的问题:<b>如果我要在一个「不知道是室内还是室外、遮挡多还是少」的真实采集上用 DeSplat,期望值是多少?</b></p>
+
+<div style="overflow-x:auto;margin:16px 0">
+<table style="min-width:900px">
+<thead>
+<tr><th style="width:20%">数据集 / 场景</th><th style="width:11%">遮挡档</th><th>DeSplat</th><th>SLS-mlp</th><th>差值</th><th style="width:9%">胜负</th><th style="width:26%">胜负的机制归因</th></tr>
+</thead>
+<tbody>
+<tr><td colspan="7" style="background:var(--panel2);color:var(--accent);font-weight:600">RobustNeRF &nbsp;<small style="opacity:.75">(训练视角评测,cluttered→clean)</small></td></tr>
+<tr><td>Statue</td><td>室内</td><td>23.40</td><td>22.69</td><td style="color:#34d399">+0.71</td><td><b style="color:#34d399">胜</b></td><td>干扰物形状规则、跨视角一致性判据清晰</td></tr>
+<tr><td>Android</td><td>室内</td><td>24.80</td><td>25.15</td><td style="color:#f87171">−0.35</td><td>负</td><td>场景小、干扰物占比高,掩码路线的语义先验仍有用</td></tr>
+<tr><td>Crab (1)</td><td>室内</td><td>36.15</td><td>35.85</td><td style="color:#34d399">+0.30</td><td><b style="color:#34d399">胜</b></td><td>「换掉原干扰物」设定,逐视角表示天然适配</td></tr>
+<tr><td>Crab (2)</td><td>室内</td><td>35.23</td><td>34.35</td><td style="color:#34d399">+0.88</td><td><b style="color:#34d399">胜</b></td><td>同上,且 SLS 在此也吃紧</td></tr>
+<tr><td>BabyYoda</td><td>室内</td><td>35.60</td><td>33.60</td><td style="color:#34d399">+2.00</td><td><b style="color:#34d399">胜</b></td><td>本文最大优势场景,见下方分析</td></tr>
+<tr style="background:rgba(96,165,250,.06)"><td><b>五场景均值</b><br><small style="opacity:.7">(本笔记手算)</small></td><td>—</td><td><b>31.04</b></td><td>30.33</td><td style="color:#34d399"><b>+0.71</b></td><td><b>4 胜 1 负</b></td><td>—</td></tr>
+<tr><td colspan="7" style="background:var(--panel2);color:var(--accent);font-weight:600">NeRF On-the-go &nbsp;<small style="opacity:.75">(in-the-wild,人在画面中走动)</small></td></tr>
+<tr class="fail"><td>Mountain</td><td>低遮挡</td><td>19.59</td><td>22.53</td><td style="color:#f87171"><b>−2.94</b></td><td>负</td><td><b>天空云层帧间不一致 → 被干扰分支吃掉</b>(见下文)</td></tr>
+<tr class="fail"><td>Fountain</td><td>低遮挡</td><td>20.27</td><td>22.81</td><td style="color:#f87171"><b>−2.54</b></td><td>负</td><td>水流 + 水面反光,同样是「真实变化 ≠ 遮挡」</td></tr>
+<tr><td>Corner</td><td>中遮挡</td><td>26.05</td><td>26.43</td><td style="color:#f87171">−0.38</td><td>负</td><td>差距最小,室内墙角、光照稳定</td></tr>
+<tr class="fail"><td>Patio</td><td>中遮挡</td><td>20.89</td><td>22.24</td><td style="color:#f87171">−1.35</td><td>负</td><td>驻留行人污染静态分支(Limitations 原文承认)</td></tr>
+<tr><td>Spot</td><td>高遮挡</td><td><b>26.07</b></td><td>25.76</td><td style="color:#34d399">+0.31</td><td><b style="color:#34d399">胜</b></td><td><b>唯一胜场</b>:遮挡物多但每帧都在动</td></tr>
+<tr><td>Patio-High</td><td>高遮挡</td><td>22.59</td><td>22.84</td><td style="color:#f87171">−0.25</td><td>负</td><td>同 Patio,但遮挡更密,差距反而缩小</td></tr>
+<tr style="background:rgba(96,165,250,.06)"><td><b>六场景均值</b><br><small style="opacity:.7">(本笔记手算)</small></td><td>—</td><td><b>22.58</b></td><td>23.77</td><td style="color:#f87171"><b>−1.19</b></td><td><b>1 胜 5 负</b></td><td>—</td></tr>
+<tr style="background:rgba(167,139,250,.08)"><td><b>11 场景合并均值</b><br><small style="opacity:.7">(本笔记手算)</small></td><td>—</td><td><b>26.42</b></td><td><b>26.75</b></td><td style="color:#f87171"><b>−0.33</b></td><td><b>5 胜 6 负</b></td><td>室内赢、室外输,合并后小负</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout red">
+<b>这张表是本笔记从论文里「算出来」而论文没有给的,它的结论必须说清楚:DeSplat 与 SLS-mlp 在 11 个场景上的合并均值是 26.42 vs 26.75,DeSplat 落后 0.33 dB,逐场景 5 胜 6 负。</b>
+<p style="margin:8px 0 0">这不是「DeSplat 不行」,而是<b>「DeSplat 与 SLS 是同一档的方法,胜负面取决于场景类型」</b>。论文正文的写法是 "achieve comparable results to state-of-the-art methods"——<b>「comparable」这个词在这里是精确的、不夸张的</b>,值得肯定。真正要警惕的是二次引用:如果有综述写「DeSplat 优于 SpotlessSplats」,那就是只看了 Table 2(RobustNeRF 5 场景)得出的片面结论。</p>
+<p style="margin:8px 0 0"><b>反过来,DeSplat 在两个数据集上的「胜负分布」本身就是一条有价值的结论:</b>它<b>在室内、干扰物跨视角变化明显的场景赢</b>,<b>在室外、存在真实光度变化(云、水、反光)的场景输</b>。这条边界比任何单一 SOTA 口号都更有指导意义——它直接告诉你在什么采集条件下该选它。</p>
+</div>
+
+<h4>为什么是 BabyYoda 赢 2.00 dB、Mountain 输 2.94 dB</h4>
+
+<p>这两个极端案例几乎是同一个机制的正反两面,值得单独拆开:</p>
+
+<div class="grid-2">
+  <div class="card">
+    <h4 style="color:#34d399">BabyYoda +2.00(RobustNeRF 最强表现)</h4>
+    <p style="font-size:14px;margin-bottom:8px">这个场景里有一只手/一个人在画面中<b>反复进出、位置跨度大</b>。SLS 的判据是「用 Stable Diffusion 特征做时空聚类 + 鲁棒 mask」——它需要先把干扰物<b>识别出来</b>再遮掉。而 mask 一旦漏判,那块像素就会被静态高斯吸收,留下永久残影。</p>
+    <p style="font-size:14px;margin-bottom:0">DeSplat 走的是另一条路:它<b>不需要「认出」这是什么</b>,只需要「这张图与其它图不一致的部分,交给这张图专属的 1000 个高斯去解释」。<b>干扰物越不像静态场景的一部分,这个判据越好用</b>——这正是 BabyYoda 的情况。</p>
+  </div>
+  <div class="card">
+    <h4 style="color:#f87171">Mountain −2.94(On-the-go 最差表现)</h4>
+    <p style="font-size:14px;margin-bottom:8px">同一句「不一致就交给干扰分支」在户外天空上<b>直接反噬</b>。论文附录 C.3 原文:<i>"the cloud in sky is <b>not identical in every frame</b>, leading some of the distractor Gaussians to explain the cloud and sky."</i></p>
+    <p style="font-size:14px;margin-bottom:0"><b>云是会动的、天空在不同曝光下颜色会变——按「跨视角一致性」这个判据,它们完全符合「干扰物」的定义。</b>于是干扰分支开始解释天空与云,而天空本该是静态场景的一部分。SLS 有语义先验,知道「天空不是行人」,所以不会犯这个错。<b>这条差异是纯粹的判据性质差异,不是实现质量问题。</b></p>
+  </div>
+</div>
+
+<div class="callout warn">
+<b>把这两张卡片并排放,就得到了 DeSplat 的适用边界,而这个边界论文只写在附录 C.3 的最后一段,正文完全没有强调:</b>
+<p style="margin:8px 0 0"><b>DeSplat 的判据是「跨视角光度不一致」,它无法区分两类不一致:①「因为它是干扰物」(该去掉)②「因为它本身随时间/视角在真实变化」(不该去掉)。</b>天空、水面、反光、飘动的树叶、随风摆的招牌,全部落进第二类。<b>这是「纯光度、无语义」路线的固有代价——SLS / WildGaussians 花的那份外部模型算力,买的正是这个区分能力。</b></p>
+<p style="margin:8px 0 0">实践含义很直接:<b>室内 / 建筑 / 静态光照下的人造场景 → 用 DeSplat,省算力还更快;户外 / 天空占比大 / 有水面反光 → 用 SLS 系,或者至少先做个天空分割。</b></p>
+</div>
+<h3>14.3 五个论文没比的维度</h3>
+
+<p>Table 1 的三个二元维度只能回答「要不要预训练」,回答不了「跑起来要多少钱」。下面五个维度全部有 Table A7/A8/A9 的实测数据支撑:</p>
+
+<div style="overflow-x:auto;margin:16px 0">
+<table style="min-width:960px">
+<thead>
+<tr><th style="width:20%">方法</th><th style="width:15%">干扰物表示形式</th><th style="width:11%">显存(MB)</th><th style="width:11%">训练时长</th><th style="width:9%">渲染 FPS</th><th style="width:11%">需干净帧?</th><th style="width:15%">掩码可直接用?</th></tr>
+</thead>
+<tbody>
+<tr><td>Splatfacto <small>[34]</small></td><td>无(基线)</td><td>68.62</td><td>9:58</td><td>94.01</td><td>隐含要求 100%</td><td>无</td></tr>
+<tr><td>Splatfacto-W <small>[40]</small></td><td>appearance MLP + robust mask</td><td>76.46</td><td>22:19</td><td>—<sup>†</sup></td><td>否</td><td>部分(内部 mask,未开放)</td></tr>
+<tr><td>SLS-mlp <small>[30]</small></td><td>SD 特征 + 时空聚类 → robust mask</td><td>119.94</td><td>24:09</td><td>—<sup>†</sup></td><td>否</td><td><b>是</b>(论文主卖点)</td></tr>
+<tr><td>SLS-mlp (+UBP) <small>[30]</small></td><td>同上 + 不确定性引导剪枝</td><td><b>47.59</b></td><td>23:02</td><td>—<sup>†</sup></td><td>否</td><td><b>是</b></td></tr>
+<tr class="fail"><td>WildGaussians <small>[14]</small></td><td>DINOv2 特征 + 不确定性 → 二值 mask</td><td><b>237.33</b></td><td><b>1:01:30</b></td><td>—<sup>†</sup></td><td>否</td><td>部分</td></tr>
+<tr class="best"><td><b>DeSplat</b></td><td><b>逐视角高斯集合(可单独渲染)</b></td><td><b>93.50</b><br><small style="opacity:.75">静态 72.49 + 干扰 21.01</small></td><td><b>12:56</b></td><td><b>107.61</b></td><td><b>否</b>(Fig.9 左)</td><td><b>是</b>(α<sub>d</sub>&gt;0.5)</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note" style="margin-top:-6px"><sup>†</sup> Table A9 只给了 Splatfacto 与 DeSplat 的 FPS。<b>其余方法的 FPS 论文未测</b>——这不是遗漏,而是因为论文的论点是「DeSplat 与 3DGS 同速」,只需与 vanilla 比即可。但这也意味着「SLS 渲染到底慢多少」这个问题本表无法回答,<span class="uncertain">【待核实】</span>需自行实测。</p>
+
+<h4>把三个资源维度换算成相对倍数</h4>
+
+<div class="grid-3">
+  <div class="card">
+    <h4>显存(以 Splatfacto 为 1.0)</h4>
+    <ul style="font-size:14px;margin:0;padding-left:18px">
+      <li>Splatfacto-W:<b>×1.11</b>(+11%)</li>
+      <li><b>DeSplat:×1.36(+36%)</b></li>
+      <li>SLS-mlp:<b>×1.75</b>(+75%)</li>
+      <li>SLS+UBP:<b>×0.69</b>(−31%)</li>
+      <li>WildGaussians:<b>×3.46</b>(+246%)</li>
+    </ul>
+    <p style="font-size:13px;color:var(--text-dim);margin:8px 0 0">DeSplat 的 +36% 里,<b>22.5% 的绝对占用来自干扰分支</b>(21.01/93.50)。</p>
+  </div>
+  <div class="card">
+    <h4>训练时长(以 Splatfacto 为 1.0)</h4>
+    <ul style="font-size:14px;margin:0;padding-left:18px">
+      <li><b>DeSplat:×1.30(+30%)</b></li>
+      <li>Splatfacto-W:<b>×2.24</b>(+124%)</li>
+      <li>SLS+UBP:<b>×2.31</b>(+131%)</li>
+      <li>SLS-mlp:<b>×2.42</b>(+142%)</li>
+      <li>WildGaussians:<b>×6.17</b>(+517%)</li>
+    </ul>
+    <p style="font-size:13px;color:var(--text-dim);margin:8px 0 0"><b>这是 DeSplat 最硬的一个优势:比 SLS 快 1.87 倍,比 WildGaussians 快 4.76 倍。</b></p>
+  </div>
+  <div class="card">
+    <h4>渲染 FPS(已修正 phantom)</h4>
+    <ul style="font-size:14px;margin:0;padding-left:18px">
+      <li>Splatfacto:<b>94.01</b></li>
+      <li><b>DeSplat:107.61(×1.14)</b></li>
+    </ul>
+    <p style="font-size:13px;color:var(--text-dim);margin:8px 0 0">新视角合成<b>只渲染静态分支</b>,干扰分支完全不参与。所以「同速」是结构保证的,不是调优结果。<b>反超 14% 的机制见 <a href="#s13">§13.4</a> 的推测。</b></p>
+  </div>
+</div>
+
+<div class="callout red">
+<b>SLS+UBP 的显存数字提醒我们:不要简单地把「需要预训练模型」等同于「一定更贵」。</b>
+<p style="margin:8px 0 0">SLS-mlp 显存 119.94 MB,加了 UBP(uncertainty-based pruning)之后<b>降到 47.59 MB,比 vanilla Splatfacto 的 68.62 还低 31%</b>。原因很直白:UBP 把「不确定性高」的高斯成批剪掉,而 WildGaussians 这类方法本来就会产出大量低置信度高斯。<b>「显存」这个维度上,剪枝策略的威力可以盖过模型本身的开销。</b></p>
+<p style="margin:8px 0 0">DeSplat 没有这层剪枝(它的干扰高斯靠 <code>radii_dyn&lt;0.01</code> 强剪,见 <a href="#s11">§11.4</a>,只针对干扰分支),<b>静态分支的剪枝完全是 vanilla 3DGS 那一套</b>。<span class="uncertain">【推测】</span>若把 UBP 式的不确定性剪枝接到 DeSplat 的静态分支上,显存还有下降空间——这是一个低成本、可预期的改进方向(见 <a href="#s16">§16</a>)。</p>
+</div>
+
+<h4>「需干净帧?」这一列值得单独展开</h4>
+
+<p>这一列在 Table 1 里没有,但它<b>是工程落地时最先撞上的问题</b>。真实采集流程通常是「先拍一大堆图,再决定怎么训」。如果方法要求「至少有 X% 的帧是干净的」,那你得先跑一遍检测器筛帧——而筛帧本身又回到需要语义先验的老路,把省下来的算力又花回去。</p>
+
+<div class="callout key">
+<b>DeSplat 在这一点上的证据是 Fig.9 左图:clutter ratio 从 0% 拉到 100%,DeSplat 的 PSNR 曲线基本是平的,而 Splatfacto 单调下滑。</b>
+<p style="margin:8px 0 0">这意味着<b>它连「一帧干净图」都不需要</b>——全部 100% 带干扰也能训。这对「用户随手拍的一段视频」这类零预处理输入是决定性的优势。<b>但必须补一句:</b>这个实验只在 RobustNeRF 的 Yoda 场景上做(因为只有该数据集同时提供 clean/cluttered 同视角图像),<span class="uncertain">【待核实】</span>换到户外场景,clutter ratio 曲线的形态很可能完全不同(参考 Mountain 的失败模式)。</p>
+<p style="margin:8px 0 0">相比之下,SLS / WildGaussians 的鲁棒性依赖「不确定性估计」——它们<b>理论上</b>也不需要干净帧,但论文没有给出同款 ratio 扫描实验,<b>无法直接对比</b>。这是本笔记认为 <a href="#s16">§16</a> 里「该补的实验」中最容易补、也最有说服力的一个。</p>
+</div>
+<h3>14.4 固定维度横向对比:9 个方法、8 个维度</h3>
+
+<p>前面几节都是「数据对比」。这一节换成<b>机制对比</b>——因为数据只能在共同数据集上比,而机制能解释「为什么换一个数据集排名就变」。表里前 7 行来自论文 Table 1 + 正文相关工作,第 8 行是本库 <a href="3D-20260414-PDF-GS.html">PDF-GS</a> 笔记(同属「鲁棒 3DGS」但走了完全不同的第四条路线),列进来是为了让「表示路线」的独特性更清楚。</p>
+
+<div style="overflow-x:auto;margin:16px 0">
+<table style="min-width:1100px">
+<thead>
+<tr>
+<th style="width:12%">方法</th>
+<th style="width:14%">干扰判据</th>
+<th style="width:14%">干扰物如何被处理</th>
+<th style="width:11%">外部预训练</th>
+<th style="width:9%">显式分离</th>
+<th style="width:9%">推理开销</th>
+<th style="width:11%">对真实光度变化</th>
+<th style="width:12%">主要失效模式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NeRF-W <small>[18]</small></td>
+<td>不确定性(逐像素方差)</td>
+<td>transient MLP 与 static MLP 分离输出</td>
+<td>无</td>
+<td>部分(隐式场)</td>
+<td>NeRF 级慢</td>
+<td><b>较好</b>(appearance emb. 本就为此设计)</td>
+<td>瞬态场无空间结构,大面积遮挡会糊</td>
+</tr>
+<tr>
+<td>RobustNeRF <small>[29]</small></td>
+<td>光度残差 + 核函数鲁棒估计(IRLS)</td>
+<td>按残差降权,不建模干扰物</td>
+<td>无</td>
+<td>✗</td>
+<td>NeRF 级慢</td>
+<td>差(残差大就降权,云也会被降)</td>
+<td>无法处理大面积持续遮挡</td>
+</tr>
+<tr>
+<td>NeRF On-the-go <small>[26]</small></td>
+<td>单视图 uncertainty + 双分支(静态/瞬态)NeRF</td>
+<td>瞬态分支重建,并用不确定性抑制</td>
+<td>无(需分割先验提 mask)</td>
+<td>部分</td>
+<td>NeRF 级慢</td>
+<td>中</td>
+<td>瞬态分支容量不足时残留</td>
+</tr>
+<tr>
+<td>NeRF-HuGS <small>[4]</small></td>
+<td>启发式 + 引导采样</td>
+<td>引导采样避开高残差区</td>
+<td>无</td>
+<td>✗</td>
+<td>NeRF 级慢</td>
+<td>中</td>
+<td>Rendering 慢,难实时</td>
+</tr>
+<tr>
+<td>SpotlessSplats <small>[30]</small></td>
+<td><b>SD 特征 + 空间/时空聚类</b></td>
+<td>robust mask 屏蔽像素 + 可选剪枝(UBP)</td>
+<td><b>是</b>(Stable Diffusion)</td>
+<td>✗(仅 mask)</td>
+<td>3DGS 级(掩码离线算)</td>
+<td><b>好</b>(语义先验能识别「天空不是行人」)</td>
+<td>聚类阈值敏感;掩码漏判处留残影</td>
+</tr>
+<tr>
+<td>WildGaussians <small>[14]</small></td>
+<td><b>DINOv2 特征 → 不确定性 → 二值 mask</b></td>
+<td>mask 用于梯度缩放 + appearance embedding</td>
+<td><b>是</b>(DINOv2)</td>
+<td>✗</td>
+<td>3DGS 级</td>
+<td><b>好</b></td>
+<td>训练极慢(1:01:30);显存最高(237 MB)</td>
+</tr>
+<tr>
+<td>Splatfacto-W <small>[40]</small></td>
+<td>robust mask(可学习)</td>
+<td>appearance MLP + 背景 MLP + mask</td>
+<td>无</td>
+<td>✗</td>
+<td>3DGS 级</td>
+<td><b>好</b>(专为 in-the-wild 照片集设计)</td>
+<td>mask 表达力不足时会吃掉静态区域(<b>Crab2 崩盘 −6.79 dB</b>)</td>
+</tr>
+<tr>
+<td>GS-W / Wild-GS <small>[47, 41]</small></td>
+<td><b>ResNet-18 特征 + U-Net 可见性 mask</b></td>
+<td>mask 调制损失</td>
+<td><b>是</b>(ResNet-18)</td>
+<td>✗</td>
+<td>需缓存图像特征 → <b>变慢</b></td>
+<td><b>最好</b>(Wild-GS 专攻 PT,29.65 dB)</td>
+<td>特征缓存导致渲染慢,违背 3DGS 实时性</td>
+</tr>
+<tr>
+<td>SWAG <small>[7]</small></td>
+<td>图像条件 embedding</td>
+<td><b>逐高斯 opacity shift</b>(MLP 预测)</td>
+<td>无</td>
+<td>✗</td>
+<td>3DGS 级</td>
+<td>中</td>
+<td>opacity 调整无空间选择性,细结构保不住</td>
+</tr>
+<tr class="best">
+<td><b>DeSplat</b></td>
+<td><b>纯光度残差</b>(无任何特征/先验)</td>
+<td><b>逐视角高斯集合重建干扰物</b>,α 合成</td>
+<td><b>无</b></td>
+<td><b>✓</b></td>
+<td><b>3DGS 级(实测 107.61 FPS,反超 vanilla 14%)</b></td>
+<td><b>差</b>(云/水/反光会被当干扰)</td>
+<td>驻留遮挡物被误判为静态;<b>天空/水面反光场景系统性掉点</b></td>
+</tr>
+<tr>
+<td>PDF-GS <small>[库内笔记]</small></td>
+<td><b>DINOv3 语义特征差</b> + 渐进阈值</td>
+<td>不建模,直接 <b>mask 掉并重训</b>(4 阶段)</td>
+<td><b>是</b>(DINOv3)</td>
+<td>✗</td>
+<td><b>零额外开销</b>(推理即普通 3DGS)</td>
+<td><b>好</b>(语义特征对光照鲁棒)</td>
+<td>误差需靠多轮重训消化,训练预算 ×4</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<h4>从这张表能读出三个非平凡的结构性结论</h4>
+
+<div class="callout key">
+<b>结论一:「显式分离」与「对真实光度变化鲁棒」在这 10 个方法里是完全互斥的,没有一列同时打 ✓ 和「好」。</b>
+<p style="margin:8px 0 0">这不是巧合。要让干扰物变成<b>可单独取出的一等表示</b>,判据只能是「光度不一致」——因为只有光度是训练时确定有的信号。一旦引入语义先验来判断「什么算干扰」,干扰物就重新变回「一组被屏蔽的像素」,再也取不出来。<b>DeSplat 用「放弃语义」换来了「显式分离」,这是一个明确的设计交换,不是能力缺失。</b></p>
+<p style="margin:8px 0 0">这条互斥关系也解释了为什么 PDF-GS 走第四条路:它既不要显式分离、也不要预训练之外的建模,而是<b>把 3DGS 自身的自过滤特性迭代放大</b>。它的代价是训练预算 ×4,收益是推理零开销 + 语义判据。三条路各有各的账。</p>
+</div>
+
+<div class="callout warn">
+<b>结论二:凡是「需要缓存图像特征」的方法,都背叛了 3DGS 的实时性承诺——这是论文 Table 1 第二列真正想说的话。</b>
+<p style="margin:8px 0 0">Table 1 里 GS-W 与 Wild-GS 在「Fast 3DGS rendering speed」一列打 ✗,论文正文的解释是:<i>"our method achieves a similar speed as 3DGS since Gaussians are rasterized directly <b>without having to cache image features</b> to maintain fast rendering times [41, 47]."</i></p>
+<p style="margin:8px 0 0">这句话点出了一个容易被忽略的工程事实:<b>3DGS 的实时性来自「每个像素只做一次 splat 排序 + alpha 混合」,一旦渲染时需要查一张逐视角的特征图,这个性质就没了。</b>DeSplat 之所以能保持速度,不只是因为「没加网络」,更因为<b>它的干扰表示本身就是高斯</b>——同一个光栅化器,同一套排序,不需要任何额外查表。<b>这是「用同构表示」而不是「用一个并行的网络」带来的结构性优势,值得在设计任何分支架构时记住。</b></p>
+</div>
+
+<div class="callout red">
+<b>结论三:没有任何一个方法在「显式分离」之外还解决了「分离出来的东西能不能用」这个问题——包括 DeSplat。</b>
+<p style="margin:8px 0 0">DeSplat 能给你「这张图里的干扰物长什么样、在哪、多大」,但:<b>①</b> 它给的是<b>逐视角</b>的高斯,<b>不是跨视角一致的物体级表示</b>——第 1 帧的人和第 50 帧的人是两套完全独立的高斯,无法关联;<b>②</b> 掩码只有定性图,没有 IoU(见 <a href="#s13">§13.5</a>);<b>③</b> 干扰高斯的「颜色」是 RGB 而非 SH(见 <a href="#s5">§5</a>),意味着<b>它连自身的视角相关性都没有建模</b>——换个角度看这些干扰高斯,颜色会是错的。</p>
+<p style="margin:8px 0 0"><b>所以「显式分离」目前的价值主要在「不污染静态分支」这个间接收益上,而不是「分离结果可直接使用」这个直接收益。</b>论文的表述 "explicit scene separation" 容易让人误以为后者也已解决。<b>若要真的把分离结果用起来(物体移除、编辑、4D 重建),①②③三条都得补。</b>这是 <a href="#s16">§16</a> 里最有价值的一个方向。</p>
+</div>
+
+<h3>14.5 演进定位:DeSplat 站在哪一级台阶上</h3>
+
+<p>把上面 10 个方法按「对干扰物的处理深度」排一下,能看到一条相当清晰的演进线:</p>
+
+<div class="mermaid">
+graph LR
+    A["<b>第 0 级:不管</b><br/>vanilla 3DGS<br/><i>干扰物直接被平均进静态高斯</i>"] --> B["<b>第 1 级:降权</b><br/>RobustNeRF / NeRF-HuGS<br/><i>残差大就少信它</i>"]
+    B --> C["<b>第 2 级:屏蔽</b><br/>SLS / WildGaussians<br/>GS-W / Wild-GS<br/><i>判出像素,梯度归零</i>"]
+    C --> D["<b>第 3 级:重建</b><br/><b style="color:#60a5fa">DeSplat</b><br/><i>干扰物有专属表示</i>"]
+    C --> E["<b>第 3′ 级:迭代屏蔽</b><br/>PDF-GS<br/><i>把自过滤放大 N 轮</i>"]
+    D --> F["<b>第 4 级:可用的分离</b><br/><i>(尚无人做到)</i><br/>物体级 / 跨视角一致 / 可编辑"]
+    E --> F
+    style D fill:#1e3a5f,stroke:#60a5fa,stroke-width:2px,color:#e6edf3
+    style F fill:#3a1e1e,stroke:#f87171,stroke-dasharray: 5 5,color:#e6edf3
+</div>
+
+<ul>
+  <li><b>第 0 → 1 级</b>是「承认干扰存在」。这一步 2020 年前后(NeRF-W、RobustNeRF)就完成了,思路是「别信那些误差大的像素」。它的天花板很低:干扰物占画面 30% 以上时,「不信」等于「没数据」。</li>
+  <li><b>第 1 → 2 级</b>是「给干扰物一个判据」。这是 SLS / WildGaussians 的贡献 —— 引入语义特征,把「误差大」升级为「语义上不一致」。这一步把鲁棒性上限拉高了很多,但引入了外部模型依赖,而且<b>判据本身会错</b>(Splatfacto-W-T 在 Crab2 的 −6.79 dB 就是判据失效的代价)。</li>
+  <li><b>第 2 → 3 级</b>是「给干扰物一个表示」。<b>这是 DeSplat 的位置。</b>它的意义不在于「更准」(如 §14.2 所示,合起来甚至小负 SLS),而在于<b>把干扰物从「损失里的一个权重」变成了「场景里的一组图元」</b>。这是一个表示层面的台阶,不是一个精度层面的台阶。</li>
+  <li><b>第 3 → 4 级</b>是「让分离出来的东西真的能用」。<b>目前无人做到</b>(见上面的红色 callout)。这一步需要跨视角关联(把第 1 帧的人和第 50 帧的人连起来)、物体级抽象、以及可用的几何——DeSplat 只提供了「逐视角的图元集合」这个起点。</li>
+</ul>
+
+<div class="callout tip">
+<b>把这条阶梯和库内其它笔记连起来看,DeSplat 的位置会更清楚:</b>
+<ul style="margin:8px 0 0">
+  <li><a href="3D-20260414-PDF-GS.html">PDF-GS</a> 是同级的另一条岔路(第 3′ 级):<b>同样不要外部建模,但选择「迭代屏蔽」而不是「新增表示」</b>。它的收益是推理零开销,代价是训练 ×4 且 mask 无法单独取出。<b>两者一起看,正好构成「第 3 级该怎么走」的两种答案。</b></li>
+  <li><a href="3D-20261105-QuerySplat.html">QuerySplat</a> 的「几何/外观双查询解耦」在概念上与 DeSplat 的「静态/干扰双表示」同源——<b>都是「用两组参数分担本应由一组承担的方差」</b>,只是解耦的维度不同(一个是几何 vs 外观,一个是静态 vs 瞬态)。<b>这类「解耦换鲁棒性」的套路可以互相迁移。</b></li>
+  <li><a href="3D-20240601-BiLaRF.html">BiLaRF</a> 处理的是「ISP 引起的逐图差异」,<b>与 DeSplat 遇到的外观问题(附录 A.3)是同一个问题的两个侧面</b>:BiLaRF 用 bilateral grid 做逐图像素级校正,DeSplat 用低维 embedding 做全局校正。<b>如果 DeSplat 要修 PT 上那 1.19 dB 的掉点(§12.4),BiLaRF 的双边网格是比 appearance embedding 更强的候选。</b></li>
+  <li><a href="3D-20260601-CoRoGS.html">CoRoGS</a> 关注大视角偏移下的鲁棒合成,是「视角跨度」这个维度的邻居;<a href="3D-20260812-3DGS多视角重建SOTA调研.html">3DGS 多视角重建 SOTA 调研</a> 与 <a href="3D-20230808-3DGS基础与改进综述.html">3DGS 基础与改进综述</a> 提供了更宏观的背景坐标。</li>
+</ul>
+</div>
+<div class="callout warn">
+<b>最后必须补一句「不可横比」的说明,否则上面所有数字都会被误用。</b>
+<ul style="margin:8px 0 0">
+  <li><b>RobustNeRF 行与 On-the-go 行不能相加再平均。</b>两个数据集的评测协议不同(前者训练视角评测、有 clean GT;后者 in-the-wild、GT 本身含行人),<b>26.42 这个合并均值只在本笔记内部用于「粗略判断档位」,不构成任何公开可引用的指标。</b></li>
+  <li><b>NeRF 系方法的数字全部取自各自原论文</b>(论文 B.2 明确:<i>"For all baselines, except Splatfacto and Splatfacto-W, we compare the performance ... that were reported in their corresponding works"</i>),<b>只有 Splatfacto / Splatfacto-W / DeSplat 是本文用 gsplat 1.0.0 + nerfstudio 1.1.4 亲跑的</b>。这意味着 NeRF 那几行的训练配置与本文不完全一致,<b>严格说只能作参考</b>。</li>
+  <li><b>Table A5(Photo Tourism)那一列本轮完全没用</b>,因为它采用右半图评测协议(见 <a href="#s12">§12.4</a>),与 Table 2/3 不可混。Wild-GS 在 PT 上的 29.65 dB 是<b>该数据集专属 SOTA</b>,不代表它在 RobustNeRF 上也能赢。</li>
+  <li><b>SLS+UBP 的显存低于 vanilla,不代表它整体更省</b>——UBP 是剪枝,省的是显存,不省训练时间(23:02 vs 24:09,只快 4.6%)。</li>
+</ul>
+</div>
+
+<div class="callout tip">
+<b>本章一句话总结:</b>DeSplat <b>不是</b>精度上的 SOTA,它在 11 个场景上与 SLS 打平甚至小负;<b>它是一个「档位」上的突破</b>——第一次证明「干扰物可以有与场景同构、同渲染器、可单独取出的表示,且完全不需要外部预训练」。<b>它换来的是训练快 1.87×、显存低 22%、掩码可单独取出;付出的是户外真实光度变化场景的系统性掉点。</b>选不选它,取决于你的采集环境是不是「室内 / 人造 / 光照稳定」——这个判据比任何 SOTA 排名都实用。
+</div>
+
+</section>
+<!-- =================== 15 =================== -->
+<section class="section" id="s15">
+<h2><span class="num">15</span>落地适配性:什么条件下该用它,什么条件下别碰</h2>
+
+<div class="callout key">
+<b>这一章不重复论文的任何结论,只回答工程问题:</b>把 DeSplat 接到一条真实的采集-重建链路上,<b>需要改什么、会多花多少钱、在哪些输入上会静默失败</b>。资源数字全部来自 Table A7/A8/A9(<b>单卡 Tesla V100 实测</b>),代码细节来自 <a href="#s11">§11</a> 的源码核对。凡本笔记的推测都标了 <span class="uncertain">【推测】</span>。
+</div>
+
+<h3>15.1 资源账:三个必须提前算的数</h3>
+
+<div class="stat-row">
+  <div class="stat"><div class="v">93.50<span style="font-size:15px">MB</span></div><div class="l">显存(11 场景平均)<br>静态 72.49 + 干扰 21.01</div></div>
+  <div class="stat"><div class="v">12:56</div><div class="l">单场景训练时长<br>(V100,30k 迭代)</div></div>
+  <div class="stat"><div class="v">107.61</div><div class="l">渲染 FPS<br>(只渲静态分支)</div></div>
+  <div class="stat"><div class="v">+36<span style="font-size:15px">%</span></div><div class="l">显存相对 vanilla<br>(68.62 → 93.50)</div></div>
+</div>
+
+<div class="callout warn">
+<b>先说结论:93.50 MB 这个量级反算是自洽的,但它几乎肯定不是「完整显存占用」,而是「高斯张量本身的字节数」。</b>
+<p style="margin:8px 0 0"><b>自洽性检验:</b>vanilla Splatfacto 单高斯参数为 59 个 float(位置 3 / 缩放 3 / 四元数 4 / 不透明度 1 / SH DC 3 / SH rest 45)= 236 B。用 68.62 MB 反推约 <b>29 万个高斯</b>;DeSplat 静态分支 72.49 MB 反推约 <b>31 万个</b>,比 vanilla 多 4.0%。<b>11 个场景各 20–50 万高斯,对 30k 迭代的室内小场景完全合理</b>——所以这个数字不是"某种归一化量",它是真实的参数量级。<span class="uncertain">【推测】</span>依据 Table A7 未声明口径,以上按 59 float/高斯 反算。</p>
+<p style="margin:8px 0 0"><b>但它不可能是「PyTorch 进程的显存占用」:</b>Adam 优化器对每个参数张量额外持有 exp_avg + exp_avg_sq(2×)以及 fp32 主副本,加上梯度和前向激活,实际峰值通常是参数字节数的 <b>3–5 倍</b>。93.50 MB × 3 ≈ 280 MB,而真实跑一个 30 万高斯的 Splatfacto 在 1080p 下通常要 <b>2–4 GB</b>。<b>所以 Table A7 只统计了高斯张量,不含优化器状态、激活、CUDA 上下文与渲染缓冲。</b></p>
+<p style="margin:8px 0 0"><b>实践含义:93.50 MB 不能直接当显存预算用,但它的比例关系是可用的。</b>DeSplat 比 vanilla 多 36%(静态 +4.0%、干扰分支 +31.5%),SLS-mlp 多 75%,WildGaussians 多 246%。<b>把这个比例乘到你实测的 vanilla Splatfacto 峰值显存上,才是可用的估算</b>——注意干扰分支是「按 $N_{\text{train}}\times 1000$ 张量」额外常驻的,它的绝对占比在小数据集上低、在数百张图的数据集上会明显抬高。<span class="uncertain">【待核实】</span>论文只说 "Comparison of memory size (MB)",未说明是否含优化器状态。</p>
+</div>
+
+<h4>干扰分支的真实成本:按场景规模线性增长</h4>
+
+<p>这是本笔记认为落地时最容易踩的一个坑。<b>干扰高斯的数量是 $N_{\text{train}} \times 1000$——它随训练图数量线性增长,不随场景复杂度增长。</b></p>
+
+<div style="overflow-x:auto;margin:16px 0">
+<table style="min-width:900px">
+<thead><tr><th style="width:24%">场景(数据集)</th><th style="width:17%">Table A7 静态分支</th><th style="width:17%">Table A7 干扰分支</th><th style="width:15%">干扰/静态</th><th>读法</th></tr></thead>
+<tbody>
+<tr><td>Statue(RobustNeRF)</td><td>46.99 MB</td><td><b>16.82 MB</b></td><td>0.36</td><td>室内小物体,遮挡物为手持物件</td></tr>
+<tr><td>Android(RobustNeRF)</td><td>67.80 MB</td><td><b>18.15 MB</b></td><td>0.27</td><td>同量级</td></tr>
+<tr><td>Crab (1) / (2)(RobustNeRF)</td><td>35.89 / 39.40 MB</td><td><b>6.35 / 7.23 MB</b></td><td><b>0.18</b></td><td><b>最低两档</b>:干扰物「换位置」而非「加东西」,少数点即可覆盖</td></tr>
+<tr><td>BabyYoda(RobustNeRF)</td><td>38.75 MB</td><td>11.24 MB</td><td>0.29</td><td>手反复进出,覆盖面积中等</td></tr>
+<tr><td>Mountain(On-the-go)</td><td>118.27 MB</td><td><b>23.26 MB</b></td><td>0.20</td><td>户外,但干扰分支被天空/云占用(见 §14.2)</td></tr>
+<tr><td>Fountain(On-the-go)</td><td><b>163.73 MB</b></td><td><b>12.51 MB</b></td><td><b>0.08</b></td><td><b>最反常</b>:场景最大、干扰分支最小 → 大量初始点被 ADC 剪光</td></tr>
+<tr><td>Corner(On-the-go)</td><td>67.03 MB</td><td>21.03 MB</td><td>0.31</td><td>室内墙角,行人中等密度</td></tr>
+<tr><td>Patio(On-the-go)</td><td>55.69 MB</td><td><b>38.51 MB</b></td><td><b>0.69</b></td><td><b>干扰占比最高之一</b></td></tr>
+<tr><td>Spot(On-the-go)</td><td>61.28 MB</td><td><b>40.33 MB</b></td><td><b>0.66</b></td><td>行人最密(高遮挡档)</td></tr>
+<tr><td>Patio-High(On-the-go)</td><td>102.52 MB</td><td><b>35.65 MB</b></td><td>0.35</td><td>同 Patio 但场景更大,比例被摊薄</td></tr>
+<tr style="background:rgba(96,165,250,.06)"><td><b>11 场景平均</b></td><td><b>72.49 MB</b></td><td><b>21.01 MB</b></td><td>0.29</td><td>合计 <b>93.50 MB</b></td></tr>
+</tbody>
+</table>
+</div>
+<p class="note" style="margin-top:-6px">本表全部数字取自论文 Table A7 的 <code>DeSplat (static)</code> 与 <code>DeSplat (distractors)</code> 两行,<b>「干扰/静态」一列与「读法」一列为本笔记计算/总结,非论文内容</b>。注意 Table A7 的测量口径论文未定义,见上方 callout。</p>
+
+<div class="callout red">
+<b>注意 Fountain 这一行:静态分支 163.73 MB,干扰分支只有 12.51 MB——干扰比静态小一个量级。</b>
+<p style="margin:8px 0 0">这看似违反「$N \times 1000$」的线性关系,但结合 <a href="#s13">§13.4</a> 的 ADC 机制就说得通了:<b>干扰高斯虽然初始 1000/视角,但 ADC 会大幅剪枝</b>——Fountain 是水景,大部分画面没有真实遮挡物,干扰高斯进去后覆盖不住任何东西,被 <code>radii_dyn &lt; 0.01</code> 强剪或正则项压到零不透明度,最终存活的极少。</p>
+<p style="margin:8px 0 0">反过来,<b>Patio 的干扰分支 38.51 MB、Spot 40.33 MB 是 11 个场景里最高的两个</b>,而它们恰好是行人最多的场景。<b>这说明「干扰分支的实际占用」可以作为「画面里干扰物密度」的一个粗略代理指标</b>——这是一个论文没有指出、但在工程上很有用的观察:<b>训练完看干扰分支占了多少显存,就能估出这个场景有多脏。</b><span class="uncertain">【推测】</span>这个相关性尚需更多场景验证。</p>
+</div>
+
+<h4>训练时长:12:56 是 V100 上的数,换算到你的卡要打折</h4>
+
+<div style="overflow-x:auto;margin:16px 0">
+<table style="min-width:760px">
+<thead><tr><th>方法</th><th>平均时长</th><th>相对 vanilla</th><th>相对 DeSplat</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>Splatfacto</td><td>9:58</td><td>1.00×</td><td><b>0.77×</b></td><td>基线</td></tr>
+<tr class="best"><td><b>DeSplat</b></td><td><b>12:56</b></td><td><b>1.30×</b></td><td><b>1.00×</b></td><td>多出的 3 分钟 ≈ 干扰分支的前向/反向 + 逐视角 ADC</td></tr>
+<tr><td>Splatfacto-W</td><td>22:19</td><td>2.24×</td><td>1.73×</td><td>appearance + bg 两个 MLP</td></tr>
+<tr><td>SLS-mlp (+UBP)</td><td>23:02</td><td>2.31×</td><td>1.78×</td><td>含 SD 特征提取</td></tr>
+<tr><td>SLS-mlp</td><td>24:09</td><td>2.42×</td><td><b>1.87×</b></td><td>同上去掉 UBP 剪枝</td></tr>
+<tr class="fail"><td>WildGaussians</td><td><b>1:01:30</b></td><td><b>6.17×</b></td><td><b>4.76×</b></td><td>DINOv2 + per-image 优化</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout tip">
+<b>「多花 30% 训练时间换鲁棒性」在工程上是很便宜的交易,但要注意这 30% 里有多少是「与图像数量成正比」的。</b>
+<p style="margin:8px 0 0">干扰分支的每步开销 = $N \times 1000$ 个高斯的额外光栅化 + 反向传播。<b>vanilla 的每步开销 ≈ 静态高斯数 $M$;所以额外开销比例 ≈ $1000N / M$。</b>Statue 场景 $M$ 可能只有几十万,1000×100 ≈ 10 万,比例约 1/3;而大型室外场景 $M$ 上百万,同样图像数下图数 $N$ 更大——<b>两个因子同向增长,所以这个 30% 在不同规模下应该比较稳定。</b><span class="uncertain">【推测】</span>论文只给了 11 个场景的平均值,没有分场景报告训练时长(Table A8 有逐场景数据,但本笔记未逐项核算该比例)。</p>
+<p style="margin:8px 0 0"><b>真正会超预算的是 Photo Tourism 变体:</b>200k 迭代(默认的 6.7 倍)+ appearance MLP + 背景 MLP + test-time optimization。<b>按迭代比例粗估,PT 单场景训练时间约为 12:56 × 6.7 ≈ 86 分钟</b>,叠加上 MLP 开销可能更长。<b>如果你要做的是「几百张旅游照片的 in-the-wild 重建」,那就不该用 DeSplat 的 PT 变体——Wild-GS 在 PT 上是 29.65 dB,比 DeSplat-A 的 26.72 高 2.93 dB(见 §12.4)。</b></p>
+</div>
+
+<h3>15.2 三类场景的适配判据</h3>
+
+<div class="grid-3">
+  <div class="card">
+    <h4 style="color:#34d399">✅ 首选 DeSplat</h4>
+    <ul style="font-size:14px;margin:0;padding-left:18px">
+      <li><b>室内 / 建筑 / 展厅</b>:光照稳定,无天空</li>
+      <li><b>干扰物每帧都在变</b>:走动的人群、临时摆放的物件</li>
+      <li><b>算力受限</b>:单卡、不能跑 SD/DINOv2</li>
+      <li><b>需要掩码做下游</b>:要取出干扰区域做分析</li>
+      <li><b>无法筛选干净帧</b>:随手拍的视频</li>
+    </ul>
+    <p style="font-size:13px;color:var(--text-dim);margin:8px 0 0">证据:RobustNeRF 5 场景均值 31.04,胜 SLS 0.71 dB;训练快 1.87×。</p>
+  </div>
+  <div class="card">
+    <h4 style="color:#fbbf24">⚠️ 需先预处理</h4>
+    <ul style="font-size:14px;margin:0;padding-left:18px">
+      <li><b>户外带天空</b>:先做天空分割并屏蔽,否则云会被吃掉</li>
+      <li><b>水面 / 玻璃 / 镜面</b>:真实反光会被当干扰物</li>
+      <li><b>有驻留行人</b>:同位置长时间停留会被判成静态</li>
+      <li><b>树叶飘动</b>:同理,真实运动 vs 遮挡无法区分</li>
+    </ul>
+    <p style="font-size:13px;color:var(--text-dim);margin:8px 0 0">证据:On-the-go 6 场景均值 22.58,负 SLS 1.19 dB;Mountain −2.94、Fountain −2.54。</p>
+  </div>
+  <div class="card">
+    <h4 style="color:#f87171">❌ 不要用</h4>
+    <ul style="font-size:14px;margin:0;padding-left:18px">
+      <li><b>需要物体级分离</b>:它的干扰表示是逐视角的,跨帧不关联</li>
+      <li><b>需要干扰物的 3D 几何</b>:只有 RGB 颜色,无 SH、无跨视角一致几何</li>
+      <li><b>无位姿 / 少量图</b>:依赖 COLMAP,SfM 失败则整条链路不成立</li>
+      <li><b>动态场景重建</b>:它输出的是<b>静态</b>场景 + 一堆丢弃的干扰图元</li>
+    </ul>
+    <p style="font-size:13px;color:var(--text-dim);margin:8px 0 0">证据:见 <a href="#s14">§14.4</a> 结论三的三个缺口。</p>
+  </div>
+</div>
+
+<h3>15.3 接入成本:真正需要改的地方只有三处</h3>
+
+<p>好消息是 DeSplat 的工程侵入性很低——<b>它没有改光栅化器、没有改数据加载格式、没有引入新的模型框架</b>。要在自己的 nerfstudio 项目里用它,需要动的只有:</p>
+
+<div style="overflow-x:auto;margin:16px 0">
+<table style="min-width:880px">
+<thead><tr><th style="width:22%">接入点</th><th style="width:14%">改动量</th><th style="width:34%">具体做什么</th><th>踩坑点</th></tr></thead>
+<tbody>
+<tr>
+  <td><b>① 注册 method</b></td>
+  <td>1 行</td>
+  <td><code>pyproject.toml</code> 里把 entry point 指向自己的 <code>DeSplatModel</code></td>
+  <td><b>这个仓库的 entry point key 是 <code>test</code> 而不是 <code>desplat</code></b>(见 <a href="#s11">§11.2</a>),照抄会得到 <code>ns-train test</code> 这个怪命令</td>
+</tr>
+<tr>
+  <td><b>② 传 cam_idx</b></td>
+  <td>约 5 行</td>
+  <td>在 DataParser 里把「该图是第几张训练图」写进 <code>camera.metadata["cam_idx"]</code></td>
+  <td><b>这是唯一一个「不写就静默失效」的地方</b>——<code>get_outputs</code> 里靠它门控干扰分支(<code>desplat_model.py:1181</code>),缺了它整套机制退化成 vanilla 而不报错</td>
+</tr>
+<tr>
+  <td><b>③ 逐视角 optimizer</b></td>
+  <td>中等</td>
+  <td>干扰分支的参数组必须是<b>长度 $N$ 的 list</b>,每组一个独立 optimizer 状态</td>
+  <td><b>不能用全局 optimizer</b>(<code>desplat_model.py:777-806</code> 的 <code>dup_in_optim_dyn</code> 已做兼容);一旦用全局 optimizer,Adam 的动量会在不同视角间串味,干扰高斯学不出逐视角独立性</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout warn">
+<b>还有一个「不需要改但必须知道」的点:checkpoint 不能续训。</b>
+<p style="margin:8px 0 0">逐视角 optimizer 状态与 <code>cam_idx</code> 到参数组的映射是<b>强耦合</b>的。重新加载 checkpoint 后,如果训练图的顺序变了(换了数据集划分、多/少了几张图),<code>cam_idx</code> 索引就与参数组错位,<b>干扰高斯会张冠李戴——第 3 帧的高斯去解释第 50 帧的遮挡物</b>,结果比不训还差,而且不报错。<span class="uncertain">【待核实】</span>本笔记未实测该行为,但从 <code>get_gaussian_param_groups_dyn_dict</code>(<code>:965-980</code>)返回 list 的结构可以推断出这个耦合。</p>
+<p style="margin:8px 0 0"><b>实践建议:训练必须一次跑完;若要中断续训,必须保证训练图集合与顺序完全一致。</b>这条对长时任务(PT 变体 200k 迭代)尤其重要——而那恰恰是最容易中断的场景。</p>
+</div>
+
+<h3>15.4 与现有 pipeline 的拼接位置</h3>
+
+<p>结合本库其它笔记的经验,DeSplat 在一条完整重建链路里应该放在哪一步,其实相当明确:</p>
+
+<div class="mermaid">
+graph TD
+    A["<b>图像采集</b><br/>随手拍 / 视频抽帧<br/><i>含行人、杂物</i>"] --> B["<b>COLMAP 位姿估计</b><br/>SfM + 稀疏点云"]
+    B --> C{"<b>场景类型判断</b><br/>室内/建筑?"}
+    C -->|"是"| D["<b style='color:#60a5fa'>DeSplat 训练</b><br/>30k 迭代,12:56<br/><i>无需筛帧</i>"]
+    C -->|"否,户外有天空"| E["<b>先做天空/水面分割</b><br/>再用 DeSplat<br/><i>否则系统掉点</i>"]
+    E --> D
+    D --> F["<b>产出三样东西</b><br/>① 静态高斯(Gs)<br/>② 逐视角干扰高斯(Gd,n)<br/>③ αd 掩码"]
+    F --> G["<b>下游:干净静态场景</b><br/>新视角合成 / 测量<br/><i>107 FPS 实时</i>"]
+    F --> H["<b>下游:干扰物分析</b><br/>密度统计 / 时序变化<br/><i>不能做物体级追踪</i>"]
+    F --> I["<b>若需 4D / 人体</b><br/>应换动态重建方法<br/><i>DeSplat 输出静态</i>"]
+    style D fill:#1e3a5f,stroke:#60a5fa,stroke-width:2px,color:#e6edf3
+    style F fill:#1e3a2f,stroke:#34d399,stroke-width:2px,color:#e6edf3
+    style I fill:#3a1e1e,stroke:#f87171,stroke-dasharray: 5 5,color:#e6edf3
+</div>
+
+<div class="callout tip">
+<b>把这张图与库内相关笔记对照,可以看到两条互补的路线:</b>
+<ul style="margin:8px 0 0">
+  <li><b>DeSplat 解决「干扰」,不解决「动态」。</b>它输出的静态高斯是干净的,但<b>干扰物本身只是一堆逐视角图元,不构成任何时序或物体级信息</b>。如果你的目标是<b>重建画面里的行人</b>,应该去看 <a href="3D-20260318-AHOY.html">AHOY!</a>(遮挡下的可动画人体)、<a href="3D-20240718-Shape-of-Motion.html">Shape of Motion</a>(单视频 4D)这类工作;<b>但如果目标是「只要背景干净」,DeSplat 是最省事的一条路</b>——它不需要你做任何语义分割。</li>
+  <li><b>DeSplat 与 <a href="3D-20240601-BiLaRF.html">BiLaRF</a> 是天然互补的:</b>DeSplat 处理「空间局部的瞬态物」,BiLaRF 处理「全局的 ISP/光度差异」。<b>真实采集里这两种退化往往同时存在</b>(手机不同曝光 + 画面里有行人)。<b>先 BiLaRF 校正再 DeSplat 分离</b>是一个合理的组合,而且两者都不依赖外部预训练模型。<span class="uncertain">【推测】</span>该组合效果未经论文验证,但机制上互不冲突:一个改颜色映射,一个加一组图元。</li>
+  <li><b>与 <a href="3D-20260414-PDF-GS.html">PDF-GS</a> 是互斥选择而非叠加:</b>两者解决同一个问题但路线相反(表示 vs 迭代屏蔽)。<b>若你的瓶颈是训练时间 → DeSplat;若瓶颈是推理开销或需要语义判据 → PDF-GS。</b>同时上两者没有意义,它们的收益来自同一条路径。</li>
+</ul>
+</div>
+
+<h3>15.5 一个容易被忽略的适配红利:掩码可以直接接力</h3>
+
+<p>DeSplat 的 $\alpha_d$ 掩码虽然是逐视角的、没有定量指标(见 <a href="#s13">§13.5</a>),但<b>它在工程上有一个很实用的性质:它是「训练完之后免费得到的」</b>——不需要额外跑一遍分割网络,只需要把渲染时的 $\alpha_d$ 输出出来,阈值 0.5 即可(与 SLS 的评测口径一致,见 <a href="#s13">§13.2</a>)。</p>
+
+<div class="callout key">
+<b>这意味着它可以低成本地当作「脏帧/脏区域探测器」使用,哪怕你不打算用 DeSplat 做最终重建。</b>
+<p style="margin:8px 0 0"><b>典型用法:</b>先用 DeSplat 快速训一遍(只花 13 分钟),拿到全部训练视角的 $\alpha_d$ 掩码,统计每张图的掩码面积占比。<b>占比异常高的那几张,就是采集时被严重遮挡的帧</b>——可以把它们从数据集里剔掉,再用任意其它方法(包括不需要鲁棒的 vanilla 3DGS)重新训。</p>
+<p style="margin:8px 0 0"><b>这条路线的价值在于它完全不需要语义先验。</b>用 SAM / 检测器做同样的事,要先解决「检测什么类别」的问题(行人?车?还是狗?);而 DeSplat 的判据是「这张图与其它图不一致」,<b>任何你没预料到的干扰物都会被自动抓到</b>——包括那类「想不到要检测」的东西(临时告示牌、被风吹进来的塑料袋)。</p>
+<p style="margin:8px 0 0"><b>代价要讲清楚:</b>它会把天空、水面、反光也标成干扰(见 §14.2)。<b>所以这个用法只适用于「本来就没有这些元素」的室内/建筑场景。</b>在这个限定下,它是一个便宜好用的数据质检工具。</p>
+</div>
+
+</section>
+<!-- =================== 16 =================== -->
+<section class="section" id="s16">
+<h2><span class="num">16</span>可改进方向:九个带佐证的缺口</h2>
+
+<p class="note" style="margin-bottom:14px">本章不是泛泛的"未来工作",每一条都必须能落到<b>具体的行号、具体的表格数字或具体的失败图</b>。凡属本笔记的推断而非原文结论,一律标 <span class="uncertain">【推测】</span>。优先级依据:<b>高</b> = 影响方法能否落地或结论是否成立;<b>中</b> = 影响复现与调参成本;<b>低</b> = 学术完整性问题。</p>
+
+<h3>16.1 方法层面:四条,前两条最要紧</h3>
+
+<div class="grid-2">
+  <div class="card">
+    <h4>[高优先级] 干扰高斯与视角一一绑定,无法处理"跨视角的同一个干扰物"</h4>
+    <p style="font-size:14px;margin-bottom:8px"><b>问题:</b>$\mathcal{G}_{d,n}$ 的下标是训练视角 $n$,<b>每个视角一套独立参数,互不共享</b>(<code>desplat_model.py:777-806</code> 的 <code>gauss_params_dyn_dict</code> 是一个以 <code>str(camera_idx)</code> 为键的字典)。这意味着第 1 帧走过的行人与第 50 帧走过的同一行人,在模型里是<b>两组毫无关联的点</b>。</p>
+    <p style="font-size:14px;margin-bottom:8px"><b>后果:</b>作者在附录 C.3 自己承认了这个后果——<i>"occluders that remain in the same or similar positions across multiple frames are misclassified as static objects"</i>。<b>位置固定超过一定帧数的遮挡物(站着不动的保安、停着的车),会被静态分支吸收进去。</b></p>
+    <p style="font-size:14px;margin-bottom:0"><b>改进:</b>给 $\mathcal{G}_{d,n}$ 加一个<b>跨视角关联项</b>——最简单的做法是让每个干扰高斯带一个学习到的 ID embedding,加一个"同 ID 的高斯在任意两个视角下的投影应当一致"的对比损失。<b>代价是这会把方法从"逐视角独立优化"变成"跨视角联合优化",现有 parallel-friendly 的 optimizer 组织方式(见 <a href="#s11">§11.7</a>)要重写。</b></p>
+  </div>
+  <div class="card">
+    <h4>[高优先级] $\rho=0.02$ 的固定先验把方法锁死在"近距遮挡"假设上</h4>
+    <p style="font-size:14px;margin-bottom:8px"><b>问题:</b>所有干扰高斯都初始化在距相机 <b>0.02 的归一化深度</b>平面上(<code>desplat_model.py:76</code>,<code>distance: float = 0.02</code>)。<b>这是一个"遮挡物一定贴着镜头"的强假设。</b></p>
+    <p style="font-size:14px;margin-bottom:8px"><b>为什么当初成立:</b>Nerfstudio 会把场景归一化到单位球内,相机平均距离约 1.0,0.02 相当于"离镜头 2% 场景半径"。对<b>手持拍摄小物体</b>(RobustNeRF 全部是这种)这个假设完全成立——拍摄者拿着遮挡物凑近镜头。</p>
+    <p style="font-size:14px;margin-bottom:0"><b>哪里会失效:</b>On-the-go 这类<b>户外大场景 walk-through</b> 中,干扰物(远景的行人、几十米外的车)在归一化坐标里可能落在 0.3–0.8 的深度。<b>把它们强行初始化在 0.02 处,意味着要在 z 轴上"拉"很远才能覆盖真实位置</b>——而 z 轴梯度经过投影后会被严重压缩,收敛慢且容易卡在浅层。<span class="uncertain">【推测】</span>这可以部分解释 §14.2 里 On-the-go 上系统性落后 SLS 的现象。</p>
+  </div>
+</div>
+
+<div class="callout warn">
+<b>把上面两条合起来看,会发现它们其实是同一个根源的两种表现:</b>DeSplat 的干扰表示是<b>「逐视角 + 近距平面」</b>的双重简化,这套简化在论文选的三个数据集上恰好都成立(两个是手持小物体、一个是短距 walk-through),<b>所以论文的实验并不能暴露它的边界</b>。<b>任何想把它用到"大场景 + 远景干扰物 + 长时间采集"的人,会同时撞上这两堵墙。</b>
+<p style="margin:8px 0 0"><b>验证方法(建议读者自己做):</b>在 On-the-go 的 Mountain 上把 <code>--pipeline.model.distance</code> 从 0.02 扫到 0.05 / 0.1 / 0.2,看 PSNR 怎么变。<b>如果 0.1 明显更好,就证明"近距假设"是它在户外掉分的一个真实原因。</b>论文没做这个扫描(见 <a href="#s13">§13.5</a>)。</p>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h4>[中优先级] 逐视角模拟退火式的 reset 会周期性破坏已收敛的干扰掩码</h4>
+    <p style="font-size:14px;margin-bottom:8px"><b>问题:</b><code>refinement_after</code> 里有一段对不透明度的 reset 逻辑(<code>desplat_model.py:606-636</code>),会周期性把低不透明度的高斯"抬回来"。<b>这对静态分支是标准 3DGS 的良性操作(防止过早杀死有用点),但对干扰分支的后果不同:</b>干扰分支本来该被 $\lambda_d|\alpha_d|$ 压到 0,reset 会把一部分压下去的点重新激活。</p>
+    <p style="font-size:14px;margin-bottom:0"><b>后果:</b>训练曲线上的 $\alpha_d$ 会出现<b>周期性抖动</b>而不是单调下降。如果下游要用 $\alpha_d$ 当掩码(见 <a href="#s15">§15.5</a>),<b>最终一帧的掩码质量取决于"恰好停在 reset 周期的哪个相位"</b>。这是一个隐蔽的不可复现性来源。<span class="uncertain">【推测】</span>论文未讨论 reset 与掩码稳定性的关系。</p>
+  </div>
+  <div class="card">
+    <h4>[中优先级] 静态/干扰的划分没有"谁该让路"的仲裁机制</h4>
+    <p style="font-size:14px;margin-bottom:8px"><b>问题:</b>式 (5) 里 $\lambda_s|1-\alpha_s|$ 推着静态分支"必须有贡献",$\lambda_d|\alpha_d|$ 推着干扰分支"必须没贡献"。<b>当某个区域同时被两边认领时(比如那块云),胜负由两个权重的相对大小决定,而不是由任何几何/光度证据决定。</b></p>
+    <p style="font-size:14px;margin-bottom:0"><b>后果:</b>这就是附录 C.3 另一个失败案例的机制——<i>"the cloud in sky is not identical in every frame, leading some of the distractor Gaussians to explain the cloud and sky"</i>。<b>天空被干扰分支吃掉,静态分支在该区域留下空洞,新视角一换就露馅。</b>改进方向是加一个"跨视角一致性仲裁":同一个 3D 位置如果在多数视角都被判为干扰,才允许它进干扰分支。</p>
+  </div>
+</div>
+
+<h3>16.2 工程层面:三条,都直接影响能否复现</h3>
+
+<div class="callout red">
+<b id="s16-ckpt">⚠️ Checkpoint 不能用于续训 —— 这是最严重的一条,而且作者自己在 README 里承认了。</b>
+<p style="margin:8px 0 0"><b>证据链:</b>① <code>desplat_model.py:287-331</code> 的 <code>load_state_dict</code> <b>第一行就是 <code>self.step = 30000</code></b>(硬编码);② 它按 <code>newp = dict["gauss_params.means"].shape[0]</code> 重建整个 <code>gauss_params</code>(L304-311),<b>也就是说它把 checkpoint 当"最终产物"导入,而不是"训练状态"恢复</b>;③ 关键在于 <code>self.step</code> 被设为 30000 后,<code>refinement_after</code> 开头的 <code>assert step == self.step</code>(<code>L337</code>)以及所有以 <code>self.step &lt; ...</code> 为条件的门控(如 ADC 的 <code>stop_split_at</code>)<b>会全部跳到"训练已结束"的分支</b>。</p>
+<p style="margin:8px 0 0"><b>后果:</b><b>你在第 15k 步中断,想从 checkpoint 接着训到 30k —— 做不到。</b>载入后 <code>self.step</code> 已经是 30000,致密化、reset、剪枝全部关闭,再训 15k 步只是"在不增点的情况下微调颜色",结果与完整训练不可比。<b>README 的 Known Issues 指向 <code>nerfstudio/engine/trainer.py:467-468</code> 也是同一件事的表征。</b></p>
+<p style="margin:8px 0 0"><b>实践建议:</b>① 把单次训练跑到底(13 分钟,可以接受);② 如果要长时间调参,<b>别指望 <code>--load-checkpoint</code>,改用固定 seed + 完整重跑</b>;③ 若要真修,需把 <code>load_state_dict</code> 的 <code>self.step</code> 从常量改成从 state dict 里读(<b>但这需要先存 <code>self.step</code></b>,而当前 <code>get_metrics_dict</code>/<code>after_train</code> 都没有保存它)。</p>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h4>[中优先级] README 的 Photo Tourism 命令缺两个关键参数,照抄会得到错误结果</h4>
+    <p style="font-size:14px;margin-bottom:8px"><b>问题:</b>README 给的 PT 训练命令<b>没有 <code>--pipeline.model.enable_bg_model True</code>,也没有 <code>--pipeline.model.alpha_bg_loss_lambda 0.15</code></b>。而附录 B.3 明确写了 PT 变体的配置是 <code>$\lambda_s=0$、$\lambda_d=0.01$、$\lambda_{\text{bg}}=0.15$</code>,<b>背景模型是开着的</b>。</p>
+    <p style="font-size:14px;margin-bottom:0"><b>后果:</b>照 README 跑,得到的是<b>"没有背景模型、$\lambda_{\text{bg}}$ 用默认 0.01"</b>的版本,与 Table A5 里任何一列都不对应。<b>而 <code>enable_bg_model</code> 的默认值是 <code>False</code></b>(<code>desplat_model.py:84</code>),不加这个参数就是静默地关掉了整个附录 A.3 的贡献。</p>
+  </div>
+  <div class="card">
+    <h4>[中优先级] 三个背景模型的 scheduler <code>max_steps=100000</code> 与主训练 30k 不匹配</h4>
+    <p style="font-size:14px;margin-bottom:8px"><b>问题:</b><code>config.py</code> 里主训练相关的 4 个 optimizer 的 <code>max_steps</code> 都是 <b>30000</b>(L40、L71、L94),但三个 <code>field_background_*</code> 的 scheduler 写的是 <b>100000</b>(L108、L114、L120)。</p>
+    <p style="font-size:14px;margin-bottom:0"><b>后果:</b>背景模型的<b>学习率衰减只走完了 30%</b>。也就是说 PT 实验里背景 MLP 是在"还处于较高学习率"的状态下被截停的。<b>这不一定是错(可能作者就是想让它在高 lr 下多探索),但如果不匹配是疏忽,那 Table A5 的 DeSplat 两行都还有提升空间。</b><span class="uncertain">【待核实】</span>无法从代码判断是有意还是笔误。PT 训练 200k 迭代(<a href="#s12">§12.4</a>),则三者也只走到 2/5 —— <b>无论按 30k 还是 200k 算,100000 这个数都对不上。</b></p>
+  </div>
+</div>
+
+<div class="callout warn">
+<b>[中优先级] 逐视角 optimizer 的索引方式让 batch size 无法大于 1。</b>
+<p style="margin:8px 0 0"><code>get_gaussian_param_groups_dyn_dict</code>(<code>desplat_model.py:965-980</code>)返回的每个参数组是一个<b>长度为 $N$ 的 list</b>,list 的第 $i$ 项是第 $i$ 个视角的干扰张量。<b>这套结构要求"每次 optimizer.step 只能更新一个视角",所以整个训练是严格 <code>batch_size=1</code> 的</b>,没有批处理的可能。<b>好处是显存省、逻辑直观;代价是 30k 迭代 = 3 万次单图前向,训练时长无法靠加卡/加大 batch 摊薄。</b>13 分钟这个数字对单场景可以接受,但对"上千张图的大场景"会成为瓶颈。<span class="uncertain">【推测】</span>依据是代码结构,论文未讨论并行化。</p>
+</div>
+
+<h3>16.3 评估层面:两条,都关乎结论的适用范围</h3>
+
+<div class="grid-2">
+  <div class="card">
+    <h4>[高优先级] Photo Tourism 采用"右半图评测",与其他方法的数字不可直接比</h4>
+    <p style="font-size:14px;margin-bottom:8px"><b>问题:</b>PT 数据集没有 clean GT,所以 <code>get_average_half_image_metrics</code>(<code>pipeline.py:204-312</code>)<b>只用每张测试图的右半部分算指标</b>,左半部分用于 test-time optimization(见 <a href="#s12">§12.4</a>)。</p>
+    <p style="font-size:14px;margin-bottom:0"><b>后果:</b>这个协议下算出的 PSNR <b>系统性地高于全图评测</b>(行人通常从画面中间穿过,右半部分被污染的频率低于全图)。所以 Table A5 里 DeSplat 的 23.06 与 Wild-GS 的 24.45 <b>不一定代表 1.39 dB 的真实差距</b>——如果 Wild-GS 报的是全图数字,这个差距可能被低估或高估。<b>论文没有说明基线的 PT 数字来自哪里、用什么协议</b>。<span class="uncertain">【待核实】</span></p>
+  </div>
+  <div class="card">
+    <h4>[中优先级] 掩码完全没有定量评测,却把"显式分离"当核心卖点</h4>
+    <p style="font-size:14px;margin-bottom:8px"><b>问题:</b>Table 1 的三个判据之一是 "Explicit scene separation",但全文<b>没有任何 IoU / boundary F-score / 与 SLS 掩码的定量比较</b>,只有 Fig.A12 的定性对比与 Fig.10 的消融掩码(见 <a href="#s13">§13.2</a>)。</p>
+    <p style="font-size:14px;margin-bottom:0"><b>后果:</b>如果要把 $\alpha_d$ 接给下游(物体移除、场景编辑、数据质检),<b>没有任何依据判断它够不够用</b>。而 §13.2 的定性图里,DeSplat 的掩码明显有"整片覆盖"的倾向(把遮挡物和它周围的背景一起标上),<b>精度存疑</b>。这是本笔记认为最该由社区补的一个实验。</p>
+  </div>
+</div>
+
+<div class="callout warn">
+<b>另外两处口径缺失值得记录:</b>
+<ul style="margin:8px 0 0">
+  <li><b>Table A7 的"memory size (MB)"没有定义口径。</b>按 59 float/高斯 反算,93.50 MB 恰好对应约 40 万高斯,<b>所以它大概率是"高斯张量本身的字节数"</b>,不含 Adam 状态(约 2×)、梯度与激活。<b>真实峰值显存应在这个数的 3–5 倍量级。</b>见 <a href="#s15">§15.1</a> 的核算。<span class="uncertain">【推测】</span></li>
+  <li><b>训练时长 12:56 的硬件是 Tesla V100。</b>换到消费级卡(如 3090 / 4090)会因架构与显存带宽差异而不同,论文没有给换算依据。<b>3090 的 fp32 算力与 V100 相近但带宽更高,预计不会慢于 12:56</b>,但这只是推断。<span class="uncertain">【推测】</span></li>
+</ul>
+</div>
+
+<h3>16.4 优先级总览与"最关键的三点"</h3>
+
+<div style="overflow-x:auto;margin:16px 0">
+<table style="min-width:880px">
+<thead><tr><th style="width:6%">#</th><th style="width:30%">问题</th><th style="width:9%">层面</th><th style="width:9%">优先级</th><th style="width:24%">佐证</th><th>能带来什么</th></tr></thead>
+<tbody>
+<tr class="fail"><td>1</td><td><b>Checkpoint 不能续训</b></td><td>工程</td><td><b>高</b></td><td><code>desplat_model.py:289</code> 硬编码 <code>step=30000</code></td><td>修复后可用早停 + 分段训练,大幅降低调参成本</td></tr>
+<tr class="fail"><td>2</td><td><b>干扰表示"逐视角 + 近距平面"双重简化</b></td><td>方法</td><td><b>高</b></td><td>附录 C.3 自述;L76 <code>distance=0.02</code></td><td>解开后可覆盖大场景 / 远景干扰物,这是当前最硬的边界</td></tr>
+<tr class="fail"><td>3</td><td><b>掩码无定量评测</b></td><td>评估</td><td><b>高</b></td><td>全文无 IoU;Fig.A12 仅定性</td><td>补 IoU/BF-score 才能把"显式分离"这个卖点变成可用的工程能力</td></tr>
+<tr><td>4</td><td>PT 右半图评测协议不可比</td><td>评估</td><td>中</td><td><code>pipeline.py:204-312</code></td><td>统一下降 1.39 dB 的差距是否真实,直接影响"要不要为 PT 换方法"</td></tr>
+<tr><td>5</td><td>README PT 命令缺两参数</td><td>工程</td><td>中</td><td>B.3 配置 vs README 命令</td><td>照抄即可复现 Table A5 的 DeSplat 行</td></tr>
+<tr><td>6</td><td>reset 周期性破坏掩码稳定性</td><td>方法</td><td>中</td><td><code>desplat_model.py:606-636</code></td><td>关掉干扰分支的 reset 可能让掩码更干净、更可复现</td></tr>
+<tr><td>7</td><td>静态/干扰无仲裁机制</td><td>方法</td><td>中</td><td>附录 C.3 天空/云案例</td><td>修好后能救回 Mountain 那 −2.94 dB</td></tr>
+<tr><td>8</td><td>背景 scheduler <code>max_steps=100000</code> 不匹配</td><td>工程</td><td>中</td><td><code>config.py:108/114/120</code></td><td>若属笔误,PT 结果还有提升空间</td></tr>
+<tr><td>9</td><td>batch size 恒为 1,无法并行</td><td>工程</td><td>低</td><td><code>desplat_model.py:965-980</code></td><td>大场景(上千图)的训练时长瓶颈</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout key">
+<b>个人认为最关键的三点(按"修了收益最大"排序):</b>
+<ol style="margin:8px 0 0">
+  <li><b>把 <code>load_state_dict</code> 里的 <code>self.step = 30000</code> 去掉。</b>这是<b>一行代码</b>的改动,却是所有想在这个方法上做二次实验的人的第一道门槛。改法:在 <code>after_train</code> 里把 <code>self.step</code> 存进 state dict,<code>load</code> 时读回来;或者干脆加一个 <code>--load-checkpoint-step</code> 参数。<b>收益/成本比是本章最高的一条。</b></li>
+  <li><b>做一次 <code>distance</code>($\rho$)的扫描。</b>这是唯一一个能直接判定"DeSplat 到底是不是只能在近距场景用"的实验。成本极低(改一个 CLI 参数,跑 4 组),<b>却能决定这个方法的适用边界宣传是否站得住</b>。</li>
+  <li><b>补掩码的定量评测。</b>不需要新方法,只需要在现有数据集上人工标 20 张图的遮挡物 mask(或用 SAM 半自动生成再人工修),算 IoU 与 boundary F-score。<b>这一步做出来,DeSplat 才真正从"一个新视角合成方法"变成"一个可用的分割工具"</b>——而后者才是它能进下游 pipeline 的理由。</li>
+</ol>
+</div>
+
+</section>
+<!-- =================== 17 =================== -->
+<section class="section" id="s17">
+<h2><span class="num">17</span>总结与演进定位</h2>
+
+<h3>17.1 一句话说清这篇论文做了什么</h3>
+
+<div class="callout key">
+<b>DeSplat 把「背景 + 干扰物」这个原本混合在一组高斯里、靠损失权重去拉扯的问题,拆成了两组物理上独立的高斯——一组全局静态、一组逐视角——然后用一次吸收式 alpha 合成把它们的渲染结果按正确的前后关系拼回去,并且给这两组各自配了「该有的贡献」和「不该有的贡献」两个方向相反的 alpha 正则。</b>
+<p style="margin:8px 0 0"><b>它没有发明新的光栅化器、没有引入任何预训练模型、没有改 3DGS 的渲染方程。</b>全部改动落在三处:① 合成公式(式 4,一次 <code>c_d + (1-α_d)c_s</code>);② 干扰分支的初始化(式 2 附近,$\rho=0.02$ 的相机前平面);③ ADC 的触发条件从「全局每 $T$ 步」改成「每张图被看过 $S$ 次」(<a href="#s6">§6</a>)。<b>这三处加起来不到 100 行有效代码,但它把方法从"第 2 级:屏蔽"推到了"第 3 级:重建"。</b></p>
+</div>
+
+<h3>17.2 全篇结论汇总:七条,含三条负面</h3>
+
+<div style="overflow-x:auto;margin:16px 0">
+<table style="min-width:900px">
+<thead><tr><th style="width:5%">#</th><th style="width:26%">结论</th><th style="width:8%">性质</th><th style="width:30%">关键证据</th><th>本笔记的判读</th></tr></thead>
+<tbody>
+<tr class="best"><td>1</td><td><b>分解式 alpha 合成是对的,而且 ADC 是它不可或缺的配套</b></td><td>正面</td><td>Table 4:关掉 ADC 从 23.40 → 21.37 dB(<b>−2.03</b>),比"什么都不加"的 22.75 还低</td><td>这是全篇最硬的因果链:<b>光有分支表示不行,分支内必须有致密化</b>。见 <a href="#s13">§13.1</a></td></tr>
+<tr class="best"><td>2</td><td><b>在 RobustNeRF 五场景上确实领先最强基线</b></td><td>正面</td><td>本笔记手算均值 31.04 vs SLS-mlp 30.33(<b>+0.71 dB</b>),5 场 <b>4 胜 1 负</b>(唯一输的是 Android,−0.35)</td><td>论文正文没给均值,这个数是本笔记算的。见 <a href="#s12">§12.1</a></td></tr>
+<tr class="best"><td>3</td><td><b>渲染速度没有被牺牲,反而更快</b></td><td>正面</td><td>Table A9 修正 phantom 后:<b>107.61 vs 94.10 FPS,快约 14.4%</b></td><td>推理只渲静态分支,干扰分支不参与——这是方法结构决定的红利。见 <a href="#s13">§13.4</a></td></tr>
+<tr class="fail"><td>4</td><td><b>但在 On-the-go 六场景上系统性落后</b></td><td><b>负面</b></td><td>本笔记手算 22.58 vs SLS-mlp 23.77(<b>−1.19 dB</b>),6 场 1 胜 5 负</td><td>唯一赢的是 Spot(+0.31)。户外真实光度变化 + 远景干扰物是两个原因。见 <a href="#s14">§14.2</a></td></tr>
+<tr class="fail"><td>5</td><td><b>两个数据集合并后是负的</b></td><td><b>负面</b></td><td>11 场景合并 26.42 vs SLS-mlp 26.75(<b>−0.33 dB</b>),逐场景 5 胜 6 负</td><td><b>这条必须和结论 2 一起看,否则会得到"DeSplat 优于 SLS"的错误印象。</b></td></tr>
+<tr class="fail"><td>6</td><td><b>PT 上的两个变体都明显输给 Wild-GS</b></td><td><b>负面</b></td><td>DeSplat-A 24.02 / DeSplat 22.83 vs Wild-GS 26.36(<b>差 1.53–2.34 dB</b>)</td><td>论文把它放附录是对的。<b>PT 是 Wild-GS 的主场,DeSplat 只是"顺手接了个 appearance embedding"。</b>见 <a href="#s12">§12.4</a></td></tr>
+<tr><td>7</td><td>方法边界被作者自己写清楚了</td><td>中立</td><td>Limitations 四条 + 附录 C.3 两个失败案例</td><td><b>这一点值得肯定</b>:户外天空/云、静止遮挡物、低对比遮挡物、边界不清,四条都是真实边界而非套话。见 <a href="#s16">§16.1</a></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout warn">
+<b>怎么读这张表:</b>七条里三条是负面,总分看起来并不亮眼。<b>但如果只看到"输 0.33 dB"就否掉它,会错过这篇论文真正的贡献。</b>它的贡献不在 PSNR 上——<b>在于"干扰物第一次成了一个可与场景同构、同渲染器、可单独取出的表示"</b>。这个性质带来的下游能力(掩码、物体移除、数据质检,见 <a href="#s15">§15.5</a>)是 SLS 那类"把梯度乘 0"的方法<b>结构上给不了</b>的。
+<p style="margin:8px 0 0"><b>判断该不该用,只有一个问题:你需要的是"干净的渲染图",还是"分离出来的干扰物本身"。</b>前者选 SLS(更快更准);后者只有 DeSplat 这一档可选。</p>
+</div>
+
+<h3>17.3 演进定位:三个台阶,DeSplat 在第二级</h3>
+
+<div class="mermaid">
+flowchart LR
+    L0["<b>2020–2023</b><br/>第 0 级:不管<br/><i>vanilla NeRF / 3DGS</i><br/>干扰物被平均进静态场"]
+    L1["<b>2023</b><br/>第 1 级:降权<br/><i>RobustNeRF / NeRF-HuGS</i><br/>残差大就少信它"]
+    L2["<b>2024</b><br/>第 2 级:屏蔽<br/><i>SLS / WG / GS-W / Wild-GS</i><br/>判出像素,梯度归零"]
+    L3["<b>2024-11</b><br/>第 3 级:重建<br/><b style='color:#60a5fa'>DeSplat</b><br/>干扰物有专属表示"]
+    L4["<b>2025–</b><br/>第 4 级:可用<br/><i>(尚无人做到)</i><br/>物体级·跨视角·可编辑"]
+    L0 --> L1 --> L2 --> L3 --> L4
+    style L0 fill:#222a36,stroke:#555,color:#aab
+    style L1 fill:#222a36,stroke:#777,color:#ccd
+    style L2 fill:#1a2029,stroke:#a78bfa,color:#e6edf3
+    style L3 fill:#1e3a5f,stroke:#60a5fa,stroke-width:3px,color:#e6edf3
+    style L4 fill:#3a1e1e,stroke:#f87171,stroke-dasharray:5 5,color:#e6edf3
+</div>
+
+<div class="grid-3">
+  <div class="card">
+    <h4>它继承了谁</h4>
+    <p style="font-size:14px;margin-bottom:0">结构上继承 <b>Splatfacto</b>(Nerfstudio 的 3DGS 实现,连 <code>refinement_after</code> 都是改写的);<b>ADC</b> 继承 3DGS 原论文的 densify/prune 一套;<b>appearance embedding</b> 继承 WildGaussians(附录 A.2);<b>背景 SH 场</b>继承 Splatfacto-W(附录 A.3)。<b>没有一项全新模块。</b></p>
+  </div>
+  <div class="card">
+    <h4>它启发了谁</h4>
+    <p style="font-size:14px;margin-bottom:0"><b>"把不想要的东西做成一个独立表示,让它自己吃掉残差"这个思路正在扩散。</b>库内的 <a href="3D-20260414-PDF-GS.html">PDF-GS</a> 走了同级的另一条岔路(不新增表示,而是迭代屏蔽),<a href="3D-20261105-QuerySplat.html">QuerySplat</a> 把"解耦"用在几何/外观维度上。<b>三者共享同一个哲学:用两组参数分担本应一组承担的方差。</b><span class="uncertain">【推测】</span>尚无直接引用证据表明后者受 DeSplat 影响。</p>
+  </div>
+  <div class="card">
+    <h4>它留下的空白</h4>
+    <p style="font-size:14px;margin-bottom:0"><b>三个,每一个都是明确的下一步:</b>① 跨视角关联(把逐视角的干扰高斯连成"物体");② 边界精度(作者自认 <i>"struggle to define clear boundaries"</i>);③ 掩码的定量基准(至今没有)。<b>第 3 条最容易被做出来,也最有用。</b>见 <a href="#s16">§16.4</a>。</p>
+  </div>
+</div>
+
+<h3>17.4 如果你只记一件事</h3>
+
+<div class="callout tip">
+<b>记住这个结构,而不是这些数字:</b>
+<p style="margin:8px 0 0">$$\mathbf{c}_{\text{comp}}=\mathbf{c}_{d}+(1-\alpha_{d})\mathbf{c}_{s}$$</p>
+<p style="margin:0">这一个式子把"两个独立的场景"合成成"一张图",<b>而它的正确性不依赖于 $\mathcal{G}_d$ 表示的是人、是车、还是飘过的塑料袋</b>。这就是为什么 DeSplat 不需要语义先验。<b>代价也全在这里:因为不知道那是什么,所以它无法跨视角保持一致;因为不跨视角一致,所以静止的遮挡物会被误判成场景。</b>一个式子同时给出了它的能力和它的边界。</p>
+<p style="margin:8px 0 0">至于那些数字——31.04、22.58、107.61、93.50 MB——<b>它们只在"你恰好和论文用同一个数据集"时才有意义。</b>换到你的采集环境里,<b>结构会保持,数字会全变。</b></p>
+</div>
+
+</section>
+<!-- =================== 18 =================== -->
+<section class="section" id="s18">
+<h2><span class="num">18</span>👥 研究团队与 🔗 资源链接</h2>
+
+<h3>18.1 作者与分工线索</h3>
+
+<div style="overflow-x:auto;margin:16px 0">
+<table style="min-width:820px">
+<thead><tr><th style="width:20%">作者</th><th style="width:14%">机构</th><th style="width:26%">致谢里的资助来源</th><th>从代码与论文能看出的角色</th></tr></thead>
+<tbody>
+<tr><td><b>Yihao Wang</b></td><td>① TUM</td><td>—(未见单独致谢)</td><td>一作。<b>arXiv 提交人是本人</b>(abs 页 "From: Yihao Wang"),第一作者单位是慕尼黑工大。<span class="uncertain">【推测】</span>代码主力</td></tr>
+<tr><td><b>Marcus Klasson</b></td><td>② Aalto</td><td>Finnish Center for AI(FCAI)</td><td>与 Matias 共享 FCAI 资助,通常意味着同组博士生</td></tr>
+<tr><td><b>Matias Turkulainen</b></td><td>② Aalto</td><td>Finnish Center for AI(FCAI)</td><td>Splatfacto-W / Nerfstudio 生态的活跃贡献者<span class="uncertain">【推测】</span>附录 A.3 的背景模型最可能出自其手</td></tr>
+<tr><td><b>Shuzhe Wang</b></td><td>③ Oulu</td><td>—</td><td>奥卢大学,此前有 3DGS 相关发表</td></tr>
+<tr><td><b>Juho Kannala</b></td><td>② Aalto</td><td>Research Council of Finland(352788 / 353138 / 362407)</td><td>通讯级别的资深作者(Aalto 教授)</td></tr>
+<tr><td><b>Arno Solin</b></td><td>② Aalto</td><td>Research Council of Finland(339730 / 362408)</td><td>通讯级别的资深作者(<b>致谢里缩写 "AS" 排在首位</b>)</td></tr>
+</tbody>
+</table>
+</div>
+
+<p class="note" style="margin-top:-6px">资助信息全部照抄论文 Acknowledgements 章节(merged 文本 L952-957),<b>没有一处是推断</b>。"角色"一列除了一作与两位资深作者可确认外,其余均为 <span class="uncertain">【推测】</span>。</p>
+
+<div class="callout tip">
+<b>机构构成值得记一笔:</b>这是一篇<b>芬兰主导 + 德国一作</b>的合作(TUM × Aalto × Oulu)。<b>算力来自 CSC – IT Center for Science(芬兰国家级超算)与 Aalto Science-IT</b>——这也解释了为什么论文能报出 Tesla V100 上的实测数据。
+<p style="margin:8px 0 0"><b>对读者的实际含义:</b>Aalto 组(<code>AaltoML</code>)是 Nerfstudio 生态的重要贡献方,他们放出的代码<b>质量与可维护性明显高于平均水平</b>——插件化、继承清晰、<code>README</code> 有 Known Issues 段。§11 通读 3,124 行源码时,没有发现明显的死代码或半成品分支(<b>唯一的例外是 <code>desplat_model.py:155-161</code> 那段被绕过的 <code>embeddings</code> 计算</b>,见 <a href="#s11">§11.4</a>)。</p>
+</div>
+
+<h3>18.2 资源链接</h3>
+
+<div class="grid-2">
+  <div class="card">
+    <h4>📄 论文</h4>
+    <p style="font-size:14px;margin-bottom:6px"><a href="https://arxiv.org/abs/2411.19756" target="_blank">arXiv:2411.19756 (abs)</a></p>
+    <p style="font-size:14px;margin-bottom:6px"><a href="https://arxiv.org/html/2411.19756v2" target="_blank">arXiv HTML 全文 (v2)</a> ← 本笔记的主要来源</p>
+    <p style="font-size:14px;margin-bottom:0"><a href="https://arxiv.org/pdf/2411.19756v2" target="_blank">PDF (v2)</a></p>
+  </div>
+  <div class="card">
+    <h4>💻 代码与项目页</h4>
+    <p style="font-size:14px;margin-bottom:6px"><a href="https://github.com/AaltoML/desplat" target="_blank">GitHub: AaltoML/desplat</a>(MIT 许可)</p>
+    <p style="font-size:14px;margin-bottom:6px"><a href="https://aaltoml.github.io/desplat/" target="_blank">项目主页</a></p>
+    <p style="font-size:14px;margin-bottom:0">克隆体积很小,<b>13 个 Python 文件 / 3,124 行</b>;历史只有一个 commit <code>360c381</code>,分支只有 <code>main</code>。<b>意味着没有开发历史可查,所有设计意图只能从代码本体读。</b></p>
+  </div>
+</div>
+
+<div class="callout warn">
+<b>版本与会议信息的核实记录(按库规范必须写清):</b>
+<ul style="margin:8px 0 0">
+  <li><b>arXiv 版本:</b>v1 = 2024-11-29 15:00:38 UTC(48,357 KB);<b>v2 = 2025-03-26 15:13:24 UTC(39,802 KB)</b>。v2 体积反而变小,<b>大概率是图片压缩或去掉了补充材料</b>。<span class="uncertain">【推测】</span>本笔记全部内容以 v2 为准。</li>
+  <li><b>abs 页 <code>comments</code> 字段为空</b> —— 按库规范<b>不加会议 badge</b>。</li>
+  <li><b>但项目主页与 GitHub README 均标注 "CVPR 2025"</b>,且 CVF Open Access 已有正式页(<code>pages={722-732}</code>)。<b>会议信息与 abs 页不一致,标 <span class="uncertain">【待核实】</span></b>(2026-11-30 查证)。这与库内 <a href="3D-20260414-PDF-GS.html">PDF-GS</a> 笔记遇到的情况相反——那边是 abs 明确、项目页缺失。</li>
+</ul>
+</div>
+
+<h3>18.3 复现路径(最短可用版本)</h3>
+
+<div class="callout key">
+<b>如果要在自己的机器上跑通,只需要四条命令。</b>完整清单与每条的源码依据见 <a href="#s11">§11.9</a>,这里给压缩版:
+<ol style="margin:8px 0 0">
+  <li><b>装环境:</b><code>python 3.10</code> + <code>cuda 11.8</code> + <code>nerfstudio&gt;=1.1.3</code> + <code>gsplat==1.0.0</code> + <code>numpy==1.24.4</code> + <code>tyro==0.8.12</code>。<b><code>gsplat</code> 版本必须严格锁 1.0.0</b>,新版 API 已变。</li>
+  <li><b>装插件:</b>仓库根目录 <code>pip install -e .</code> 后,<b>注意入口点是 <code>test</code> 而不是 <code>desplat</code></b>(<code>pyproject.toml</code> 的 key 写法),所以 <code>ns-train desplat</code> 能识别,但 <code>ns-eval</code> 之类走的是另一套注册路径。<b>这是本笔记认为最容易卡住的一步。</b></li>
+  <li><b>准备数据:</b>按目标数据集选 dataparser(<code>robustnerf</code> / <code>onthego</code> / <code>phototourism</code>)。<b>注意 On-the-go 的降采样是写死的</b>(<code>patio</code>/<code>arcdetriomphe</code> 用 ×4,其余 ×8,见 <code>onthego_dataparser.py:59-65</code>),<b>不给你改分辨率的接口</b>。</li>
+  <li><b>训练:</b><code>ns-train desplat --data &lt;路径&gt; --pipeline.model.distance 0.02</code>。<b>PT 数据集必须额外加 <code>--pipeline.model.enable_bg_model True --pipeline.model.alpha_bg_loss_lambda 0.15</code></b>——README 的命令缺了这两个,照抄会得到错误结果(<a href="#s16">§16.2</a>)。</li>
+</ol>
+</div>
+
+<div class="callout red">
+<b>⚠️ 三条必须提前知道的坑(全部有源码佐证):</b>
+<ul style="margin:8px 0 0">
+  <li><b>Checkpoint 不能续训。</b><code>desplat_model.py:289</code> 把 <code>self.step</code> 硬设为 30000,载入后致密化/剪枝全部关闭。<b>中断就得重跑。</b>详见 <a href="#s16">§16.2</a>。</li>
+  <li><b>训练是严格 <code>batch_size=1</code>。</b>逐视角 optimizer 的组织方式(<code>desplat_model.py:965-980</code>)决定了无法批处理,<b>加卡不会加速,只能加场景并行。</b></li>
+  <li><b>掩码没有现成导出脚本。</b>$\alpha_d$ 是渲染中间量,<b>需要自己改 <code>get_outputs</code> 把它加进返回字典</b>(<code>desplat_model.py:1004-1239</code>),否则拿不到。</li>
+</ul>
+</div>
+
+</section>
+
+</div>
+
+<div class="footer">
+  📝 阅读笔记 · 生成于 2026-11-30 · 领域: 3D 重建 / 3DGS 鲁棒性 / Novel View Synthesis · arXiv:2411.19756 (v2) · 项目页与 README 标注 CVPR 2025(abs comments 为空,未加 badge)<br>
+  本笔记全部数字可回原文核对;凡本笔记自行计算的均值均标「本笔记手算」;凡推断均标 <span class="uncertain">【推测】</span> / <span class="uncertain">【待核实】</span>。
+</div>
+
+<script>mermaid.initialize({startOnLoad:true, theme:'dark', flowchart:{curve:'basis', useMaxWidth:true}});</script>
+</body>
+</html>

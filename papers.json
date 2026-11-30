@@ -6004,6 +6004,71 @@
         "s17",
         "s18"
       ]
+    },
+    {
+      "title": "DeSplat: 把 3DGS 拆成「全局静态 + 逐视角干扰」两套高斯,免语义先验滤掉遮挡物",
+      "meta": [
+        "📄 arXiv: 2411.19756 (v2)",
+        "📅 2024-11-29 (v1) / 2025-03-26 (v2)",
+        "🏢 慕尼黑工业大学 (TUM) · 阿尔托大学 (Aalto) · 奥卢大学 (Oulu)",
+        "⚠️ abs comments 为空;项目页与 README 标注 CVPR 2025【待核实】",
+        "✅ 开源 (MIT)"
+      ],
+      "tags": [
+        "3DGS Robustness",
+        "Distractor Decomposition",
+        "Per-view Gaussians",
+        "Per-view Densification",
+        "Nerfstudio Plugin",
+        "Distractor-free NVS"
+      ],
+      "summary": "把干扰物从「损失里的一个权重」变成「场景里的一组图元」:全局静态高斯 <strong>G_s</strong> 与逐视角干扰高斯 <strong>G_d,n</strong> 各自渲染后用吸收式 alpha 合成 <strong>c_comp = c_d + (1-α_d)·c_s</strong> 拼回,配 λ_s|1-α_s| 与 λ_d|α_d| 两个方向相反的正则;ADC 触发从「全局每 T 步」改成「每张图被看过 S=10 次」。无需任何预训练模型,推理只渲静态分支。RobustNeRF 五场景均值 31.04 领先 SLS-mlp 0.71 dB(4 胜 1 负),但 On-the-go 六场景落后 1.19 dB、11 场景合并后小负 0.33 dB;显存比 vanilla 多 36%、训练 12:56(V100)、渲染 107.61 FPS。源码级核查发现:checkpoint 不能续训(desplat_model.py:289 硬编码 step=30000)、README 的 PT 命令缺 enable_bg_model 与 α_bg=0.15、背景 scheduler max_steps=100000 与主训练不匹配;并纠正了论文附录 Table A9 被 LaTeX phantom 占位符污染的 FPS 均值(实为 94.01 而非 194.01,故 DeSplat 实际更快 14.4%)。",
+      "links": [
+        {
+          "href": "3D-20241129-DeSplat.html",
+          "text": "📖 阅读笔记"
+        },
+        {
+          "href": "https://arxiv.org/abs/2411.19756",
+          "text": "📄 arXiv"
+        },
+        {
+          "href": "https://github.com/AaltoML/desplat",
+          "text": "💻 GitHub"
+        },
+        {
+          "href": "https://aaltoml.github.io/desplat/",
+          "text": "🌐 项目主页"
+        }
+      ],
+      "file": "3D-20241129-DeSplat.html",
+      "section": "3d",
+      "kind": "note",
+      "depth": "deep",
+      "topics": [
+        "鲁棒性与干扰过滤",
+        "质量速度权衡与实时"
+      ],
+      "anchors": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8",
+        "s9",
+        "s10",
+        "s11",
+        "s12",
+        "s13",
+        "s14",
+        "s15",
+        "s16",
+        "s17",
+        "s18"
+      ]
     }
   ]
 }
