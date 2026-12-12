@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LoopMap:循环前馈 Transformer 让 VGGT-Ω 变成隐式 SfM 优化器,23 数据集平均击败 COLMAP/GLOMAP 与全部前馈 baseline</title>
+<script>MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}}</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+:root{
+  --bg:#0f1419; --panel:#1a2029; --panel2:#222a36; --accent:#60a5fa; --accent2:#a78bfa;
+  --green:#34d399; --orange:#fb923c; --red:#f87171; --yellow:#fbbf24; --code-bg:#0d1117;
+  --text:#e6edf3; --text-dim:#9aa4b2; --border:#2d3748; --tag-bg:#252f3d;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;line-height:1.7;font-size:16px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px 80px}
+.hero{background:linear-gradient(135deg,#1e3a5f 0%,#2d1b4e 50%,#1a2029 100%);border-bottom:3px solid var(--accent);padding:56px 0 44px;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 85% 15%,rgba(96,165,250,.18),transparent 55%),radial-gradient(circle at 10% 90%,rgba(167,139,250,.14),transparent 50%)}
+.hero .inner{max-width:1080px;margin:0 auto;padding:0 24px;position:relative;z-index:1}
+.badge{display:inline-block;background:rgba(96,165,250,.15);color:var(--accent);border:1px solid rgba(96,165,250,.4);padding:5px 14px;border-radius:20px;font-size:13px;font-weight:600;margin-bottom:18px}
+h1{font-size:30px;font-weight:800;letter-spacing:-.5px;margin-bottom:10px;line-height:1.25}
+.subtitle{color:var(--text-dim);font-size:17px;margin-bottom:20px}
+.authors{color:#c2cad6;font-size:14px;margin-bottom:8px}
+.org{color:var(--accent);font-size:14px;margin-bottom:22px}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+.links a{display:inline-block;background:var(--panel);color:var(--text);border:1px solid var(--border);padding:7px 15px;border-radius:8px;font-size:14px;text-decoration:none;transition:.2s}
+.links a:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-1px)}
+.toc{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px 28px;margin:28px 0}
+.toc h3{font-size:14px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px}
+.toc ol{columns:2;column-gap:40px;padding-left:20px}
+.toc li{margin-bottom:5px;break-inside:avoid}
+.toc a{color:#a9b4c0;text-decoration:none;font-size:14.5px}
+.toc a:hover{color:var(--accent)}
+.section{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:30px 32px;margin:24px 0}
+.section h2{font-size:22px;font-weight:700;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+.num{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#0f1419;border-radius:8px;font-size:15px;font-weight:800;flex-shrink:0}
+.section h3{font-size:17px;font-weight:600;color:#d4dbe6;margin:22px 0 12px;padding-left:12px;border-left:3px solid var(--accent)}
+.section h4{font-size:15px;font-weight:600;color:var(--accent2);margin:16px 0 8px}
+p{margin-bottom:12px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin:18px 0}
+.card{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:18px}
+.card h4{margin-top:0}
+.callout{background:var(--panel2);border-left:4px solid var(--accent);border-radius:8px;padding:14px 18px;margin:16px 0}
+.callout.key{border-left-color:var(--accent)}
+.callout.warn{border-left-color:var(--orange)}
+.callout.tip{border-left-color:var(--green)}
+.callout.red{border-left-color:var(--red)}
+.callout b{color:var(--accent)}
+.callout.warn b{color:var(--orange)}
+.callout.tip b{color:var(--green)}
+.callout.red b{color:var(--red)}
+.equation{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px 20px;margin:14px 0;overflow-x:auto;position:relative}
+.equation .tag{float:right;color:var(--text-dim);font-size:13px;margin-top:4px}
+.stat-row{display:flex;gap:14px;margin:18px 0;flex-wrap:wrap}
+.stat{flex:1;min-width:120px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:16px;text-align:center}
+.stat .v{font-size:26px;font-weight:800;color:var(--accent)}
+.stat .l{font-size:12.5px;color:var(--text-dim);margin-top:3px}
+.tag-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.tag{background:var(--tag-bg);border:1px solid var(--border);color:#b8c2d0;padding:3px 10px;border-radius:14px;font-size:12.5px}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+th{background:var(--panel2);color:#cfd6e0;text-align:left;padding:9px 11px;border-bottom:2px solid var(--border);font-weight:600}
+td{padding:8px 11px;border-bottom:1px solid var(--border);color:#c2cad6}
+tr.best{background:rgba(52,211,153,.10);font-weight:600}
+tr.best td{color:#a7f3d0}
+tr.fail{background:rgba(248,113,113,.08)}
+tr.fail td{color:#fca5a5}
+.mermaid{background:#f8fafc;border-radius:10px;padding:20px;margin:16px 0;text-align:center}
+.figure{margin:18px 0;text-align:center}
+.figure img{max-width:100%;border-radius:10px;border:1px solid var(--border)}
+.figure .caption{font-size:13px;color:var(--text-dim);margin-top:8px;text-align:left;background:var(--panel2);padding:10px 14px;border-radius:8px;border-left:3px solid var(--accent)}
+code{background:var(--code-bg);color:#c9d1d9;padding:1.5px 6px;border-radius:4px;font-family:'SF Mono',Consolas,monospace;font-size:13px}
+pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:14px;overflow-x:auto;font-size:13px;line-height:1.5}
+pre code{background:none;padding:0}
+ul,ol{padding-left:22px;margin-bottom:12px}
+li{margin-bottom:6px}
+.refs{font-size:13px;color:var(--text-dim)}
+.refs a{color:var(--accent);text-decoration:none}
+.refs a:hover{text-decoration:underline}
+.footer{text-align:center;color:var(--text-dim);font-size:13px;padding:40px 0 0;border-top:1px solid var(--border);margin-top:40px}
+.note{font-size:13.5px;color:var(--text-dim);background:var(--code-bg);border-radius:8px;padding:12px 16px;margin:12px 0;border-left:3px solid var(--accent2)}
+.uncertain{display:inline-block;background:rgba(251,191,36,.12);border-left:3px solid var(--yellow);color:#fcd34d;padding:2px 8px;border-radius:4px;font-size:13.5px}
+.hdiag{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap;margin:16px 0}
+.hbox{flex:1;min-width:150px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;text-align:center}
+.hbox b{color:var(--accent);display:block;margin-bottom:4px;font-size:14px}
+.hbox small{color:var(--text-dim);font-size:12px}
+.harrow{align-self:center;color:var(--accent2);font-size:20px;font-weight:700}
+@media(max-width:760px){.grid-2,.grid-3{grid-template-columns:1fr}.toc ol{columns:1}.hero{padding:36px 0 28px}h1{font-size:24px}}
+</style>
+</head>
+<body>
+<header class="hero"><div class="inner">
+<div class="badge">📊 deep · 前馈 SfM · 测试时计算 · Meta Reality Labs + CMU</div>
+<h1>LoopMap:把预训练前馈重建模型循环成「隐式 SfM 优化器」</h1>
+<p class="subtitle">Structure-from-Motion by Looping a Feedforward Transformer —— 循环复用 VGGT-Ω 权重、每轮重注图像编码作锚点、随机深度分离训练,23 个数据集平均击败全部前馈与优化类 baseline</p>
+<p class="authors">Linfei Pan · Samuel Rota Bulò · Nikhil Keetha · Duncan Zauss · Yuchen Zhang · Manuel Lopez-Antequera · Peter Hedman · Peter Kontschieder · Johannes Schönberger</p>
+<p class="org">🏛 Meta Reality Labs · Carnegie Mellon University(CMU)</p>
+<div class="links">
+<a href="https://arxiv.org/abs/2612.10865">📄 arXiv 2612.10865</a>
+<a href="https://facebookresearch.github.io/loopmap/">🌐 项目主页</a>
+<a href="https://github.com/facebookresearch/loopmap">💻 GitHub(开源,FAIR 非商用)</a>
+<a href="https://huggingface.co/facebook/loopmap">🤗 HF 权重(1.15B)</a>
+</div>
+</div></header>
+
+<div class="wrap">
+<nav class="toc"><h3>目录</h3><ol>
+<li><a href="#s1">论文摘要</a></li>
+<li><a href="#s2">研究背景与动机</a></li>
+<li><a href="#s3">算法总体框架</a></li>
+<li><a href="#s4">模块一:前馈 Backbone(E/G/H)</a></li>
+<li><a href="#s5">模块二:循环隐状态更新与融合</a></li>
+<li><a href="#s6">模块三:RDD 随机深度分离后训练</a></li>
+<li><a href="#s7">模块四:自适应停止</a></li>
+<li><a href="#s8">损失函数总表</a></li>
+<li><a href="#s9">逻辑流程图:训练与推理</a></li>
+<li><a href="#s10">⚙️ 工程实现细节</a></li>
+<li><a href="#s11">实验结果</a></li>
+<li><a href="#s12">消融实验</a></li>
+<li><a href="#s13">🔄 同类方法对比分析</a></li>
+<li><a href="#s14">🎯 应用场景与落地适配性(含对 FineSplat 的分析)</a></li>
+<li><a href="#s15">可改进方向分析</a></li>
+<li><a href="#s16">总结与演进定位</a></li>
+<li><a href="#s17">👥 研究团队 + 🔗 资源链接</a></li>
+</ol></nav>
+
+<section class="section" id="s1">
+<h2><span class="num">1</span>论文摘要</h2>
+<p><b>一句话:</b>前馈式 3D 重建(VGGT-Ω 这类"一次前向出相机+几何"的模型)精度随视图图变难而退化,根因是<b>网络深度固定,位姿信息每层只能在重叠视图间传播约 1 跳</b>——作者不换架构,而是把预训练模型在测试时<b>循环复用</b>(每次迭代把上一轮隐状态与重新注入的图像编码融合),让模型像优化器一样修正自己的估计;后训练用「随机深度 + 分离梯度」把显存压在单次前向水平,推理用隐状态 RMSE 阈值自适应停止。</p>
+<div class="stat-row">
+<div class="stat"><div class="v">43.1 / 78.3</div><div class="l">TDX Pose AUC@1 / @5(23 数据集平均,adaptive)</div></div>
+<div class="stat"><div class="v">+21.0</div><div class="l">AUC@5 相对 VGGT-Ω(78.3−57.3,按表 1 原始值手算)</div></div>
+<div class="stat"><div class="v">1.56</div><div class="l">SLAM 平均排名(9 个 benchmark,全部方法最优)</div></div>
+<div class="stat"><div class="v">+7.4 dB</div><div class="l">SMERF NVS PSNR 较 VGGT-Ω(距 COLMAP 0.6 dB)</div></div>
+<div class="stat"><div class="v">7.5</div><div class="l">平均迭代次数(中位数 4;91% 样本在 K_max=32 前收敛)</div></div>
+<div class="stat"><div class="v">+0.9%</div><div class="l">RDD 训练显存开销(对比 full unroll +56.8%)</div></div>
+</div>
+<p><b>核心贡献(逐条对应论文证据):</b></p>
+<ol>
+<li><b>诊断:固定深度 = 有界视图图半径。</b>受控研究(§5.1)在"无像素"合成环形视图图上证明:单层全局注意力约传播 1 跳位姿,$L\in\{2,4,8,16\}$ 层分别只能正确定姿半径 1/3/7/12 跳;循环 4 层模型后每轮约多覆盖 2.4 跳,半径 32 的环 13 轮全解、半径 64(两倍训练半径)26–27 轮全解。证据:论文 §5.1、App H。</li>
+<li><b>架构无关的三步 recipe:</b>① 区分输入 $X$ 与隐状态 $Z$;② 每轮用线性融合 $A^{(k)}=W_X X+W_Z Z^{(k-1)}+b$(初始化 $W_X=I$、$W_Z=0$、$b=0$,首轮严格复现预训练模型);③ 随机深度分离(RDD)训练——采样 $k\sim\mathcal U\{1..4\}$,前 $k-1$ 步 stopgrad,只反传最后一步。显存 +0.9%、训练时间 +5.7%(full unroll 为 +56.8%/+34.7%)。证据:论文 §3.2–3.4、§4.2 表 4、App E.1;源码 <code>loopmap/models/loopmap.py:236,255-260</code>。</li>
+<li><b>启发式自适应停止:</b>连续两轮隐状态 token RMSE $\delta_k&lt;\gamma=0.2$ 即停(上限 $K_{\max}=32$);平均 7.5 次迭代,91% 样本提前收敛;adaptive 在每个位姿阈值、ATE、ray error、深度/点图 inlier 上都是全表最优。证据:论文 §3.5、App C/K;源码 <code>loopmap/models/adaptive_stopping.py:32-39</code>。</li>
+<li><b>一个模型通吃四种 SfM 范式:</b>全局 / 增量 / 分层 / 多会话(直接拼接隐状态合并),无需为此专门训练;24 项 per-session 对比里赢 COLMAP 20 项;并发的循环求解器 Solv3R 被全面碾压。证据:论文 §4.4、表 6、App O。</li>
+<li><b>首个在高精度区平均超越优化类 SfM 的前馈模型:</b>TDX AUC@1 43.1 vs 最强优化管线 GLOMAP(full res.)38.3、最强前馈 baseline 22.8(VGGT-Ω);KITTI 轨迹误差把最佳 baseline 砍半(3.85 vs 9.98 m)。证据:论文 §4.1、表 1/2。</li>
+</ol>
+<div class="callout key"><b>本笔记的判断:</b>这篇最值钱的不是"又一个 SOTA 数字",而是把「<b>为什么前馈模型在长序列上必然退化</b>」从经验观察变成了可复现的机制性结论(每层约 1 跳),并给出一个训练成本几乎为零的修法。对我们的直接价值:FineSplat 的 pose-free 前端(DA3 初始化 + EPA)可以被这个 recipe 替换或增强——论文自己的 NVS 实验(Table 3/16)就是"更好的相机 → 更好的 3DGS"的量化证据,详见 §14。</div>
+</section>
+
+<section class="section" id="s2">
+<h2><span class="num">2</span>研究背景与动机</h2>
+<h3>2.1 两条 SfM 路线各自的"形状"</h3>
+<p><b>经典优化路线</b>(COLMAP、GLOMAP):特征匹配 → 视图选择 → 全局位姿 → BA,多阶段迭代精修到收敛,几千张图也能稳健重建;代价是阶段间互相依赖、需要专家调参,tracks 不足时非凸目标会陷入坏局部极小。<b>前馈路线</b>(DUSt3R、VGGT、π⁴、DA3):一个网络一次前向直接回归相机与稠密几何,简单、快、鲁棒,但<b>没有"再试一次"的机会</b>——不管输入多难重建,计算量是恒定的。</p>
+<h3>2.2 作者拆解的三个具体失败模式</h3>
+<div class="grid-3">
+<div class="card"><h4>F1 · 高精度区被优化管线压着打</h4><p>带现代学习组件(FlexGlue 匹配 + AnyCalib 内参)的 COLMAP/GLOMAP,在严格位姿阈值(AUC@1)与长序列上仍明显优于 SOTA 前馈模型。例如 TDX AUC@1:GLOMAP full res. 38.3 vs VGGT-Ω 22.8;长序列 1025–2048 帧 AUC@5:COLMAP full res. 60.6 vs VGGT-Ω 25.9(表 1)。原因是优化管线会 refine 到收敛,而前馈模型"one shot,不管多难"。</p></div>
+<div class="card"><h4>F2 · 精度随视图图半径急剧退化</h4><p>GLUEMAP 已观察到前馈精度随半径退化;本文在 21 个真实数据集上复现:半径 1→7 以上,单次迭代($K{=}1$)的 LoopMap AUC@5 从 75.5 掉到 63.0,GLOMAP 从 78.2→65.5、VGGT-Ω 从 55.6→44.7——同一形态的坍塌。更反直觉的是:给同一场景<b>更多</b>图像,前馈相机精度反而可能更差(§1)。</p></div>
+<div class="card"><h4>F3 · 加深网络救不了,计算必须随难度缩放</h4><p>把 aggregator 从 24 层加深到 96 层(4 倍参数),AUC@5 只从 59.7 升到 62.1(表 4);同样计算预算换成 4 次循环迭代就到 67.6,聚合参数只有加深方案的 1/4。受控研究给出机制解释:训练好的 transformer 每层全局注意力只传播约 1 跳位姿,定姿半径 $r$ 需要深度随 $r$ 线性增长——<b>固定深度的网络只能覆盖有界半径</b>。</p></div>
+</div>
+<h3>2.3 核心洞察(insight)</h3>
+<div class="callout key"><b>洞察:</b>前馈模型缺的不是容量,是<b>在测试时把计算花在难题上的机制</b>。既然一次前向的 transformer 每层只能把位姿信息传播约 1 跳,那么「复用同一套权重再跑几遍」就等于动态加深度——难的视图图(大半径、低密度)多跑几轮,简单的少跑。图像编码每轮重新注入,充当"直接观测锚点",防止迭代漂移。</div>
+<div class="callout warn"><b>⚠️【推测】作者的关键假设及其失效条件:</b>①「图像编码锚点足以稳定远超训练深度的迭代」——在分布外样本上失效(论文 Limitations 第三条:OOD 样本迭代会漂移不收敛,只能靠停止规则兜底);②「隐状态 RMSE 变化小 ⇔ 解已收敛」——δ 是启发式而非学习到的判据,论文承认"no formal guarantee";③「512px / 常规宽高比」——极端宽高比 crop 上精度可能低于 backbone(Limitations 第一条)。</div>
+</section>
+
+<section class="section" id="s3">
+<h2><span class="num">3</span>算法总体框架</h2>
+<h3>3.1 输入 / 输出定义</h3>
+<ul>
+<li><b>输入:</b>$N$ 张无序或有序 RGB 图像(代码默认长边 512px、宽/高为 patch 16 的倍数;<code>loopmap/inference.py:63,112</code>),无需相机标定。</li>
+<li><b>输出(终点解码):</b>每视角相机位姿(OpenCV 系 camera-to-world,相对第一视角,差一个全局尺度)+ 内参(vert/horiz FoV)+ 每视角 z-depth + 由位姿+深度反投影的 3D 点云(README.md:124-127)。位姿编码为 9 维:平移(3)+四元数 XYZW(4)+垂直/水平 FoV(2)(<code>loopmap/utils/camera.py:66-111</code>)。</li>
+</ul>
+<h3>3.2 符号表</h3>
+<table>
+<tr><th>符号</th><th>含义</th><th>形状 / 取值</th></tr>
+<tr><td>$I$</td><td>输入图像集</td><td>$(B, F, 3, H, W)$,值域 $[0,1]$,$H,W$ 为 16 的倍数</td></tr>
+<tr><td>$E$</td><td>图像编码器(VGGT-Ω 的 DINO 系 ViT)</td><td>每图 → patch token;embed_dim $d{=}1024$,patch 16</td></tr>
+<tr><td>$X$</td><td>编码后的输入 token(相机 token + 16 register + patch tokens),全程固定</td><td>$(B, F, T, 1024)$,$T{=}1{+}16{+}(H/16)(W/16)$</td></tr>
+<tr><td>$G$</td><td>多视图 transformer aggregator(frame / inter-frame 交替注意力,2D RoPE)</td><td>24 层,16 heads,MLP hidden $4d$,SiLU</td></tr>
+<tr><td>$Z^{(k)}$</td><td>第 $k$ 轮隐状态 = 本轮 aggregator 末层特征的"帧间半通道"</td><td>$(B, F, T, 1024)$(末层特征 $2d$ 的后 $d$ 维,<code>loopmap.py:565</code>)</td></tr>
+<tr><td>$A^{(k)}$</td><td>第 $k$ 轮 aggregator 输入(融合表示)</td><td>$(B, F, T, 1024)$</td></tr>
+<tr><td>$H$</td><td>任务头(camera head + dense head,读 cached 层 4/11/17/23)</td><td>dim_in $=2d$</td></tr>
+<tr><td>$K_{\mathrm{train}}$</td><td>训练采样迭代数上限</td><td>4</td></tr>
+<tr><td>$\gamma,\ K_{\max}$</td><td>停止阈值 / 迭代上限</td><td>0.2 / 32</td></tr>
+<tr><td>$\delta_k$</td><td>停止信号:相邻两轮隐状态逐 token RMSE(相机 token 均值 + patch token 均值)</td><td>标量/样本</td></tr>
+</table>
+<h3>3.3 阶段划分</h3>
+<ol>
+<li><b>编码(一次):</b>$X := E(I)$,相机/register/patch token 拼成 $X$,之后整轮循环固定不变("锚点")。</li>
+<li><b>循环精修($k{=}1..K_{\text{stop}}$):</b>首轮 $A^{(1)}{=}X$;之后每轮 $A^{(k)}{=}\mathrm{Linear}([X\|Z^{(k-1)}])$,再过共享权重的 aggregator 得 $Z^{(k)}$;heads 不参与循环。</li>
+<li><b>自适应停止 + 终点解码:</b>每轮比较 $Z^{(k)}$ 与 $Z^{(k-1)}$ 得 $\delta_k$;首个满足 $\delta_k&lt;0.2$ 的轮次记为 $K_{\text{stop}}$(patience=1,上限 32);只在该轮(及用户指定轮次)跑 heads 解码相机与深度。</li>
+</ol>
+<h3>3.4 总体数据流图</h3>
+<div class="mermaid">
+flowchart TD
+    IMG["输入: N 张 RGB 图像<br/>(无需标定, 长边 512px)"] --> ENC
+    subgraph ENC["① 编码 (一次性)"]
+        E1["图像编码器 E (ViT, patch 16)"] --> X0["锚点 token X<br/>(camera + 16 register + patch)<br/>(B,F,T,1024)"]
+    end
+    X0 --> FUSE
+    subgraph LOOP["② 循环精修 k=1..K_stop (共享权重)"]
+        FUSE["线性融合 A(k)=W_X·X + W_Z·Z(k-1) + b<br/>(W_X=I, W_Z=0, b=0 初始化)"] --> AGG["aggregator G: 24 层<br/>frame / inter-frame 交替注意力<br/>2D RoPE, 16 heads"]
+        AGG --> ZK["隐状态 Z(k) = 末层特征的后半通道<br/>(B,F,T,1024)"]
+        ZK -- "下一轮" --> FUSE
+        ZK --> STOP{"δ_k = RMSE(Z(k-1),Z(k)) < 0.2 ?"}
+    end
+    STOP -- "否, k<32" --> FUSE
+    STOP -- "是 → K_stop" --> DEC
+    subgraph DEC["③ 终点解码 (只在停点执行)"]
+        CH["Camera Head<br/>(cached 层 4/11/17/23)"] --> POSE["位姿 9 维: t(3)+quat XYZW(4)+FoV(2)"]
+        DH["Dense Head (DPT)"] --> DEPTH["z-depth (B,F,H,W)"]
+    end
+    POSE --> OUT["输出: c2w 位姿 + 内参 + 点云<br/>(OpenCV 系, 相对首视角, 差全局尺度)"]
+    DEPTH --> OUT
+    style IMG fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style X0 fill:#e0e7ff,stroke:#6366f1,color:#312e81
+    style ZK fill:#fef3c7,stroke:#d97706,color:#78350f
+    style STOP fill:#fee2e2,stroke:#ef4444,color:#7f1d1d
+    style OUT fill:#dcfce7,stroke:#16a34a,color:#14532d
+</div>
+<div class="figure"><img src="images/2612.10865/latent_optimizer_pipeline.png" loading="lazy" alt="LoopMap architecture"><div class="caption"><b>图1</b> 论文 Figure 2(原文 Architecture 图):looped latent optimizer 与输入重注。编码一次后,每轮把上一轮隐状态与图像编码 token 经单个线性层融合,再送入共享 backbone;在选定的终点解码相机与几何。(arXiv HTML 位图,来自 https://arxiv.org/html/2612.10865v1)</div></div>
+</section>
+
+<section class="section" id="s4">
+<h2><span class="num">4</span>模块一:前馈 Backbone(E / G / H)</h2>
+<p>LoopMap 从 <b>retrained 416-pixel <a href="3D-20260514-VGGT-Omega.html">VGGT-Ω</a> checkpoint</b> 出发(论文 §4.1/App B;原始 release 为 512px,且其训练数据可能与测试重叠,故只作参考不参与排名)。模型三部分:编码器 $E$、aggregator $G$、任务头 $H$。</p>
+<h3>① 网络结构表(源码默认值,<code>loopmap/models/loopmap.py:194-204</code>)</h3>
+<table>
+<tr><th>组件</th><th>输入形状</th><th>层 / 算子</th><th>输出形状</th></tr>
+<tr><td>ImageEncoder</td><td>$(B{\cdot}F, 3, H, W)$</td><td>ViT,patch_size=16,embed_dim=1024(<code>loopmap.py:217</code>)</td><td>$(B{\cdot}F, T_p, 1024)$,$T_p{=}(H/16)(W/16)$</td></tr>
+<tr><td>special tokens</td><td>—</td><td>camera token ×1 + register token ×16,首视角另有独立变体(<code>loopmap.py:239-242,423-450</code>)</td><td>$(B{\cdot}F, 17, 1024)$</td></tr>
+<tr><td>Aggregator $G$</td><td>$(B, F, T, 1024)$</td><td>24 层 alternating frame/inter-frame 注意力,16 heads,mlp_ratio 4,SiLU;register attention 在层 2/6/9/14/20;cache 层 4/11/17/23(<code>loopmap.py:218-228</code>);patch 上 2D RoPE</td><td>cached 特征列表,末层 $(B, F, T, 2{\times}1024)$</td></tr>
+<tr><td>CameraHead</td><td>cached 层(dim_in $2d$)</td><td>self-attention over camera/register tokens + 投影(<code>loopmap.py:229</code>)</td><td>$(B, F, 9)$:t(3)+quat XYZW(4)+FoV(2)</td></tr>
+<tr><td>DenseHead</td><td>cached 层(dim_in $2d$)+ 原图</td><td>DPT 式解码,patch 16,FP32 路径用 exp 出深度(<code>loopmap.py:230-234</code>;docs/model.md:7)</td><td>$(B, F, H, W)$ z-depth</td></tr>
+</table>
+<h3>② 数学形式化(论文 Eq.1)</h3>
+<div class="equation">$$X\coloneqq E(I),\qquad Z\coloneqq G(X),\qquad Y\coloneqq H(Z).$$<span class="tag">(式 1)</span></div>
+<h3>③ 前向流程(可导性)</h3>
+<ol>
+<li>编码器对全部视角逐帧编码(推理:bf16 autocast;<code>loopmap.py:552-556</code>),得锚点 token $X$(冻结,不参与循环)。</li>
+<li>aggregator 每次整层跑完(24 层),交替 frame-wise(视角内)与 inter-frame(跨视角)注意力;patch token 带 2D RoPE。</li>
+<li>heads 从 cached 层 4/11/17/23 读特征(末层必须 cache,<code>loopmap.py:212-215</code>);camera head 只用相机/register token 段,dense head 解码回原图分辨率($H,W$ 为 16 的倍数,docs/model.md:5)。</li>
+<li>数值细节:fusion 与 heads、loss 跑 FP32,encoder/aggregator 跑 bf16(App B Optimization;<code>loopmap.py:547-550</code> 强制 fusion 在 disable autocast 下 float())。</li>
+</ol>
+<h3>④ 模块图</h3>
+<div class="mermaid">
+flowchart LR
+    subgraph TOK["token 序列 (每视角)"]
+        CT["camera token ×1"] --> RT["register token ×16"] --> PT["patch tokens ×(H/16)(W/16)"]
+    end
+    TOK --> AG["Aggregator 24 层<br/>frame attn ⇄ inter-frame attn<br/>register attn @ 2/6/9/14/20"]
+    AG --> CACHE["cached taps: 层 4/11/17/23"]
+    CACHE --> CAMH["CameraHead → (B,F,9)"]
+    CACHE --> DSH["DenseHead → (B,F,H,W) z-depth"]
+    style TOK fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style CACHE fill:#e0e7ff,stroke:#6366f1,color:#312e81
+</div>
+<h3>⑤ 监督信号</h3>
+<p>backbone 本身继承 VGGT-Ω 预训练权重;后训练阶段保留其几何监督($\mathcal L_{\mathrm{rec}}$ 六项,见 §8)。<b>注意:</b>论文 §3.1 只用泛化的 $E/G/H$ 描述,<span class="uncertain">⚠️【待核实】论文全文未出现 "DINOv3" 字样;编码器为 DINOv3 ViT-L 的说法来自官方源码注释(<code>loopmap/models/loopmap.py:12-13</code>)与 README,非论文原文。</span></p>
+</section>
+
+<section class="section" id="s5">
+<h2><span class="num">5</span>模块二:循环隐状态更新与融合</h2>
+<p>这是 LoopMap 的核心:把「one-shot 预测器」变成「latent 空间里的迭代优化器」。理论原型是 input-injected looped transformer:$S_{k+1}\coloneqq M(S_k+P)$($M$ 为 attention 层,$P$ 为注入输入),逐轮平均层表示、抑制振荡,从而逼近单 pass 达不到的精度(§3.2)。迁移到 SfM 的三步 recipe:区分输入 $X$ 与隐状态 $Z$ → 每轮融合后过 aggregator → RDD 训练(§6)。</p>
+<h3>① 网络结构表</h3>
+<table>
+<tr><th>步骤</th><th>输入形状</th><th>算子</th><th>输出形状</th></tr>
+<tr><td>fusion($k{>}1$)</td><td>$[X \| Z^{(k-1)}]$,$(B,F,T,2048)$</td><td><code>nn.Linear(2048, 1024)</code>,FP32(<code>loopmap.py:236,613-620</code>)</td><td>$A^{(k)}$,$(B,F,T,1024)$</td></tr>
+<tr><td>aggregator(共享)</td><td>$A^{(k)}$</td><td>同 §4 的 24 层 transformer</td><td>cached 特征,末层 $(B,F,T,2048)$</td></tr>
+<tr><td>隐状态提取</td><td>末层特征</td><td>取后 $d{=}1024$ 通道("帧间半通道",<code>loopmap.py:560-566</code>)</td><td>$Z^{(k)}$,$(B,F,T,1024)$</td></tr>
+</table>
+<h3>② 数学形式化(论文 Eq.2 / Eq.3)</h3>
+<div class="equation">$$A^{(k)} = \begin{cases}X, & k=1, \\ f(Z^{(k-1)},X), & k>1,\end{cases} \qquad Z^{(k)} = G(A^{(k)}),$$<span class="tag">(式 2)</span></div>
+<div class="equation">$$A^{(k)} \coloneqq W_X X + W_Z Z^{(k-1)} + b,\qquad W_X = I_d,\quad W_Z = 0,\quad b = 0.$$<span class="tag">(式 3)</span></div>
+<p>初始化 $W_X{=}I$、$W_Z{=}0$、$b{=}0$ 使首轮严格复现预训练模型($A^{(1)}{=}X$、$Z^{(1)}{=}G(X)$),之后每轮才引入隐状态;源码中该初始化即 <code>_init_weights</code>:fusion 权重清零后左半拷入单位阵(<code>loopmap.py:255-260</code>)。</p>
+<h3>③ 前向流程(迭代语义)</h3>
+<ol>
+<li>首轮 $k{=}1$:$A^{(1)}{=}X$,过 aggregator 得 $Z^{(1)}$(等价于 backbone 单 pass)。</li>
+<li>第 $k\ge2$ 轮:fusion 把锚点 $X$ 与 $Z^{(k-1)}$ 拼接投影回 token 空间,再过同一个 aggregator;<b>重注 $X$ 是锚点机制</b>——每轮都把"原始观测"摆在隐状态旁边,防止 latent 轨迹漂移坍塌(§3.3)。</li>
+<li>heads 只在终点执行(终点由停止规则或用户指定轮次决定),中途轮次不解码、无额外监督。</li>
+<li>测试时每次迭代 replay 全部 24 层(default full replay);消融里 replay layer 12 能用 54% 计算达到几乎同等精度(§12)。</li>
+</ol>
+<h3>④ 模块图</h3>
+<div class="mermaid">
+flowchart TD
+    X["锚点 X (冻结)"] --> CAT["concat [X ‖ Z(k-1)]<br/>(B,F,T,2048)"]
+    ZP["Z(k-1) 上一轮隐状态"] --> CAT
+    CAT --> LIN["token_fusion: Linear 2048→1024<br/>(初始化 = 恒等映射 X)"]
+    LIN --> AGG["共享 aggregator G (24 层, bf16)"]
+    AGG --> HALF["取末层后 1024 通道 = Z(k)<br/>(FP32 保存供下一轮与停止判定)"]
+    HALF --> NEXT{"k = K_stop ?"}
+    NEXT -- "否" --> ZP
+    NEXT -- "是" --> HEADS["heads 解码 (只此一轮)"]
+    style X fill:#e0e7ff,stroke:#6366f1,color:#312e81
+    style HALF fill:#fef3c7,stroke:#d97706,color:#78350f
+    style HEADS fill:#dcfce7,stroke:#16a34a,color:#14532d
+</div>
+<h3>⑤ 监督信号</h3>
+<p>融合层与共享 aggregator 由 $\mathcal L_{\mathrm{rec}}$ 在终点监督(只反传最后一轮,见 §6);<b>中途轮次无任何监督</b>——优化器行为是模型自己学出来的(论文 §6:"without supervision of its intermediate steps it learns an optimizer-like behavior")。替换型变体(每轮直接替换表示)在 32 轮后坍塌到 20–43 AUC@5,证明"迭代平均"是必要结构(§4.2)。</p>
+</section>
+
+<section class="section" id="s6">
+<h2><span class="num">6</span>模块三:RDD 随机深度分离后训练</h2>
+<p>要让模型在远超训练深度的迭代下保持稳定,同时不把训练显存撑爆,作者提出 <b>Random-Depth Detached(RDD)</b>目标:每个训练样本随机采样迭代数 $k\sim\mathcal U\{1,\dots,K_{\mathrm{train}}\}$($K_{\mathrm{train}}{=}4$),前 $k{-}1$ 轮 detach 梯度,只在第 $k$ 轮评估 heads 与 loss,梯度只流过<b>一次</b> aggregator 调用。</p>
+<h3>① 网络结构表(训练视角)</h3>
+<table>
+<tr><th>项</th><th>取值 / 形状</th><th>出处</th></tr>
+<tr><td>采样迭代数</td><td>$k\sim\mathcal U\{1,2,3,4\}$</td><td>论文 §3.4</td></tr>
+<tr><td>可微轮次</td><td>仅第 $k$ 轮(前 $k{-}1$ 轮 stopgrad)</td><td>§3.4:"gradient flow through a single application of $G$"</td></tr>
+<tr><td>训练显存</td><td>≈ 单次前向(+0.9% vs single-pass 训练)</td><td>§4.2 表 4 / App E.1</td></tr>
+<tr><td>训练时间</td><td>49.0 h(+5.7%);single-pass 46.4 h;full unroll 62.5 h(+34.7%)</td><td>App E.1(8×H200 单节点)</td></tr>
+</table>
+<h3>② 数学形式化</h3>
+<div class="equation">$$Y^{(k)} \coloneqq H(Z^{(k)}), \qquad \mathcal{L}_k \coloneqq \mathcal{L}_{\mathrm{rec}}(Y^{(k)}, Y^{*}).$$<span class="tag">(式 4)</span></div>
+<p>由于每个样本的终点深度随机,模型必须学会"在任意轮次都给出好解",且 refinement 随 $k$ 单调饱和——测试时跑到 $K_{\max}{=}32$ 仍稳定提升而不把深度图 over-sharpen(§3.4)。</p>
+<h3>③ 训练流程</h3>
+<ol>
+<li>对每个样本:编码 → 跑 $k{-}1$ 轮无梯度循环(torch.no_grad 语义)得到 $Z^{(k-1)}$。</li>
+<li>第 $k$ 轮:fusion + aggregator 保留计算图,heads 解码,按 $\mathcal L_{\mathrm{rec}}$ 反传。</li>
+<li>观测到的好处:不产生 from-scratch 循环训练的不稳定;full unroll 只多 0.9 AUC@1(30.4 vs 29.5),但显存/时间代价 56.8%/34.7% vs RDD 的 0.9%/5.7%(表 4)。</li>
+<li>训练 horizon 消融(App E.2):$K_{\mathrm{train}}{=}2$ 或 $3$ 时测试 8 轮即坍塌;$K_{\mathrm{train}}{=}4$ 可稳定到 32 轮;$K_{\mathrm{train}}{=}5$ 无额外收益。</li>
+</ol>
+<h3>④ 模块图</h3>
+<div class="mermaid">
+flowchart LR
+    subgraph TR["RDD 训练 (每样本采样 k~U{1..4})"]
+        R1["轮 1..k-1<br/>detach(无梯度)"] --> R2["轮 k: fusion+aggregator<br/>(保留计算图)"]
+        R2 --> HD["heads 解码 Y(k)"]
+        HD --> LS["L_rec 反传<br/>(只流过这一次 G 调用)"]
+    end
+    style R1 fill:#fee2e2,stroke:#ef4444,color:#7f1d1d
+    style R2 fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style LS fill:#dcfce7,stroke:#16a34a,color:#14532d
+</div>
+<h3>⑤ 监督信号</h3>
+<p>$\mathcal L_{\mathrm{rec}}$(六项,§8)在随机终点施加;中途轮次无监督。梯度 checkpointing 用于除 fusion 层外的全部 aggregator block(App B Optimization)。</p>
+</section>
+
+<section class="section" id="s7">
+<h2><span class="num">7</span>模块四:自适应停止</h2>
+<p>模型不是概率模型,没有校准好的置信度,于是作者用类似非线性最小二乘求解器的收敛检查:比较相邻两轮隐状态的逐 token 变化,低于阈值即停(§3.5)。</p>
+<h3>① 结构 / 判定表(源码,<code>loopmap/models/adaptive_stopping.py</code>)</h3>
+<table>
+<tr><th>项</th><th>取值</th><th>出处</th></tr>
+<tr><td>信号 $\delta_k$</td><td>相机 token 平均 RMSE + patch token 平均 RMSE(register token 排除),FP32,按帧 chunk 计算(32768 token 一块)</td><td><code>adaptive_stopping.py:151-235</code></td></tr>
+<tr><td>阈值 $\gamma$</td><td>0.2(校准见 App C;plateau $\gamma\in[0.15,0.5]$ 内 AUC@5 稳定 72.6–73.0)</td><td><code>adaptive_stopping.py:32-39</code></td></tr>
+<tr><td>patience</td><td>1(连续 1 次低于阈值即停)</td><td>同上</td></tr>
+<tr><td>上限 $K_{\max}$</td><td>32(未收敛样本取第 32 轮)</td><td>同上</td></tr>
+<tr><td>最早停点</td><td>$k{=}2$(首轮无上一轮可比)</td><td>§3.5 / <code>update</code> 逻辑</td></tr>
+</table>
+<h3>② 数学形式化(论文 Eq.4 / Eq.5)</h3>
+<div class="equation">$$\delta_k \coloneqq \epsilon(Z^{(k-1)},Z^{(k)}), \qquad \epsilon(u,v)\coloneqq \sqrt{\|u-v\|_2^2/d},$$<span class="tag">(式 5)</span></div>
+<div class="equation">$$d_k \coloneqq \begin{cases}\mathrm{Continue}, & \delta_k \geq \gamma, \\ \mathrm{Stop}, & \delta_k<\gamma.\end{cases}$$<span class="tag">(式 6)</span></div>
+<h3>③ 流程</h3>
+<ol>
+<li>每轮结束后算 $\delta_k$(分块 FP32 归约,每轮一次 device→host 同步读判定,<code>loopmap.py:357</code>)。</li>
+<li>$\delta_k&lt;0.2$ → 该轮为该样本终点,立即解码并选入;所有样本停止(或到 $K_{\max}$)后退出循环。</li>
+<li>校准(App C):在 100K-steps 的 128-view checkpoint、8400 个分层子样本上标定;δ 的 90 分位 ≈3、floor ≈0.05(median 0.065);最终取 $\gamma{=}0.2$。</li>
+<li>效果(App K):adaptive 在全部位姿阈值/ATE/ray/深度与点图 inlier 上最优,平均只跑 <b>7.5 轮</b>(中位数 4),91% 样本在 32 轮前满足停止条件;比 fixed K=12 少 14% 迭代(App C)。</li>
+<li>校准子样本上 adaptive 比 fixed $K{=}12$ 降低平均迭代数 14%,同时精度不降(App C 表 7:δ&lt;0.2 → 10.3 轮、AUC@5 72.9 vs fixed K=12 的 72.6)。</li>
+</ol>
+<h3>④ 模块图</h3>
+<div class="mermaid">
+flowchart LR
+    Z1["Z(k-1)"] --> RMS["逐 token RMSE<br/>(相机均值 + patch 均值)"]
+    Z2["Z(k)"] --> RMS
+    RMS --> CMP{"δ_k < 0.2 ?"}
+    CMP -- "否 (Continue)" --> NEXT["下一轮迭代"]
+    CMP -- "是 (Stop)" --> DECODE["本轮解码为终点<br/>K_stop = k"]
+    style RMS fill:#fef3c7,stroke:#d97706,color:#78350f
+    style CMP fill:#fee2e2,stroke:#ef4444,color:#7f1d1d
+    style DECODE fill:#dcfce7,stroke:#16a34a,color:#14532d
+</div>
+<h3>⑤ 监督信号</h3>
+<p>无监督——纯启发式判据;不解码中间几何、不看 GT。论文承认这是 heuristic 而非 learned halting(§6 Limitations;learned halting 列为 future work)。</p>
+</section>
+
+<section class="section" id="s8">
+<h2><span class="num">8</span>损失函数总表</h2>
+<p>后训练损失 $\mathcal L_{\mathrm{rec}}$ 保留 backbone 的几何监督(App A):</p>
+<div class="equation">$$\mathcal{L}_{\mathrm{rec}}\coloneqq\lambda_{\mathrm{point}}\mathcal{L}_{\mathrm{point}}+\lambda_{\mathrm{rel}}\mathcal{L}_{\mathrm{relative}}+\lambda_{\mathrm{ray}}\mathcal{L}_{\mathrm{ray}}+\lambda_{\mathrm{trans}}\mathcal{L}_{\mathrm{trans}}+\lambda_{\mathrm{rot}}\mathcal{L}_{\mathrm{rot}}+\lambda_{\mathrm{normal}}\mathcal{L}_{\mathrm{normal}}.$$<span class="tag">(式 7)</span></div>
+<table>
+<tr><th>损失项</th><th>公式(论文 App A)</th><th>权重(原文)</th><th>作用</th></tr>
+<tr><td>$\mathcal L_{\mathrm{point}}$</td><td>相机系点图对 median-depth-ratio 尺度对齐($s=\mathrm{sg}[\mathrm{med}\,Z^*/Z]$)后做 log-norm 压缩 $f(\mathbf v)=\frac{\mathbf v}{\|\mathbf v\|}\log(1+\|\mathbf v\|)$ 的逐像素距离;丢弃误差最大的 5% 像素</td><td>10</td><td>绝对几何(相机系)</td></tr>
+<tr><td>$\mathcal L_{\mathrm{relative}}$</td><td>采样的有序视角对 $(i,j)$ 上用相对位姿变换后的点图对齐;同样丢 5% 最大误差像素</td><td>10</td><td>跨视角一致性(尺度/坐标系不变,位姿崩了也能用)</td></tr>
+<tr><td>$\mathcal L_{\mathrm{ray}}$</td><td>预测内参(焦距按 $\rho{=}32$ 像素平均传感器尺寸归一)的 L1</td><td>1</td><td>相机内参 / 光线方向</td></tr>
+<tr><td>$\mathcal L_{\mathrm{trans}}$</td><td>光学中心 $\mathbf c_i/s$ 的 L1($s$ = 平均中心范数)</td><td>1</td><td>相机平移</td></tr>
+<tr><td>$\mathcal L_{\mathrm{rot}}$</td><td>朝向矩阵 $\mathbf W_i$ 的 L1</td><td>1</td><td>相机旋转</td></tr>
+<tr><td>$\mathcal L_{\mathrm{normal}}$</td><td>逐像素单位法线(以深度梯度为伪 GT),角度误差 clip 到 $[1°,89°]$,剔除 10% 最退化 patch</td><td>0.1</td><td>表面法线正则</td></tr>
+<tr><td>quaternion penalty</td><td>$0.1\max(0,1-\|\mathbf q_i\|)^2$,归一化前保持四元数范数接近 1;$\|\mathbf q_i\|&lt;0.5$ 的视角对从 relative/trans/rot 中剔除</td><td>0.1</td><td>位姿参数化稳定</td></tr>
+</table>
+<p class="note">权重原文(App A):$\lambda_{\mathrm{point}}{=}\lambda_{\mathrm{rel}}{=}10$、$\lambda_{\mathrm{ray}}{=}\lambda_{\mathrm{trans}}{=}\lambda_{\mathrm{rot}}{=}1$、$\lambda_{\mathrm{normal}}{=}0.1$。相机位姿监督只采样至多 1,024 个有序视角对,relative point maps 每视角取一对(App B Optimization)。E.5 消融:去掉核心损失(相对点图+相机)单 pass 掉 2.3 AUC@5、加 refinement 掉 4.3,但 refinement 动态本身不变(8.6 vs 9.3 gain)——损失影响的是基础精度而非迭代机制。</p>
+</section>
+
+<section class="section" id="s9">
+<h2><span class="num">9</span>逻辑流程图:训练与推理</h2>
+<h3>9.1 训练流程(RDD 两阶段)</h3>
+<div class="mermaid">
+flowchart TD
+    INIT["初始化: retrained 416px VGGT-Ω checkpoint"] --> S1
+    subgraph S1["Stage 1: 70K steps, 128×H100, 2–36 views/GPU"]
+        D1["每样本: 编码 X → 采样 k∈U{1..4}<br/>前 k-1 轮 detach → 第 k 轮解码+反传"]
+    end
+    S1 --> S2
+    subgraph S2["Stage 2: 54K steps, 192×H100, 2–128 views/GPU"]
+        D2["同 RDD; 末 16.7K steps 改 uniform scene sampling"]
+    end
+    S2 --> CKPT["LoopMap checkpoint (1.15B, safetensors)"]
+    style INIT fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style CKPT fill:#dcfce7,stroke:#16a34a,color:#14532d
+</div>
+<p>混合精度:encoder/aggregator bf16;fusion/heads/loss FP32;权重、梯度、优化器状态 FP32 并按节点 8 卡分片(App B)。优化器:linear 层权重矩阵用 <b>Muon</b>(momentum 0.95,Nesterov,LR 对齐 AdamW update RMS),其余参数 AdamW($\beta_1{=}0.9,\beta_2{=}0.95$),wd 0.05,grad clip 1;LR 两轮 warmup–stable–decay,峰值 $3{\times}10^{-5}$(patch embedding $5{\times}10^{-6}$),warmup 3.5K、decay 14K。训练数据约 <b>790M unique images / 4.6M scenes + 10.5M panoramas</b>,总计 <b>40K H100 GPU-hours</b>,见 <b>1.36B images / 0.94T tokens</b>(stage 1 0.27B + stage 2 1.09B)。对比:VGGT 0.49B images(160K steps×48 imgs×64 GPUs);VGGT-Ω 原始 checkpoint 2.5B images(240K steps×40 imgs×256 GPUs,不同数据集)。分辨率:每图随机 crop+resize 到 100K–255K 像素、宽高比 0.5–2、最长边 ≤512、14 的倍数。</p>
+<h3>9.2 推理流程(自适应循环)</h3>
+<div class="mermaid">
+flowchart TD
+    IN["N 张图 → resize 长边 512(16 倍数)"] --> ENC["编码 X(一次,冻结)"]
+    ENC --> K1["轮 1: A=X → G → Z(1)"]
+    K1 --> K2["轮 k≥2: A=Linear([X‖Z(k-1)]) → G → Z(k)"]
+    K2 --> SIG{"δ_k < 0.2 或 k=32 ?"}
+    SIG -- "否" --> K2
+    SIG -- "是" --> DEC["heads 解码(只此一轮)<br/>pose_enc (B,F,9) + z-depth (B,F,H,W)"]
+    DEC --> OUT["c2w 位姿(OpenCV, 相对首视角)+内参+点云"]
+    style IN fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style SIG fill:#fee2e2,stroke:#ef4444,color:#7f1d1d
+    style OUT fill:#dcfce7,stroke:#16a34a,color:#14532d
+</div>
+<p>工程选项:<code>MemoryEfficientInference()</code> 分块调度(算术等价);<code>host_offload_above_patches=0</code> 把 token/隐状态/cached 层卸载到 host RAM;多卡 <code>ParallelLoopMapper</code> 序列并行(任意 P≥2,global attention 交换 K/V 保持单卡语义)(README/docs/model.md)。输出还可以经 <code>loopmap-export-colmap</code> 导出 COLMAP binary(demo/README)。</p>
+<div class="figure"><img src="images/2612.10865/teaser_v5.png" loading="lazy" alt="LoopMap teaser"><div class="caption"><b>图2</b> 论文 Figure 1 的位图部分(teaser):LoopMap 在 latent 空间迭代精修,在全部 benchmark 套件上超过每个前馈与优化 baseline。上:KITTI 00(1,024 帧、3.7 km)与 LaMAR LIN 在 K=1/4/32 的重建对比(VGGT-Ω 坍塌、LoopMap 还原街道网格);中:TDX/长序列/稠密几何/SLAM 汇总;下:23 数据集 AUC@5 对比 COLMAP、VGGT-Ω 与各数据集最优 baseline。(arXiv HTML 位图,来自 https://arxiv.org/html/2612.10865v1)</div></div>
+<p class="note">论文 Figure 3–9(受控研究半径曲线、按半径/密度分组的迭代需求、阈值校准、refinement 曲线等)为 TikZ 矢量图,LaTeXML 未导出位图(不是漏下载);本笔记在 §11/§12 用表格重述其数字,机制解释见正文。</p>
+</section>
+
+<section class="section" id="s10">
+<h2><span class="num">10</span>⚙️ 工程实现细节(源码级)</h2>
+<h3>10.1 真实架构与超参(全部带 file:line)</h3>
+<table>
+<tr><th>项</th><th>论文表述</th><th>源码真值</th><th>一致性</th></tr>
+<tr><td>默认架构</td><td>aggregator 24 层(§4.2);$d{=}1024$,MLP $4d$,SiLU(App E.4)</td><td>patch 16 / embed 1024 / depth 24 / heads 16 / mlp 4.0 / 16 register tokens(<code>loopmap.py:194-204</code>)</td><td>✅ 一致</td></tr>
+<tr><td>fusion</td><td>$A^{(k)}{=}W_X X{+}W_Z Z^{(k-1)}{+}b$,$W_X{=}I$,$W_Z{=}0$,$b{=}0$(Eq.3)</td><td><code>nn.Linear(2*1024,1024)</code>(<code>loopmap.py:236</code>);恒等初始化(<code>loopmap.py:255-260</code>)</td><td>✅ 一致</td></tr>
+<tr><td>隐状态</td><td>"latent state = 上一轮末层特征"(§3.3)</td><td>末层特征的<b>后 1024 通道</b>(<code>loopmap.py:565</code>);fusion 输入为 concat 2048 维</td><td>✅(论文未写明"后半通道"这一细节)</td></tr>
+<tr><td>停止规则</td><td>$\delta_k&lt;\gamma{=}0.2$,$K_{\max}{=}32$(§3.5)</td><td>latent_token_rmse,cutoff 0.2,patience 1,max_steps 32(<code>adaptive_stopping.py:32-39</code>)</td><td>✅ 一致;δ 实现为相机均值+patch均值(register 排除)</td></tr>
+<tr><td>位姿编码</td><td>相机(§3.1 泛述)</td><td>9 维 = t(3)+quat XYZW(4)+FoV(2)(<code>camera.py:66-111</code>)</td><td>✅(维度来源代码)</td></tr>
+<tr><td>精度策略</td><td>encoder/aggregator bf16;fusion/heads/loss FP32(App B)</td><td><code>loopmap.py:547-556</code>(fusion 强制 FP32、aggregator bf16 autocast)</td><td>✅ 一致</td></tr>
+<tr><td>输入分辨率</td><td>训练 100K–255K 像素、最长边 ≤512(App B)</td><td>推理默认 long_side=512、patch 16、strict resize(<code>inference.py:63,112,163-168</code>)</td><td>✅ 一致</td></tr>
+<tr><td>参数量</td><td>1.15B(表 11 vs Solv3R 117M)</td><td>HF 页面 1B params;权重 4.27 GiB(README)</td><td>✅ 一致</td></tr>
+</table>
+<h3>10.2 资源账(官方 H200 实测,docs/benchmarks.md;624×416 输入、4 轮迭代、BF16+TF32)</h3>
+<table>
+<tr><th>模式</th><th>10 帧</th><th>100 帧</th><th>500 帧</th><th>1000 帧</th><th>2000 帧</th></tr>
+<tr><td>Plain(显存 GiB / 秒)</td><td>5.54 / 0.62</td><td>12.61 / 11.1</td><td>45.94 / 222</td><td>87.61 / 899</td><td class="fail">OOM</td></tr>
+<tr><td>Memory-efficient</td><td>5.58 / 0.68</td><td>12.04 / 11.8</td><td>32.48 / 216</td><td>57.43 / 835</td><td>107.33 / 3371</td></tr>
+<tr><td>Mem-efficient + host offload</td><td>5.19 / 1.86</td><td>8.25 / 23.7</td><td>13.04 / 279</td><td>18.31 / 968</td><td>28.85 / 3605</td></tr>
+</table>
+<p class="note">峰值显存含权重 4.27 GiB,与迭代次数无关(2 轮与 8 轮峰值相同);1,000 帧时 reserved 分别为 136.2/65.6/25.3 GiB。论文 App O 表 23 另有 A100 数据:1,600 帧 EuRoC/CroCoDL 全局解 4.65–7.75 h、峰值 50.2–65.5 GiB(host offload);Solv3R 在 3,072 帧 OOM。</p>
+<h3>10.3 落地坑</h3>
+<ul>
+<li><b>许可证:</b>FAIR Noncommercial Research License(<code>LICENSE</code>,v1 2024-10-16)——<b>只能研究用途,商用 pipeline 不可直接集成</b>。</li>
+<li><b>尺度:</b>输出 up-to-scale(相对首视角),无 metric scale(§6 Limitations);要 metric 需外部对齐。</li>
+<li><b>深度质量:</b>未用 GT depth 训练,深度不如 depth-trained 模型(Limitations);动态场景(Sintel/TUM RGB-D)32 轮时深度会 drift(15.3%@K=4 → 16.2%@K=32,App D),adaptive 停在 15.7%。</li>
+<li><b>极端宽高比:</b>backbone 未在极端宽高比 crop 上训练,此类输入精度可能低于 backbone(Limitations 第一条)。</li>
+<li><b>OOD 漂移:</b>分布外样本迭代可能不收敛持续漂移(Limitations 第三条),只能靠停止规则+迭代上限兜底。</li>
+<li><b>整集处理:</b>每次重建整集图像,显存随 view 数增长;SLAM 序列离线处理,不做 streaming(Limitations;README)。</li>
+<li><b>视图数外推:</b>训练最多 128 views;>128 时可能需要更多迭代收敛,计算瓶颈下建议训练更长视图集(Limitations 第四条)。论文实测精度稳定到 2,048 帧(§4.1)。</li>
+<li><b>多会话合并:</b>弱重叠场景可能合并失败(ETH3D SLAM 三个小场景 merge 失败,§4.4/表 6)。</li>
+</ul>
+</section>
+
+<section class="section" id="s11">
+<h2><span class="num">11</span>实验结果</h2>
+<h3>11.1 主表(表 1,TDX 23 数据集平均 + 长序列分档;节选关键行)</h3>
+<p>列:Pose AUC@1/@5/@30、ATE(×100)、ray error(°)、深度/点图 inlier ratio(@1.03,%)。灰色行(论文中为 gray)不参与排名。COLMAP/GLOMAP 配 FlexGlue 匹配 + AnyCalib 内参;<b>所有方法评同一批样本</b>。</p>
+<table>
+<tr><th>Method</th><th>@1</th><th>@5</th><th>@30</th><th>ATE↓</th><th>Ray↓</th><th>Depth Inl↑</th><th>Pt Inl↑</th><th>1025–2048 @1</th><th>1025–2048 @5</th></tr>
+<tr><td>COLMAP [74]</td><td>31.3</td><td>56.3</td><td>70.8</td><td>14.40</td><td>21.19</td><td>–</td><td>–</td><td>33.4</td><td>58.9</td></tr>
+<tr><td>COLMAP (full res.)</td><td>34.5</td><td>58.2</td><td>71.7</td><td>15.67</td><td>24.42</td><td>–</td><td>–</td><td>35.0</td><td>60.6</td></tr>
+<tr><td>GLOMAP (full res.)</td><td>38.3</td><td>66.4</td><td>82.9</td><td>8.77</td><td>9.51</td><td>–</td><td>–</td><td>28.6</td><td>51.7</td></tr>
+<tr><td>VGGT-Ω(released,参考)</td><td>35.4</td><td>70.6</td><td>92.9</td><td>6.74</td><td>1.03</td><td>61.0</td><td>59.4</td><td>25.9</td><td>52.3</td></tr>
+<tr><td>π⁴ [100]</td><td>13.1</td><td>37.8</td><td>73.1</td><td>18.75</td><td>2.83</td><td>53.9</td><td>53.7</td><td>8.7</td><td>19.3</td></tr>
+<tr><td>Solv3R [62](并发)</td><td>22.5</td><td>47.5</td><td>82.0</td><td>8.64</td><td>1.95</td><td>61.4</td><td>62.8</td><td>6.2</td><td>15.8</td></tr>
+<tr><td>VGGT-Ω(retrained,参考)</td><td>22.8</td><td>57.3</td><td>84.0</td><td>9.62</td><td>1.21</td><td>61.2</td><td>61.0</td><td>12.0</td><td>25.9</td></tr>
+<tr><td>LoopMap K=1(单 pass)</td><td>31.3</td><td>69.0</td><td>91.0</td><td>2.57</td><td>1.03</td><td>62.8</td><td>63.0</td><td>16.0</td><td>34.7</td></tr>
+<tr><td>LoopMap K=4</td><td>41.4</td><td>76.6</td><td>93.8</td><td>2.25</td><td>0.63</td><td>66.0</td><td>64.0</td><td>38.9</td><td>66.6</td></tr>
+<tr class="best"><td>LoopMap(adaptive,默认)</td><td>43.1</td><td>78.3</td><td>94.5</td><td>1.76</td><td>0.50</td><td>66.8</td><td>64.9</td><td>49.2</td><td>76.1</td></tr>
+</table>
+<p>长序列分档(表 1 右侧)与长上下文汇总(App K 表 13)要点:全部 6 个长序列分档(129–2048 帧)LoopMap adaptive 最优;长上下文汇总(4,400 集合)LoopMap 75.4 AUC@5、1.7 ATE、0.5 ray,高于 COLMAP full res.(64.6/3.6/2.1)、GLOMAP(60.3/2.6/1.9)与 best feedforward(48.5)。深度/点图 inlier 在 AUC@5&gt;50 的样本上,GLOMAP 71.0/74.4 &gt; LoopMap 64.7/63.0——<b>位姿强但几何仍输给优化管线</b>(§4.1 明确承认)。表 13 右半:内存高效 + 全分辨率列 LoopMap 93.8/96.8(@5/@30)。</p>
+<h3>11.2 SLAM(表 2,AMB3R-SLAM 协议,9 个 benchmark)</h3>
+<table>
+<tr><th>Method</th><th>KITTI ATE↓</th><th>VBR ATE↓</th><th>EUROC ATE↓</th><th>平均分档位姿(@1/@5/@30 均值)</th><th>Mean rank↓</th></tr>
+<tr class="best"><td>LoopMap</td><td>3.85</td><td>5.30</td><td>1.47</td><td>63.9 / 87.0 / 94.6</td><td>1.56</td></tr>
+<tr><td>Xtream(优化类最佳)</td><td>9.98</td><td>5.89</td><td>3.73</td><td>–</td><td>3.56</td></tr>
+<tr><td>VGGT-Ω + BA</td><td>28.90</td><td>8.20</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>π⁴</td><td>34.65</td><td>31.42</td><td>–</td><td>–</td><td>–</td></tr>
+<tr class="fail"><td>MASt3R-SLAM</td><td>73.83</td><td>–</td><td>–</td><td>24.5 / 56.6 / 70.3</td><td>–</td></tr>
+</table>
+<p>LoopMap 在 4 个 benchmark 第一、5 个第二,mean rank 1.56(全部方法最优);KITTI ATE 3.85 m,把最佳 baseline Xtream(9.98)<b>砍半还多</b>;3.85 也优于其见过的任何 classical SLAM 系统(§4.1)。</p>
+<h3>11.3 新视角合成:pose → 3DGS 的直接证据(表 3 / 表 16)</h3>
+<p>协议:用各方法的相机初始化 <b>3DGS-MCMC</b>,分别随机初始化(3DGS 惯例)与用预测几何初始化。</p>
+<table>
+<tr><th>初始化</th><th>相机优化</th><th>COLMAP PSNR</th><th>VGGT-Ω</th><th>LoopMap</th><th>COLMAP SSIM</th><th>VGGT-Ω SSIM</th><th>LoopMap SSIM</th></tr>
+<tr><td>random</td><td>on</td><td>28.14</td><td>25.99</td><td>28.07</td><td>0.851</td><td>0.822</td><td>0.846</td></tr>
+<tr><td>random</td><td>off</td><td>27.89</td><td>24.56</td><td>27.61</td><td>0.841</td><td>0.792</td><td>0.836</td></tr>
+<tr><td>geometry</td><td>on</td><td>28.68</td><td>25.27</td><td>28.40</td><td>0.855</td><td>0.815</td><td>0.850</td></tr>
+<tr><td>geometry</td><td>off</td><td>–</td><td>20.97</td><td>27.69</td><td>–</td><td>0.774</td><td>0.838</td></tr>
+</table>
+<p>SMERF 大场景(表 16,cam opt on):COLMAP 26.20 / 0.736 / 0.185;VGGT-Ω 18.79 / 0.650 / 0.282;<b>LoopMap 25.62 / 0.732 / 0.196</b>。</p>
+<div class="callout tip"><b>「论文表述 / 表格复核值 / 结论」复核(库内原创检查):</b>§4.1 称 "beats VGGT-Ω by over 2.0 dB on Mip-NeRF 360 and by 7.4 dB on SMERF, coming within 0.3 dB and 0.6 dB PSNR of COLMAP respectively"。按表 3/16 原始值手算:+2.0 dB ↔ random-init cam-opt-on 行(28.07−25.99=<b>+2.08</b> ✓);"within 0.3" ↔ geometry-init 行(28.68−28.40=<b>0.28</b> ✓);SMERF +7.4 ↔ 25.62−18.79=<b>+6.83</b>(geometry-init cam-opt-on 26.23−18.79=<b>7.44</b> ✓,论文取的应是 geometry-init 行);"within 0.6" ↔ 26.87−26.23=<b>0.64</b> ✓。结论成立,但注意其对比行取自不同初始化设置,引用时建议直接引表格行。</div>
+<h3>11.4 一个模型通吃四种 SfM 范式(表 6 + App O)</h3>
+<p>全局 / 增量 / 分层 / 多会话(直接拼接隐状态合并),未专门训练。逐数据集 AUC@5 最优者数量:<b>LoopMap 17,COLMAP 4</b>(表 6);跨全部 24 项 per-session 对比 LoopMap 赢 COLMAP 20 项(§4.4)。多会话合并优于 COLMAP 逐 session 配准(Cambridge Landmarks;VBR 4 个场景之一除外);ETH3D SLAM 三个小场景因弱重叠合并失败(表 6 注记)。分层:CroCoDL 全部 64 session 合并成功(表 21);合并整地 GPS 误差可达 1.5 m 优于 GLOMAP、比 COLMAP 差 0.4 m(§4.4)。并发的循环求解器 <b>Solv3R</b> 被全面碾压:12 个 held-out session 上 adaptive 每个都至少高 <b>14.6 AUC@5</b>(App O 表 24)。</p>
+</section>
+<section class="section" id="s12">
+<h2><span class="num">12</span>消融实验</h2>
+<p>消融设置(§4.2):同一 416px VGGT-Ω 初始化,70K steps、2–36 views、8×H200、100K–262K 像素;TDX 全部 23 数据集、≤64 views;<b>compute = 相对单次 aggregator pass 的 pass 数</b>。作者声明:每个配置只训一次,±1 AUC 以内视为噪声。</p>
+<h3>12.1 主消融(表 4 全表)</h3>
+<table>
+<tr><th>Ablation</th><th>AUC@1</th><th>AUC@5</th><th>Compute</th><th>解读</th></tr>
+<tr><td>Single pass</td><td>23.5</td><td>59.7</td><td>1.0</td><td>baseline</td></tr>
+<tr><td>2 iterations</td><td>32.1</td><td>64.3</td><td>2.0</td><td rowspan="2">迭代收益集中在 hard examples(64 views 时 AUC@1 +26%、AUC@5 +11%)</td></tr>
+<tr class="best"><td>4 iterations(默认)</td><td>34.9</td><td>67.6</td><td>4.0</td></tr>
+<tr><td>6 iterations</td><td>35.8</td><td>67.9</td><td>6.0</td><td>边际递减</td></tr>
+<tr><td>48 layers(加深)</td><td>25.6</td><td>61.7</td><td>2.0</td><td rowspan="2">加深 4× 参数只到 62.1,迭代 4 轮到 67.6——「迭代 ≠ 容量」,聚合参数仅加深方案的 1/4</td></tr>
+<tr><td>96 layers(加深)</td><td>26.5</td><td>62.1</td><td>4.0</td></tr>
+<tr class="fail"><td>Trained replacement</td><td>20.0</td><td>42.8</td><td>4.0</td><td rowspan="2">替换型(不平均)32 轮后坍塌——迭代平均是必要的</td></tr>
+<tr class="fail"><td>Replacement</td><td>20.2</td><td>42.8</td><td>4.0</td></tr>
+<tr><td>Hidden state</td><td>25.6</td><td>64.7</td><td>4.0</td><td>依赖训练期 latent smoothing</td></tr>
+<tr class="best"><td>Linear fusion(默认)</td><td>29.1</td><td>68.0</td><td>4.0</td><td rowspan="4">融合复杂度与性能不相关;最简单线性融合最优(Eq.14–17)</td></tr>
+<tr><td>Scalar gate</td><td>25.4</td><td>65.0</td><td>4.0</td></tr>
+<tr><td>Bounded mixture</td><td>26.1</td><td>65.2</td><td>4.0</td></tr>
+<tr><td>Cross-attention</td><td>25.5</td><td>65.3</td><td>4.0</td></tr>
+<tr><td>Layer 12 replay</td><td>34.7</td><td>67.5</td><td>6.9</td><td>半层 replay:54% 计算换几乎同等精度</td></tr>
+<tr class="fail"><td>Layer 23 replay</td><td>23.4</td><td>59.5</td><td>5.8</td><td rowspan="2">退化到单 pass(59.7)以下——replay 必须覆盖足够深</td></tr>
+<tr class="fail"><td>Heads replay</td><td>23.3</td><td>59.4</td><td>5.5</td></tr>
+<tr class="best"><td>Detached training(默认 RDD)</td><td>29.5</td><td>64.6</td><td>4.0</td><td rowspan="2">detached 只损失 0.9 AUC@1,显存/时间 +0.9%/+5.7% vs full unroll +56.8%/+34.7%</td></tr>
+<tr><td>Full unroll</td><td>30.4</td><td>65.2</td><td>4.0</td></tr>
+</table>
+<h3>12.2 训练 horizon(App E.2)</h3>
+<p>$K_{\mathrm{train}}{=}2/3$:测试 4 轮内达峰后坍塌,8 轮即 fail;$K_{\mathrm{train}}{=}4$ 稳定到 32 轮;$K_{\mathrm{train}}{=}5$ 无增益 → 选 4。默认 RDD 下 74% 样本满足停止条件;$K_{\mathrm{train}}{\le}3$ 与 deep-detached 为 67–70%,inference compute 13.8–14.6 passes。</p>
+<h3>12.3 迭代过程精修(App D)</h3>
+<p>位姿 AUC@1 从 31.3(K=1)升到 42.9(K≈8)后饱和;收益随 view 数增长(2–8 views +6.2 → 73–128 views +11.8 AUC@5)。<b>深度质量在 K=4 最好(15.3% error),之后恶化(16.2%@K=32)</b>,归因于 Sintel/TUM RGB-D 动态场景漂移;adaptive 停在 15.7%、66.8% inliers 修正漂移。各 backbone 的 AUC@5 增益(K=1→32):VGGT-Ω +9.0、DA3 +8.1、Déjà View +3.8(两轮即饱和,之后恶化);DA3 深度 error 30.6%→36.1%(原文未完全解释)。</p>
+<h3>12.4 迁移到其他 backbone(表 5,与 FineSplat 直接相关)</h3>
+<table>
+<tr><th>Backbone</th><th>AUC@1</th><th>AUC@5</th><th>Pt Inl</th><th>Δ(循环化收益)</th></tr>
+<tr><td>VGGT-Ω single pass</td><td>23.5</td><td>59.7</td><td>90.1</td><td>—</td></tr>
+<tr><td>VGGT-Ω looped</td><td>44.1</td><td>72.2</td><td>92.5</td><td>+20.6 / +12.5</td></tr>
+<tr><td>Déjà View</td><td>20.7</td><td>56.2</td><td>87.7</td><td>—</td></tr>
+<tr><td>Déjà View looped</td><td>29.5</td><td>59.6</td><td>89.3</td><td>+8.8 / +3.4</td></tr>
+<tr class="best"><td><a href="3D-20251113-Depth-Anything-3.html">Depth Anything 3</a> Giant 1.1</td><td>35.4</td><td>64.6</td><td>88.5</td><td>—</td></tr>
+<tr class="best"><td>DA3 Giant 1.1 looped</td><td>48.6</td><td>73.4</td><td>91.3</td><td><b>+13.2 / +8.8(全表最高)</b></td></tr>
+</table>
+<p>循环化 DA3 的 AUC@1(48.6)甚至高于 LoopMap 自身变体(44.1)。DA3 无 camera supervision 预训练,其 loss 作者重新实现:5 个 L1 项(2 相对深度 + 2 焦距 + 1 光学中心)+ confidence 正则(权重 0.2,论文未述)。分辨率对齐:518px(Déjà View)/ 504px(DA3),均为 patch 14 倍数。</p>
+<h3>12.5 长视图集训练(App G,表 10)</h3>
+<p>Stage-1(≤36 views)再加 54K steps 训 2–128 views 的增益:TDX 全榜 +12.3 AUC@1 / +4.8 AUC@5 / +3.0 Pt Inl;按 view 数分箱从 2–8 views(+5.8/+2.8)增至 73–128 views(+20.0/+8.2),513–1,024 帧档 <b>+39.4 AUC@1 / +15.8 AUC@5 / +18.7 Pt Inl</b>。stage-1 模型外推到 513–1,024 帧达 65.1 AUC@5,已超 best feedforward(48.5)与 COLMAP(60.3)——循环本身提供了一定的视图数外推。</p>
+</section>
+
+<section class="section" id="s13">
+<h2><span class="num">13</span>🔄 同类方法对比分析</h2>
+<h3>13.1 横向对比表(固定维度;缺值写 —)</h3>
+<table>
+<tr><th>方法</th><th>年份</th><th>输入假设</th><th>场景表示</th><th>监督信号</th><th>训练数据</th><th>训练时长</th><th>推理耗时</th><th>显存</th><th>关键指标(TDX AUC@5 / KITTI ATE)</th><th>开源</th></tr>
+<tr><td><a href="https://colmap.github.io/">COLMAP</a>+FlexGlue+AnyCalib</td><td>2016/2026 组件</td><td>无序图集,特征匹配成功</td><td>稀疏点+位姿</td><td>几何优化</td><td>—(非学习)</td><td>—</td><td>App K:800 帧 28–66 min</td><td>CPU 为主</td><td>56.3 / —(full res. 58.2)</td><td>✅</td></tr>
+<tr><td>GLOMAP(full res.)</td><td>2024</td><td>同上</td><td>稀疏点+位姿</td><td>全局 SfM 优化</td><td>—</td><td>—</td><td>~COLMAP 量级</td><td>CPU 为主</td><td>66.4 / —</td><td>✅</td></tr>
+<tr><td><a href="3D-20250314-VGGT.html">VGGT</a> / <a href="3D-20260514-VGGT-Omega.html">VGGT-Ω</a>(retrained)</td><td>2025/2026</td><td>任意 2–128+ 视角,无需标定</td><td>位姿+深度+点图</td><td>几何 loss(相机+点图)</td><td>2.5B images(VGGT-Ω 原始)</td><td>240K steps×40 imgs×256 GPUs</td><td>秒级(单 pass)</td><td>~13 GiB(100 帧)</td><td>57.3 / 28.90 m(+BA)</td><td>✅(released 参考行)</td></tr>
+<tr><td><a href="3D-20251113-Depth-Anything-3.html">Depth Anything 3</a></td><td>2025-11</td><td>同前馈</td><td>位姿+深度</td><td>5 项 L1 + confidence 正则(0.2)</td><td>内部大规模</td><td>—</td><td>秒级</td><td>—</td><td>53.9 / —</td><td>✅</td></tr>
+<tr><td>π⁴</td><td>2026</td><td>同前馈</td><td>位姿+点图</td><td>几何 loss</td><td>—</td><td>—</td><td>秒级</td><td>—</td><td>37.8 / 34.65 m</td><td>✅</td></tr>
+<tr><td>Solv3R(并发循环求解器)</td><td>2026</td><td>同前馈+循环 solver</td><td>位姿+点图</td><td>—</td><td>—</td><td>—</td><td>App O:1,600 帧 0.47–0.72 h</td><td>3,072 帧 OOM</td><td>47.5 / —</td><td>✅</td></tr>
+<tr class="best"><td><b>LoopMap</b>(本文)</td><td>2026-12</td><td>无序/有序 2–2,048 帧,无需标定</td><td>位姿(OpenCV c2w,up-to-scale)+z-depth+点云</td><td>$\mathcal L_{\mathrm{rec}}$ 六项(RDD,中途无监督)</td><td>790M images/4.6M scenes+10.5M 全景</td><td>40K H100 GPU-hours(124K steps)</td><td>H200:100 帧 11.8 s(4 轮);1,600 帧 4.65–7.75 h(A100,offload)</td><td>100 帧 12.04 GiB;2,000 帧 28.85 GiB(offload)</td><td><b>78.3 / 3.85 m</b></td><td>✅(FAIR 非商用)</td></tr>
+</table>
+<h3>13.2 对比结论(机制解释,不是罗列数字)</h3>
+<ol>
+<li><b>为什么能赢优化管线:</b>COLMAP/GLOMAP 的瓶颈是 pipeline 级联误差(匹配→选择→BA 各自为政),FlexGlue 等现代组件仍会在稀疏 track 上崩;LoopMap 把"精修"做成<b>端到端学习的隐式优化器</b>,没有手工阶段边界,长序列上不依赖任何单点的 track 质量。代价:几何 inlier(64.7)仍输 GLOMAP(71.0)——学习优化的位姿强,但稠密几何的物理一致性不如显式 BA。</li>
+<li><b>为什么赢 VGGT-Ω:</b>同一 backbone,差距纯来自迭代机制——受控研究证明固定深度只能覆盖有界半径,循环把有效深度变成输入相关的变量。K=1(单 pass)已 69.0&gt;57.3,说明 RDD 后训练本身也提升了基础精度。</li>
+<li><b>为什么赢 Solv3R:</b>Solv3R 也循环,但其 solver 参数量小(117M vs 1.15B)、合并能力弱;12 个 held-out session 全部落后 ≥14.6 AUC@5,且 3,072 帧 OOM。同样循环,容量与端到端训练决定上限。</li>
+<li><b>为什么 DA3 循环化增益最大(+13.2/+8.8):</b>DA3 单 pass 基础更强(35.4/64.6 vs VGGT-Ω 23.5/59.7),recipe 与架构无关直接迁移;说明"循环化"是普适后训练技术,不是 VGGT-Ω 专属 trick。</li>
+</ol>
+<h3>13.3 演进定位表</h3>
+<table>
+<tr><th>范式</th><th>代表方法</th><th>核心先验</th><th>局限</th></tr>
+<tr><td>手工优化管线</td><td>COLMAP → GLOMAP</td><td>两视图几何 + BA 收敛</td><td>级联误差、调参、坏局部极小</td></tr>
+<tr><td>学习组件改造管线</td><td>COLMAP+FlexGlue+AnyCalib、Xtream</td><td>学习匹配/内参 + 手工骨架</td><td>骨架仍在,长序列漂移</td></tr>
+<tr><td>前馈单次重建</td><td>DUSt3R → VGGT → VGGT-Ω / π⁴ / DA3</td><td>大规模数据学到的场景先验</td><td>固定深度 → 有界视图图半径(本文诊断)</td></tr>
+<tr><td>前馈 + 显式优化后处理</td><td>VGGT-Ω + BA、VGGT-SLAM</td><td>学习初始化 + 几何精修</td><td>两阶段接口脆弱,误差互传染</td></tr>
+<tr class="best"><td>循环隐式优化器(本文)</td><td><b>LoopMap</b>、Solv3R、Déjà View</td><td>权重复用 = 测试时深度;图像编码锚点防漂移</td><td>整集处理、显存随 view 增长、无 metric 尺度、停止规则是启发式</td></tr>
+<tr><td>(未来)流式学习求解器</td><td>—(本文 future work)</td><td>latent state 随新帧复用</td><td>未解</td></tr>
+</table>
+<p>库内兄弟笔记:<a href="3D-20260514-VGGT-Omega.html">VGGT-Ω</a>(本笔记的 backbone)、<a href="3D-20250314-VGGT.html">VGGT</a>、<a href="3D-20251113-Depth-Anything-3.html">Depth Anything 3</a>(recipe 迁移对象,循环化后 AUC@1 全表最高)、<a href="3D-20250813-DINOv3.html">DINOv3</a>(图像编码器,源码注释)、<a href="3D-20261018-FineSplat.html">FineSplat</a>(§14 落地分析)、<a href="3D-20261112-SplatAnything.html">SplatAnything</a>(前馈 splatting 兄弟工作)。与 VGGT-Ω 的差异在于:后者单次前向出结果,本文把它变成迭代精修器;与 DA3 的差异:DA3 是 backbone 之一,recipe 迁移后增益反而最大。</p>
+</section>
+<section class="section" id="s14">
+<h2><span class="num">14</span>🎯 应用场景与落地适配性(含对 FineSplat 的分析)</h2>
+<h3>14.1 能否进我们的 pipeline(vggt_human:COLMAP → 3DGS → HYPIR → SAM3)</h3>
+<table>
+<tr><th>维度</th><th>评估</th></tr>
+<tr><td>替代 COLMAP 位姿前端</td><td>✅ 论文正面回答:TDX AUC@1 43.1 &gt; GLOMAP full res. 38.3;长序列(1025–2048 帧)76.1 &gt; COLMAP 60.6;且 <code>loopmap-export-colmap</code> 可直接导出 COLMAP binary,无缝接入现有 3DGS 链路。</td></tr>
+<tr><td>3090(24GB)可行性</td><td>⚠️ 按官方 H200 数据外推:mem-efficient+offload 模式下 100 帧 8.25 GiB、500 帧 13.04 GiB、1,000 帧 18.31 GiB——<b>人脸重建的几十~一两百帧规模在 3090 上完全可行</b>;>500 帧需 offload 或降帧。<span class="uncertain">⚠️【推测】H200 数据未在 3090 实测,PCIe offload 带宽更低,耗时会显著差于表中数字。</span></td></tr>
+<tr><td>数据成本</td><td>✅ 无需标定、无需 GT depth、无序图集即可;与我们手持多视角采集兼容(训练数据含 dynamic/selfie 类场景)。</td></tr>
+<tr><td>耗时</td><td>100 帧约 12 s(H200,4 轮);自适应平均 7.5 轮。比 COLMAP(800 帧 28–66 min)快 2–3 个量级。</td></tr>
+<tr><td>许可证</td><td class="fail">❌ FAIR 非商用——内部研究可用,任何对外产品不可用;权重需 HF 登录接受协议。</td></tr>
+<tr><td>尺度</td><td>⚠️ up-to-scale 输出;我们的 3DMM 对齐(MHR)需要尺度参考,需额外 metric 对齐步骤(与 COLMAP 输出同病,不新增问题)。</td></tr>
+</table>
+<h3>14.2 对 <a href="3D-20261018-FineSplat.html">FineSplat</a> 的帮助(核心问题)</h3>
+<p>FineSplat 是 pose-free 前馈 3DGS 方法:<b>相机位姿由 DA3 初始化 + EPA 精修</b>,位姿质量是 pose-free 设定的输入瓶颈(其 DL3DV 24v:posed 27.233 vs pose-free 26.822,<b>0.41 dB 的 pose gap</b>)。LoopMap 从四个角度直接帮助:</p>
+<ol>
+<li><b>① 替换位姿前端(最直接)。</b>TDX 上 LoopMap adaptive 43.1/78.3(AUC@1/@5)远超 DA3 的 20.1/53.9 与 DA3-Nested 20.2/54.2(表 1)。把 FineSplat 的 DA3 初始化换成 LoopMap,等于把位姿误差砍掉一个量级;<span class="uncertain">⚠️【待核实】DL3DV/RE10K 域与 TDX 不完全重合,需在 FineSplat 自己的 pose-free benchmark 上复测。</span></li>
+<li><b>② "更好的相机 → 更好的 3DGS"已被论文量化。</b>表 3/16 的 NVS 实验就是这套论点:同一套 3DGS-MCMC,只换相机来源,VGGT-Ω→LoopMap 带来 +2.08 dB(Mip-NeRF 360,random-init)与 +7.44 dB(SMERF,geometry-init),LoopMap 距 COLMAP 只差 0.28/0.64 dB。F2(单次前向开环)正是 FineSplat 用"渲染误差反馈"治的病——LoopMap 证明<b>位姿层面的闭环精修与渲染层面的误差反馈是互补的两轴</b>,可叠加。</li>
+<li><b>③ recipe 可以直接迁移到 DA3(论文已验证)。</b>表 5:循环化 DA3 Giant 1.1 后 AUC@1/@5 35.4/64.6 → <b>48.6/73.4(+13.2/+8.8,全表最高增益)</b>,AUC@1 甚至比 LoopMap 本体还高。由于 FineSplat 已经依赖 DA3,最平滑的路径不是换 backbone,而是<b>用 RDD recipe 把现有 DA3 前端循环化</b>(518/504px 对齐、replay 层 13–39 的设置论文已给出)。</li>
+<li><b>④ 长序列采集场景解锁。</b>FineSplat 评测最多 128 views;手持绕人采集动辄几百帧,LoopMap 精度稳定到 2,048 帧(1025–2048 档 76.1 AUC@5 vs VGGT-Ω 25.9),并支持增量/分层/多会话重建——对"vggt_human 多 session 采集合并"这类需求是现成方案。</li>
+</ol>
+<div class="callout warn"><b>⚠️ 风险与边界:</b>① LoopMap 深度未用 GT depth 训练,深度质量弱于 depth-trained 模型;FineSplat 的尺度归一化只用相机中心(零深度先验),不受影响,但若用预测几何初始化 splats,深度质量会进入链路。② 动态场景(Sintel/TUM)迭代到 K=32 深度会 drift——<b>人脸采集恰是动态场景</b>,建议固定 K≈4(论文 App D 深度最优点)或依赖 adaptive stopping(其校准子样本含动态/selfies 类)。③ FAIR 非商用许可。④ 论文 Limitations:OOD 样本迭代漂移、>128 views 需要更多迭代、极端宽高比退化。</div>
+<h3>14.3 建议的最小验证实验</h3>
+<ol>
+<li>用 HF 权重在一段手持人脸采集序列(100–300 帧)上跑 <code>LoopMapper</code>(mem-efficient+offload,3090),对比 COLMAP 位姿的 ATE/视觉对齐;</li>
+<li>把 LoopMap 位姿替换 FineSplat pose-free 链路中的 DA3+EPA 初始化,在 DL3DV 24v pose-free 设定下复测 PSNR,验证能否把 26.822 向 27.233(posed)收敛;</li>
+<li>固定 K=4 与 adaptive 两种模式分别测深度 drift(动态人脸场景)。</li>
+</ol>
+</section>
+
+<section class="section" id="s15">
+<h2><span class="num">15</span>可改进方向分析</h2>
+<div class="grid-2">
+<div class="card" style="border-left:4px solid var(--red)"><h4>[高] 停止规则是启发式,δ&lt;0.2 一刀切</h4><p>问题:δ 按 token RMSE 启发式判定,校准(表 7)显示 γ∈[0.15,0.5] 平台内 AUC@5 只差 0.4 点——说明阈值不敏感但也不是学到了"何时该停";learned halting 被作者自己列为 future work(§6)。动态场景深度 drift(App D:15.3%@K=4→16.2%@K=32)恰好是 δ 只看 latent 不看几何的后果。<b>改进:</b>把 heads 的 endpoint 一致性(如 E.3 的 pose agreement,AUC@5&gt;99.5)或解码深度变化纳入停止信号,或学一个 halting head。</p></div>
+<div class="card" style="border-left:4px solid var(--red)"><h4>[高] 整集处理 + 无 streaming,显存随 view 数线性增长</h4><p>问题:每次重建整集图像(§6 Limitations);README 实测 plain 模式 H200 上 2,000 帧 OOM,offload 模式 2,000 帧 3,605 s。SLAM 离线处理,latent state 不随新帧复用。代码佐证:<code>loopmap.py:383-409</code> 的循环跑完整 max_steps 才退出;<code>docs/benchmarks.md</code> 峰值表。<b>改进:</b>论文点名 streaming variants(latent 复用)——与我们 pipeline 的增量采集需求一致,可作为 fork 方向。</p></div>
+<div class="card" style="border-left:4px solid var(--orange)"><h4>[中] 稠密几何仍输给优化管线</h4><p>问题:AUC@5&gt;50 样本上 depth/point inlier 64.7/63.0 vs GLOMAP 71.0/74.4(表 13);App K 全榜 96.5/97.3 vs GLOMAP 97.1/98.6。位姿是隐式优化的强项,物理一致的几何不是。未用 GT depth 训练(Limitations)。<b>改进:</b>LoopMap 位姿 + GLOMAP 几何的混合管线,或把 depth loss 换成 depth-trained backbone(如 DA3,但 App D 显示 DA3 深度随迭代 drift 30.6→36.1,未解)。</p></div>
+<div class="card" style="border-left:4px solid var(--orange)"><h4>[中] 无 metric 尺度</h4><p>问题:输出 up-to-scale(§6 Limitations),机器人/AR 场景需 metric;训练中用 median-depth-ratio 对齐(App A)只能保证尺度一致,不给真值。<b>改进:</b>接入已知基线(双目/rig)或单目 metric 先验后对齐;对我们的 3DMM 对齐链路,尺度由 MHR 模板反向约束即可。</p></div>
+<div class="card" style="border-left:4px solid var(--orange)"><h4>[中] 弱重叠多会话合并会失败</h4><p>问题:隐状态拼接合并要求场景间有足够重叠;ETH3D SLAM 三个小场景合并失败(表 6 注记),失败是静默的(无置信度输出)。<b>改进:</b>合并前用匹配质量门控;或退回分层合并(其 64 session 全成功)。</p></div>
+<div class="card" style="border-left:4px solid var(--yellow)"><h4>[低] FAIR 非商用许可</h4><p>问题:<code>LICENSE</code> 为 FAIR Noncommercial Research License(2024-10-16 v1),权重与代码均不可商用。代码佐证:<code>LICENSE</code> 第 1 行。<b>改进:</b>商用场景需自训 backbone(VGGT-Ω 许可同样受限)或等 DA3 系许可更宽松的 backbone 循环化。</p></div>
+</div>
+<h3>优先级总览</h3>
+<table>
+<tr><th>优先级</th><th>改进点</th><th>证据</th></tr>
+<tr><td>高</td><td>learned halting / 几何感知停止</td><td>App D 深度 drift;§6 Limitations;表 7 平台</td></tr>
+<tr><td>高</td><td>streaming / latent 复用</td><td>§6 Limitations;benchmarks.md;loopmap.py 循环结构</td></tr>
+<tr><td>中</td><td>几何质量(混合管线)</td><td>表 13 inlier 对比</td></tr>
+<tr><td>中</td><td>metric 尺度</td><td>§6 Limitations</td></tr>
+<tr><td>中</td><td>多会话合并门控</td><td>表 6 注记(ETH3D)</td></tr>
+<tr><td>低</td><td>许可</td><td>LICENSE</td></tr>
+</table>
+<p><b>个人认为最关键的三点:</b>① 停止规则的几何感知化(直接决定动态场景深度可用性,也是我们人脸场景的最大风险);② streaming/latent 复用(决定能否进在线 pipeline);③ 几何质量补齐(位姿强几何弱决定了它现在是"更好的 COLMAP 前端"而非"完整重建器"——和 FineSplat 这类后端组合才是完整故事)。</p>
+</section>
+
+<section class="section" id="s16">
+<h2><span class="num">16</span>总结与演进定位</h2>
+<p><b>总结:</b>LoopMap 把「前馈重建模型为什么难」诊断成机制问题(每层约 1 跳 → 固定深度 = 有界半径),并用三步 recipe(区分输入/隐状态 + 线性融合重注 + RDD 训练)把 VGGT-Ω 变成测试时深度可变的隐式优化器。训练成本几乎为零(+0.9% 显存/+5.7% 时间),推理平均 7.5 轮,23 数据集平均击败全部前馈与优化 baseline,且一个模型通吃全局/增量/分层/多会话四种 SfM 范式。它呼应 "bitter lesson":与其手工设计优化管线的各级,不如让一个被允许在测试时扩展计算的通用学习模型自己发现优化策略(§6)。</p>
+<p><b>演进定位:</b>在前馈重建谱系里(DUSt3R → VGGT → VGGT-Ω/DA3),LoopMap 标志第三条路线「<b>学习式隐式优化器</b>」的成型——介于"纯前馈"与"前馈+BA 后处理"之间,但比后者端到端。对库内知识图谱的意义:VGGT-Ω 笔记里的"长序列精度退化"观察有了机制解释与解法;DA3 笔记的 backbone 地位被进一步抬高(循环化后 AUC@1 48.6 全表最高);对 FineSplat 笔记,它直接补上了"pose-free 的 pose gap(0.41 dB)"怎么收的答案。</p>
+<p><b>未解问题:</b>streaming 重建、learned halting、metric 尺度、几何质量与优化管线的差距、极端宽高比与 OOD 漂移——这些都在论文 Limitations 里被作者自己点名,属于"诚实的 SOTA"。</p>
+</section>
+
+<section class="section" id="s17">
+<h2><span class="num">17</span>👥 研究团队 + 🔗 资源链接</h2>
+<h3>团队</h3>
+<ul>
+<li><b>Meta Reality Labs:</b>Linfei Pan、Samuel Rota Bulò、Nikhil Keetha(兼 CMU)、Duncan Zauss、Manuel Lopez-Antequera、Peter Hedman、Peter Kontschieder、Johannes Schönberger(COLMAP 作者之一)</li>
+<li><b>Carnegie Mellon University:</b>Nikhil Keetha、Yuchen Zhang</li>
+</ul>
+<h3>资源</h3>
+<ul class="refs">
+<li>📄 arXiv:<a href="https://arxiv.org/abs/2612.10865">https://arxiv.org/abs/2612.10865</a>(v1,2026-12-07;abs comments 仅项目页链接,无会议信息,故不标会议 badge)</li>
+<li>🌐 项目页:<a href="https://facebookresearch.github.io/loopmap/">https://facebookresearch.github.io/loopmap/</a>(含 7:33 explainer 视频与交互式重建对比)</li>
+<li>💻 代码:<a href="https://github.com/facebookresearch/loopmap">github.com/facebookresearch/loopmap</a>(FAIR 非商用许可;含 Gradio demo、keyframe SLAM demo、COLMAP 导出、序列并行推理)</li>
+<li>🤗 权重:<a href="https://huggingface.co/facebook/loopmap">huggingface.co/facebook/loopmap</a>(1.15B,safetensors,4.27 GiB;需接受 FAIR 协议)</li>
+<li>📎 Supplementary:论文为单文件 arXiv HTML,附录 A–P 内嵌全文,无单独 supplementary 链接。</li>
+<li>🔗 库内交叉:<a href="3D-20260514-VGGT-Omega.html">VGGT-Ω</a> · <a href="3D-20250314-VGGT.html">VGGT</a> · <a href="3D-20251113-Depth-Anything-3.html">Depth Anything 3</a> · <a href="3D-20250813-DINOv3.html">DINOv3</a> · <a href="3D-20261018-FineSplat.html">FineSplat</a> · <a href="3D-20261112-SplatAnything.html">SplatAnything</a></li>
+</ul>
+</section>
+
+<div class="footer">media_paper 论文调研笔记 · LoopMap(arXiv 2612.10865) · 2026-12-13 编撰 · 真实性说明:所有数字均来自论文原文(arXiv HTML v1)或官方源码(带 file:line);无法核实处已用【存疑】【推测】【待核实】标注</div>
+</div>
+
+<script>mermaid.initialize({startOnLoad:true, theme:'default', flowchart:{curve:'basis', useMaxWidth:true}});</script>
+</body>
+</html>
