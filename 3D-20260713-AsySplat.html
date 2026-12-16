@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AsySplat:几何用粗 token 跨帧、外观用细 token 帧内 —— 把 32 视角 960P 前馈 3DGS 的计算重新分配</title>
+<script>MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}}}</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+:root{
+  --bg:#0f1419; --panel:#1a2029; --panel2:#222a36; --accent:#60a5fa; --accent2:#a78bfa;
+  --green:#34d399; --orange:#fb923c; --red:#f87171; --yellow:#fbbf24; --code-bg:#0d1117;
+  --text:#e6edf3; --text-dim:#9aa4b2; --border:#2d3748; --tag-bg:#252f3d;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;line-height:1.7;font-size:16px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px 80px}
+.hero{background:linear-gradient(135deg,#1e3a5f 0%,#2d1b4e 50%,#1a2029 100%);border-bottom:3px solid var(--accent);padding:56px 0 44px;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 85% 15%,rgba(96,165,250,.18),transparent 55%),radial-gradient(circle at 10% 90%,rgba(167,139,250,.14),transparent 50%)}
+.hero .inner{max-width:1080px;margin:0 auto;padding:0 24px;position:relative;z-index:1}
+.badge{display:inline-block;background:rgba(96,165,250,.15);color:var(--accent);border:1px solid rgba(96,165,250,.4);padding:5px 14px;border-radius:20px;font-size:13px;font-weight:600;margin-bottom:18px}
+h1{font-size:30px;font-weight:800;letter-spacing:-.5px;margin-bottom:10px;line-height:1.25}
+.subtitle{color:var(--text-dim);font-size:17px;margin-bottom:20px}
+.authors{color:#c2cad6;font-size:14px;margin-bottom:8px}
+.org{color:var(--accent);font-size:14px;margin-bottom:22px}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+.links a{display:inline-block;background:var(--panel);color:var(--text);border:1px solid var(--border);padding:7px 15px;border-radius:8px;font-size:14px;text-decoration:none;transition:.2s}
+.links a:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-1px)}
+.toc{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px 28px;margin:28px 0}
+.toc h3{font-size:14px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px}
+.toc ol{columns:2;column-gap:40px;padding-left:20px}
+.toc li{margin-bottom:5px;break-inside:avoid}
+.toc a{color:#a9b4c0;text-decoration:none;font-size:14.5px}
+.toc a:hover{color:var(--accent)}
+.section{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:30px 32px;margin:24px 0}
+.section h2{font-size:22px;font-weight:700;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+.num{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#0f1419;border-radius:8px;font-size:15px;font-weight:800;flex-shrink:0}
+.section h3{font-size:17px;font-weight:600;color:#d4dbe6;margin:22px 0 12px;padding-left:12px;border-left:3px solid var(--accent)}
+.section h4{font-size:15px;font-weight:600;color:var(--accent2);margin:16px 0 8px}
+p{margin-bottom:12px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin:18px 0}
+.card{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:18px}
+.card h4{margin-top:0}
+.callout{background:var(--panel2);border-left:4px solid var(--accent);border-radius:8px;padding:14px 18px;margin:16px 0}
+.callout.key{border-left-color:var(--accent)}
+.callout.warn{border-left-color:var(--orange)}
+.callout.tip{border-left-color:var(--green)}
+.callout.red{border-left-color:var(--red)}
+.callout b{color:var(--accent)}
+.callout.warn b{color:var(--orange)}
+.callout.tip b{color:var(--green)}
+.callout.red b{color:var(--red)}
+.equation{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px 20px;margin:14px 0;overflow-x:auto;position:relative}
+.equation .tag{float:right;color:var(--text-dim);font-size:13px;margin-top:4px}
+.stat-row{display:flex;gap:14px;margin:18px 0;flex-wrap:wrap}
+.stat{flex:1;min-width:120px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:16px;text-align:center}
+.stat .v{font-size:26px;font-weight:800;color:var(--accent)}
+.stat .l{font-size:12.5px;color:var(--text-dim);margin-top:3px}
+.tag-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.tag{background:var(--tag-bg);border:1px solid var(--border);color:#b8c2d0;padding:3px 10px;border-radius:14px;font-size:12.5px}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+th{background:var(--panel2);color:#cfd6e0;text-align:left;padding:9px 11px;border-bottom:2px solid var(--border);font-weight:600}
+td{padding:8px 11px;border-bottom:1px solid var(--border);color:#c2cad6}
+tr.best{background:rgba(52,211,153,.10);font-weight:600}
+tr.best td{color:#a7f3d0}
+tr.fail{background:rgba(248,113,113,.08)}
+tr.fail td{color:#fca5a5}
+.mermaid{background:#f8fafc;border-radius:10px;padding:20px;margin:16px 0;text-align:center}
+.figure{margin:18px 0;text-align:center}
+.figure img{max-width:100%;border-radius:10px;border:1px solid var(--border)}
+.figure .caption{font-size:13px;color:var(--text-dim);margin-top:8px;text-align:left;background:var(--panel2);padding:10px 14px;border-radius:8px;border-left:3px solid var(--accent)}
+code{background:var(--code-bg);color:#c9d1d9;padding:1.5px 6px;border-radius:4px;font-family:'SF Mono',Consolas,monospace;font-size:13px}
+pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:14px;overflow-x:auto;font-size:13px;line-height:1.5}
+pre code{background:none;padding:0}
+ul,ol{padding-left:22px;margin-bottom:12px}
+li{margin-bottom:6px}
+.refs{font-size:13px;color:var(--text-dim)}
+.refs a{color:var(--accent);text-decoration:none}
+.refs a:hover{text-decoration:underline}
+.footer{text-align:center;color:var(--text-dim);font-size:13px;padding:40px 0 0;border-top:1px solid var(--border);margin-top:40px}
+.note{font-size:13.5px;color:var(--text-dim);background:var(--code-bg);border-radius:8px;padding:12px 16px;margin:12px 0;border-left:3px solid var(--accent2)}
+.uncertain{display:inline-block;background:rgba(251,191,36,.12);border-left:3px solid var(--yellow);color:#fcd34d;padding:2px 8px;border-radius:4px;font-size:13.5px}
+.hdiag{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap;margin:16px 0}
+.hbox{flex:1;min-width:150px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;text-align:center}
+.hbox b{color:var(--accent);display:block;margin-bottom:4px;font-size:14px}
+.hbox small{color:var(--text-dim);font-size:12px}
+.harrow{align-self:center;color:var(--accent2);font-size:20px;font-weight:700}
+@media(max-width:760px){.grid-2,.grid-3{grid-template-columns:1fr}.toc ol{columns:1}.hero{padding:36px 0 28px}h1{font-size:24px}}
+</style>
+</head>
+<body>
+<header class="hero"><div class="inner">
+<div class="badge">📊 deep · 前馈 3DGS · 长序列 32 视角 960P · 计算重分配</div>
+<h1>AsySplat:把「几何」与「外观」拆成两条粒度不同的 token 流</h1>
+<p class="subtitle">Efficient Asymmetric 3D Gaussian Splatting for Long-Sequence Scene Modeling —— 几何分支吃粗 patch(16)做跨帧匹配并拿走 90% 参数,外观分支吃细 patch(8)只在帧内跑,两条流用双向 cross-attn 互喂;98M 参数 / 16.2 TFLOPs / 4M 高斯,DL3DV-140 前馈 24.00 PSNR、10 步后优化 25.20 反超 Scaffold-GS</p>
+<p class="authors">Yingji Zhong¹ · Dave Zhenyu Chen² · Fuzhao Ou³ · Youyu Chen² · Zhihao Li² · Lanqing Hong² · Dan Xu¹</p>
+<p class="org">🏛 ¹香港科技大学(HKUST)· ²华为诺亚方舟实验室(Noah's Ark Lab)· ³香港城市大学(CityU)</p>
+<div class="links">
+<a href="https://arxiv.org/abs/2607.10995" target="_blank">📄 arXiv 2607.10995</a>
+<a href="https://arxiv.org/html/2607.10995v1" target="_blank">🌐 arXiv HTML 全文</a>
+<a href="https://arxiv.org/pdf/2607.10995" target="_blank">📥 PDF</a>
+<a href="https://zhongyingji.github.io/asysplat/" target="_blank">🌐 项目主页</a>
+<a href="https://github.com/zhongyingji/asysplat" target="_blank">💻 GitHub(仅 README,未开源)</a>
+</div>
+</div></header>
+
+<div class="wrap">
+<nav class="toc"><h3>目录</h3><ol>
+<li><a href="#s1">论文摘要</a></li>
+<li><a href="#s2">研究背景与动机</a></li>
+<li><a href="#s3">算法总体框架</a></li>
+<li><a href="#s4">模块一:双粒度 tokenization 与几何分支</a></li>
+<li><a href="#s5">模块二:外观分支(帧内 MambaVision)</a></li>
+<li><a href="#s6">模块三:双向连接模块</a></li>
+<li><a href="#s7">模块四:合并与高斯预测</a></li>
+<li><a href="#s8">模块五:稀疏注意力模块</a></li>
+<li><a href="#s9">损失函数总表</a></li>
+<li><a href="#s10">逻辑流程图:训练与推理</a></li>
+<li><a href="#s11">⚙️ 工程实现细节</a></li>
+<li><a href="#s12">实验结果</a></li>
+<li><a href="#s13">消融实验</a></li>
+<li><a href="#s14">🔄 同类方法对比分析</a></li>
+<li><a href="#s15">🎯 应用场景与落地适配性</a></li>
+<li><a href="#s16">可改进方向分析</a></li>
+<li><a href="#s17">总结与演进定位</a></li>
+<li><a href="#s18">👥 研究团队 + 🔗 资源链接</a></li>
+</ol></nav>
+
+<section class="section" id="s1">
+<h2><span class="num">1</span>论文摘要</h2>
+<p><b>一句话:</b>LongLRM 这类长序列前馈 3DGS 把所有图像切成<b>同样细</b>的 patch,再让<b>所有 token 一起</b>做跨帧交互,计算量随 token 数平方/线性爆炸。AsySplat 指出这是「一刀切」造成的冗余:<b>高精度几何不是高质量渲染的必要条件</b>(3DGS 靠 alpha 合成,几何糙一点照样渲染好),而<b>外观属性一旦几何定了就很容易学</b>(只是把像素对齐的 RGB 证据分配给高斯,不需要跨帧交互)。于是把计算重新分配——几何分支用粗 token(patch 16)做昂贵的跨帧匹配并拿走约 90% 参数,外观分支用细 token(patch 8)但<b>只在帧内</b>做轻量 MambaVision,两条流在每个 stage 末尾用双向 cross-attn 互喂;最后合并预测高斯,高斯总数降到像素对齐方案的 1/4。</p>
+<div class="stat-row">
+<div class="stat"><div class="v">98M</div><div class="l">参数量(表 1/4;LongLRM 142M,手算 −31.0%)</div></div>
+<div class="stat"><div class="v">16.2</div><div class="l">TFLOPs 推理(表 4;LongLRM 20.2,手算 −19.8%)</div></div>
+<div class="stat"><div class="v">4M</div><div class="l">高斯数 @540×960×32(表 4;LongLRM 剪枝后 8M)</div></div>
+<div class="stat"><div class="v">25.20</div><div class="l">DL3DV-140 PSNR(前馈 +10 步后优化,18 s;Scaffold-GS 30k 步 24.77 / 16 min)</div></div>
+<div class="stat"><div class="v">−65.5%</div><div class="l">GFLOPs(非对称 vs 等粒度双分支,表 6c 手算 2033/5892)</div></div>
+<div class="stat"><div class="v">54 h</div><div class="l">估计训练总时长(表 1 累加,手算 54.44;LongLRM 76.67 h)</div></div>
+</div>
+<p><b>核心贡献(逐条对应论文证据):</b></p>
+<ol>
+<li><b>两条可验证的观察,而不是一句「效果不好」。</b>(i) 高精度几何非必需 —— 引用 2DGS / SuGaR 的「渲染好但表面重建一般」现象,并用自测支撑:表 6c 中「等粒度双分支」几何更准($\delta{<}1.25$ 0.49 vs 0.41)但 NVS 质量<b>完全相同</b>(19.24 vs 19.24),而 GFLOPs 是 5892 vs 2033。(ii) 外观比几何好学 —— 「等粒度双分支」与「非对称分支」都把外观交互限制在帧内,两者都优于跨帧处理一切的「单分支」(19.24 / 19.24 vs 19.11)。证据:§3.1、§4.4 表 6c。</li>
+<li><b>三重非对称架构。</b>输入粒度($p_c{=}16$ / $p_f{=}8$)、计算分配(跨帧 vs 帧内)、参数分布(几何约 90%)三个维度同时不对称;作者显式论证「粗粒度几何」与「给几何分支更多参数」不矛盾 —— 即使输出粗深度,网络仍需隐式完成跨视角匹配与多视立体,需要大容量。证据:§3.2;表 A3 逐档验证 90% 最优。</li>
+<li><b>稀疏注意力模块。</b>把 MaxViT 的 grid attention 从单帧扩到多帧:先按帧用卷积块聚合局部信息(保住上下文完整性),再按 $p_g{=}2$ 网格切分、把序列长度压到 1/4 后做 self-attention。540×960 训练迭代 6.0 s vs 全注意力 10.5 s(手算 −42.9%),而精度几乎不变(表 6b 19.24 vs 19.19);去掉卷积块则掉 1.46 dB。证据:§3.3、表 1、表 6b。</li>
+<li><b>效率与泛化双赢的实证。</b>训练迭代时间/显存/参数量/推理 TFLOPs 四项全面低于 LongLRM;零样本在 TnT / Mip360 / Deep Blending / Replica 上更优,其中 Replica(10 步后优化)高 2.46 dB。证据:表 1/2/3/4。</li>
+<li><b>顺带在稀疏视角上也不弱。</b>RE10K 2 视角 28.27 PSNR / 0.105 LPIPS,参数效率优于 GS-LRM(300M)、DepthSplat(354M)。证据:表 5。<span class="uncertain">⚠️【待核实】表 5 未说明该模型是否在 RE10K 上训练过(§4.1 只说在 DL3DV 训练集上训练),也未说明 2 视角输入如何适配 32 视角训练</span></li>
+</ol>
+<div class="callout key"><b>本笔记的判断:</b>这篇的价值不在「又一个 SOTA 数字」,而在于它把「前馈 3DGS 该把算力花在哪」这个问题做成了<b>可量化的分配问题</b>:粗细两种 token 粒度 × 跨帧/帧内两种交互 × 参数配比,每一条都有消融表支撑。表 6c 那组「几何更准但渲染一样好、算力省 65%」是全篇最干净的一条证据。但它有两个必须记住的边界:①<b>纯前馈在 DL3DV-140 上并没有超过 LongLRM</b>(24.00 vs 24.10,见 §12 复核),优势全在零样本与效率;②<b>仓库只有 README,一行代码都没有</b>,所有超参无源码可验,复现成本极高。详见 §15、§16。</div>
+</section>
+
+<section class="section" id="s2">
+<h2><span class="num">2</span>研究背景与动机</h2>
+<h3>2.1 长序列前馈 3DGS 的「形状」</h3>
+<p>逐场景优化(3DGS / Scaffold-GS)质量好但要 13–16 分钟;前馈式「高斯重建模型」(pixelSplat / MVSplat / GS-LRM / DepthSplat)一次前向出高斯,快但多数只吃 ≤16 个稀疏视角。LongLRM 把这条线推到<b>高分辨率长序列</b>:32 张 960×540 图像、约 25 万 token、1 秒重建,靠 Mamba2 + Transformer 混合堆叠、轻量 token merging 与高斯剪枝。AsySplat 承接的正是这个设定(已知相机位姿、32 视角、960P),并把 LongLRM 当作唯一的主要对手。</p>
+<h3>2.2 作者指认的具体失败模式</h3>
+<div class="grid-3">
+<div class="card"><h4>F1 · 细 patch 逼出的交互爆炸</h4><p>要保高保真渲染,patch 必须切得小;patch 越小 token 越多;而 token 交互成本随长度<b>平方</b>(注意力)或<b>线性</b>(Mamba)增长 —— 论文称之为一个「近乎无解的死循环」。LongLRM 的做法是 Mamba + token merging + 剪枝来缓解,AsySplat 认为这是<b>缓解症状而非去掉冗余</b>:计算仍然全部压在帧间交互上。</p></div>
+<div class="card"><h4>F2 · 几何与外观被同等对待</h4><p>此前方法把「恢复场景三维结构」与「决定每个位置的外观细节」这两件<b>性质截然不同</b>的任务,分配了<b>完全相同</b>的 token 粒度与交互方式(§1 原文:"allocate identical computation agnostically to geometry and appearance modeling")。作者认为这才是臃肿的根源 —— 冗余不在某个模块里,而在<b>分配方案</b>里。</p></div>
+<div class="card"><h4>F3 · 单纯堆层数抬高参数需求</h4><p>简单叠加层数同时抬高计算开销<b>与</b>参数需求(§3.1)。表 6d 是这条的正面回应:把 LongLRM 砍到 18 层(103M)、24 层降维(99M)、或改用与 AsySplat 相同的层级参数分配(102M),三者全部不如 98M 的 AsySplat(19.24 vs 18.39 / 18.39 / 17.71)—— <b>参数一样多但分配方式不同,差 0.85–1.53 dB</b>。</p></div>
+</div>
+<h3>2.3 核心洞察(insight)</h3>
+<div class="callout key"><b>洞察:</b>把「把计算花在哪」当成一个分配问题来解。两个前提观察:<b>(i) 高精度几何不是高质量渲染的必要条件</b> —— 3DGS 的高保真主要来自大量高斯的 alpha 合成,而非精确几何;这与表面重建文献(2DGS、SuGaR)里「渲染质量高但几何指标一般」的报告一致。<b>(ii) 外观属性必须高精度,但它比几何容易学得多</b> —— 一旦多视角深度定了,网络只需把 2D 像素对齐的线索映射成外观属性,不需要帧间交互。由此推出三条分配规则:<b>几何用粗 token(精度需求低)、外观用细 token(精度需求高)、昂贵的跨帧交互只给几何(难度高)、便宜的帧内交互给外观(难度低)、参数向几何倾斜(容量需求高)</b>。</div>
+<div class="callout warn"><b>⚠️ 作者的关键假设及其失效条件:</b>①「粗几何足够」建立在「场景能被 alpha 合成近似」的假设上 —— 对<b>强视角相关材质、镜面/半透明、需要精确表面</b>的场景,粗几何可能直接失效(论文未做任何此类场景的验证,见 §16);②「外观只需帧内交互」假设外观可由单帧 RGB + 几何上下文决定 —— 若外观本身需要跨视角消歧(例如重复纹理区、遮挡补全),帧内分支无从获得证据;③「算力省下来可以再投资」是论文自己承认的开放项(App D:把省下的参数用于引入基于误差的致密化,留作 future work)—— <b>目前省下的算力并没有转成质量</b>,LPIPS 仍落后优化方法。</div>
+</section>
+
+<section class="section" id="s3">
+<h2><span class="num">3</span>算法总体框架</h2>
+<h3>3.1 输入 / 输出定义</h3>
+<ul>
+<li><b>输入:</b>$V$ 张 RGB 图像 $\{I_i\}_{i=1}^{V}$,$I_i\in\mathbb{R}^{H\times W\times 3}$,<b>连同已知的相机内参 K 与外参</b>(§3.2 原文:"together with their camera intrinsics and extrinsics")。默认 $V{=}32$、$H{\times}W{=}540{\times}960$(§4.2)。位姿是硬输入,不是估计出来的 —— 这一点与 pose-free 路线(AnySplat / QuerySplat / ZipSplat)不可直接横比(见 §14、§12.5)。</li>
+<li><b>输出:</b>$N$ 个 3D 高斯 $\{(\boldsymbol{\mu}_n,\alpha_n,\mathbf{s}_n,\mathbf{q}_n,\mathbf{SH}_n)\}_{n=1}^{N}$,分别为中心、不透明度、尺度、四元数、球谐系数;球谐阶数 3(App A)。高斯总数 $N = VHW(p_f/p_c)^2$,在 $p_c{=}16,p_f{=}8$ 下为像素对齐方案的 <b>1/4</b>。</li>
+</ul>
+<h3>3.2 符号表</h3>
+<table>
+<tr><th>符号</th><th>含义</th><th>形状 / 取值(论文出处)</th></tr>
+<tr><td>$V$</td><td>输入视角数</td><td>默认 32(§4.2);表 A1 另测 64</td></tr>
+<tr><td>$p_c,\ p_f$</td><td>几何 / 外观分支的 patch 尺寸</td><td>$16$ / $8$,$p_f<p_c$(§4.2)</td></tr>
+<tr><td>$d_c,\ d_f$</td><td>两分支初始 embedding 维度</td><td>$192$ / $256$(§4.2)<span class="uncertain">⚠️ 注意外观分支的初始维度反而更宽</span></td></tr>
+<tr><td>$\mathbf{C}^{0}$</td><td>粗粒度 token(几何分支输入)</td><td>$(VHW/p_c^2)\times d_c$,跨帧展平为单条序列(§3.2)</td></tr>
+<tr><td>$\mathbf{F}^{0}$</td><td>细粒度 token(外观分支输入)</td><td>$V\times(HW/p_f^2)\times d_f$,<b>保留帧维度</b>(§3.2)</td></tr>
+<tr><td>$\{d_s\}_{s=1}^{3}$</td><td>几何分支三个 stage 的 token 维度(层级递增)</td><td>$\{192,512,896\}$(§4.2)</td></tr>
+<tr><td>$N_b,\ N_a$</td><td>每 stage 的双向 Mamba / 稀疏注意力层数</td><td>$4$ / $4$,每 stage 共 8 层(§4.2)</td></tr>
+<tr><td>$N_v$</td><td>外观分支每 stage 的 MambaVision 层数</td><td>$2$,三 stage 共 6 层(§4.2)</td></tr>
+<tr><td>$p_g$</td><td>稀疏注意力的网格划分尺寸</td><td>$2$(§4.2);论文 Figure 3 中为示意 clarity 同样取 2</td></tr>
+<tr><td>$z$</td><td>每个高斯的参数个数</td><td>由 SH degree 3 决定(App A);论文未给具体数值</td></tr>
+<tr><td>$V_t$</td><td>训练时的目标视角数</td><td>渲染 $V_t$ 个目标位姿与 GT 比对(App A)</td></tr>
+<tr><td>$\lambda_p,\ \lambda_d$</td><td>感知损失 / 深度监督权重</td><td>$0.5$ / $0.01$(App A)</td></tr>
+</table>
+<h3>3.3 阶段划分</h3>
+<ol>
+<li><b>双粒度 tokenization(一次):</b>图像与其对应的 <b>Plücker 光线</b>拼接后,分别按 $p_c{=}16$ 与 $p_f{=}8$ 切成粗、细两组 token。粗组展平成一条跨帧序列,细组保留帧维度。</li>
+<li><b>三个 stage 的双流处理:</b>几何分支每 stage 依次跑 $N_b{=}4$ 层<b>双向 Mamba</b> + $N_a{=}4$ 层<b>稀疏注意力</b>(维度 192→512→896);外观分支每 stage 跑 $N_v{=}2$ 层 <b>MambaVision</b>(宽度恒为 256,<b>逐帧独立</b>)。</li>
+<li><b>每 stage 末尾的双向连接:</b>粗 token 用 cross-attn 吸收细 token 的高频线索;细 token 先 cross-attn 接收粗 token 的几何上下文,再过一层 self-attn。<b>全部在帧内完成</b>。</li>
+<li><b>合并与高斯预测:</b>两路输出各自 reshape 成 2D token map,细图经 stride $=p_c/p_f{=}2$ 的 $3\times3$ 卷积下采样后与粗图相加,得到 $V\times(H/p_c)\times(W/p_c)\times d_3$;再用线性解码器把<b>每个像素映射为 $p_f^2{=}64$ 个高斯</b>,总数 $VHW/4$。</li>
+</ol>
+<h3>3.4 总体数据流图</h3>
+<div class="mermaid">
+flowchart TD
+    IMG["输入: V=32 张 540×960 RGB<br/>+ 已知内外参 → Plücker 光线"] --> TOK
+    subgraph TOK["① 双粒度 tokenization"]
+        T1["拼接 RGB + Plücker rays"] --> TC["粗 token C⁰<br/>patch p_c=16<br/>(VHW/256) × 192<br/>跨帧展平"]
+        T1 --> TF["细 token F⁰<br/>patch p_f=8<br/>V × (HW/64) × 256<br/>保留帧维度"]
+    end
+    TC --> G1
+    TF --> A1
+    subgraph GEO["② 几何分支 · 约 90% 参数 · 跨帧交互"]
+        G1["Stage 1: d=192<br/>4× 双向 Mamba + 4× 稀疏注意力"] --> G2["Stage 2: d=512<br/>4× 双向 Mamba + 4× 稀疏注意力"]
+        G2 --> G3["Stage 3: d=896<br/>4× 双向 Mamba + 4× 稀疏注意力"]
+    end
+    subgraph APP["③ 外观分支 · 约 10% 参数 · 仅帧内交互"]
+        A1["Stage 1: d=256<br/>2× MambaVision (逐帧)"] --> A2["Stage 2: d=256<br/>2× MambaVision (逐帧)"]
+        A2 --> A3["Stage 3: d=256<br/>2× MambaVision (逐帧)"]
+    end
+    G1 <-->|"双向连接"| A1
+    G2 <-->|"双向连接"| A2
+    G3 <-->|"双向连接"| A3
+    G3 --> MERGE
+    A3 --> MERGE
+    subgraph MERGE["④ 合并与高斯预测"]
+        M1["O_out = C_out + Conv3×3(F_out, stride=2)<br/>V × (H/16) × (W/16) × 896"] --> M2["线性解码: 每像素 → p_f² = 64 个高斯"]
+        M2 --> M3["N = VHW(p_f/p_c)² = VHW/4<br/>540×960×32 → 4,147,200 ≈ 4M"]
+    end
+    M3 --> RENDER["渲染目标视角 → MSE + 感知损失<br/>+ 单目视差 SmoothL1"]
+    style IMG fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style MERGE fill:#ede9fe,stroke:#8b5cf6,color:#3b0764
+    style RENDER fill:#d1fae5,stroke:#10b981,color:#065f46
+</div>
+<div class="figure">
+<img src="images/2607.10995/fig2_framework.png" loading="lazy" alt="AsySplat 框架总览">
+<div class="caption"><b>图1</b>(论文 Figure 2)<b>AsySplat 框架总览。</b>上蓝框为几何分支(粗 token、大计算量、大参数),下红框为外观分支(细 token、小计算量、小参数),两条流在每个 stage 末尾通过右侧的 Bilateral Connection Module 交换信息,最后合并预测高斯。注意几何分支的宽度逐 stage 递增(层级设计),而外观分支宽度恒定。</div>
+</div>
+<div class="figure">
+<img src="images/2607.10995/fig1_overhead.png" loading="lazy" alt="两条观察与开销/性能对比">
+<div class="caption"><b>图2</b>(论文 Figure 1)<b>两条观察的证据 + 开销与性能对比。</b>左上角:引用的 3DGS / SuGaR / 2DGS 三篇工作里,「几何 F1 score」普遍偏低而「视图合成 PSNR」很高 —— 这是观察 (i) 的外部证据。左下角:自家模型用粗 token 估出的几何依然「整体正确」。右侧两组柱状图:开销面板(参数量 142→98、训练 76→54 h、高斯数 8→4、后优化 5→2 s/iter、TFLOPs 20→16,均标 −30%/−30%/−50%/−60%/−20%)与性能面板(各数据集 PSNR 增量)。<b>⚠️ 性能面板的对比配置图注未说明,本笔记复核发现 DB 的 +1.01 与表 2 的 28 步 vs LongLRM10 步口径(1.11)对不上,详见 §12.2。</b></div>
+</div>
+</section>
+
+<section class="section" id="s4">
+<h2><span class="num">4</span>模块一:双粒度 tokenization 与几何分支</h2>
+<h3>4.1 网络结构表</h3>
+<table>
+<tr><th>步骤</th><th>输入张量</th><th>算子</th><th>输出张量</th></tr>
+<tr><td>1 · 光线拼接</td><td>$V\times3\times H\times W$ + 每像素 Plücker 射线(6 维)</td><td>通道拼接</td><td>$V\times 9\times H\times W$<span class="uncertain">⚠️【推测】论文只说「concatenate the images with their associated Plücker rays」,未给通道数;6 维 Plücker 是常规约定</span></td></tr>
+<tr><td>2a · 粗 token 化</td><td>同上</td><td>patch $p_c{=}16$ + 线性嵌入到 $d_c{=}192$</td><td>$\mathbf{C}^{0}\in\mathbb{R}^{(VHW/256)\times 192}$,<b>跨帧展平为单条序列</b></td></tr>
+<tr><td>2b · 细 token 化</td><td>同上</td><td>patch $p_f{=}8$ + 线性嵌入到 $d_f{=}256$</td><td>$\mathbf{F}^{0}\in\mathbb{R}^{V\times(HW/64)\times 256}$,<b>保留帧维度</b></td></tr>
+<tr><td>3 · 几何 stage $s$</td><td>$\mathbf{C}^{s-1}$: $(VHW/p_c^2)\times d_{s-1}$</td><td>$N_b{=}4$ 层双向 Mamba → $N_a{=}4$ 层稀疏注意力;维度线性投影到 $d_s$</td><td>$\mathbf{T}^{s}_{N_a}$: $(VHW/p_c^2)\times d_s$</td></tr>
+<tr><td>4 · 稀疏注意力内部</td><td>$(VHW/p_c^2)\times d_s$</td><td>reshape 成 $V$ 张 2D token map → <b>两个卷积块</b>($3\times3$ Conv + BatchNorm + GELU,论文 Figure 3 标注 $\times2$)→ 按 $p_g{=}2$ 网格切分 → self-attention → 还原</td><td>注意力序列长度 $p_g^2\times\frac{VHW}{(p_g p_c)^2}\times d_s = 4\times\frac{VHW}{1024}\times d_s$(即原长度的 1/4)</td></tr>
+</table>
+<h3>4.2 数学形式化</h3>
+<div class="equation">$$\mathbf{B}^{s}_{0}=\mathbf{C}^{s-1},\quad \mathbf{B}^{s}_{l}=\mathrm{Mamba}_{l}\big(\mathbf{B}^{s}_{l-1}\big),\ l=1,\dots,N_b;\qquad \mathbf{T}^{s}_{0}=\mathbf{B}^{s}_{N_b},\quad \mathbf{T}^{s}_{l}=\mathrm{SparseAttn}_{l}\big(\mathbf{T}^{s}_{l-1}\big),\ l=1,\dots,N_a$$<span class="tag">(式 1)</span></div>
+<p>其中 $\mathbf{B}^{s}_{l}$ 与 $\mathbf{T}^{s}_{l}$ 形状均为 $(VHW/p_c^2)\times d_s$。Mamba 取<b>双向</b>扫描(Vision Mamba [69]),前向 + 后向各扫一遍,让每个 token 拿到完整上下文;状态维度 256(App A)。注意力侧全部为稀疏注意力,配合 FlashAttention-2、gradient checkpointing、BFloat16(§4.2)。所有 transformer 块(含稀疏注意力与双向连接里的全注意力)在 query/key 投影后施加 <b>RMSNorm</b>(App A,引 Llama)。</p>
+<h3>4.3 前向流程</h3>
+<ol>
+<li>几何分支处理<b>整条跨帧序列</b>(长度 $VHW/p_c^2$),这是它与外观分支的根本区别 —— 跨视角匹配必须在所有视角之间建立对应关系,无法拆成帧内。</li>
+<li>每个 stage 内先跑 4 层双向 Mamba(线性复杂度,快速获取长程上下文),再跑 4 层稀疏注意力(补 Mamba 不擅长的<b>显式匹配</b>)。</li>
+<li>三个 stage 的宽度从 192 → 512 → 896 递增(层级设计),把容量留给后段的高层推理。</li>
+<li>每个 stage 结束时把 $\mathbf{T}^{s}_{N_a}$ 交给双向连接模块,与外观分支交换信息,得到 $\mathbf{C}^{s}$ 进入下一 stage。</li>
+<li>稀疏注意力层的 expansion ratio 三个 stage 依次为 <b>1 / 2 / 3</b>(§4.2)—— 越靠后的 stage 越「宽」。</li>
+</ol>
+<h3>4.4 模块内部图</h3>
+<div class="mermaid">
+flowchart LR
+    C0["C^{s-1}<br/>(VHW/256) × d_{s-1}"] --> P["线性投影到 d_s"]
+    P --> B1["双向 Mamba ×4<br/>(状态维 256)"]
+    B1 --> B2["每 token 获得前向+后向完整上下文"]
+    B2 --> S1["稀疏注意力 ×4<br/>(grid p_g=2)"]
+    subgraph SP["稀疏注意力内部"]
+        R1["Reshape → V 张 2D token map"] --> CV["3×3 Conv + BN + GELU ×2<br/>(逐帧, 聚合局部信息)"]
+        CV --> GR["按 p_g×p_g 网格划分<br/>→ 重排为长度 1/4 的序列"]
+        GR --> SA["Self-Attention<br/>(RMSNorm on Q/K)"]
+        SA --> RR["Rearrange 回原序列形状"]
+    end
+    S1 --> SP
+    SP --> T["T^{s}_{N_a}<br/>(VHW/256) × d_s"]
+    T --> BI["→ 双向连接模块"]
+    style SP fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style T fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+</div>
+<h3>4.5 监督信号</h3>
+<p>几何分支<b>没有直接的几何监督头</b> —— 它的输出通过合并后进入高斯预测,由渲染损失间接监督。但训练稳定性依赖一条外部信号:App A 沿用 LongLRM,引入<b>单目视差估计</b>(Depth Anything V2 [55])作为深度监督 $\mathcal{L}_{\text{depth}}$(SmoothL1,归一化视差图,权重 $\lambda_d{=}0.01$),预测与 GT 视差图<b>都按 $p_c/p_f{=}2$ 下采样</b>。论文自己点明了这条监督的含义:「尽管用了单目深度监督,AsySplat 建模的仍是粗粒度几何」,因为输入是粗 token、输出又是像素对齐预测下采样后的结果,几何只会更粗。</p>
+<div class="callout warn"><b>⚠️ 一个容易被跳过的事实:</b>深度监督的 GT 来自<b>单目</b>估计而非真实深度,且被下采样到 $H/16$ 量级 —— 所以表 6c 里的 $\delta{<}1.25$ / AbsRel 数值只能理解为「相对单目 teacher 的一致性」,不能当成真实几何精度。表 A2 用 ScanNet++ 报深度指标,但正文未说明该评测是否用 GT 深度。<span class="uncertain">⚠️【待核实】表 A2 的 ScanNet++ 深度指标 GT 来源论文未说明</span></div>
+<div class="figure">
+<img src="images/2607.10995/fig5_depth.png" loading="lazy" alt="AsySplat 渲染与深度预测">
+<div class="caption"><b>图3</b>(论文 Figure 5)<b>渲染结果与深度预测。</b>上排为渲染图,下排为对应的预测深度。论文用它论证「即便几何分支只吃 patch 16 的粗 token,模型仍能重建出<b>整体正确</b>的场景几何」。<b>本笔记的读法:</b>深度图确实没有结构性错误(墙、吧台、雕像的层次都在),但<b>边界明显发糊、细物体(吊灯、吧椅腿)几乎糊成一片</b> —— 这正是「粗几何」的直观形态。对 NVS 足够,对网格导出 / 3DMM 对齐这类需要精确表面的下游任务则不够(见 §15.1)。</div>
+</div>
+</section>
+
+<section class="section" id="s5">
+<h2><span class="num">5</span>模块二:外观分支(帧内 MambaVision)</h2>
+<h3>5.1 网络结构表</h3>
+<table>
+<tr><th>步骤</th><th>输入张量</th><th>算子</th><th>输出张量</th></tr>
+<tr><td>1 · 细 token 化</td><td>RGB + Plücker rays</td><td>patch $p_f{=}8$ → 线性嵌入 $d_f{=}256$</td><td>$\mathbf{F}^{0}\in\mathbb{R}^{V\times(HW/64)\times256}$</td></tr>
+<tr><td>2 · 外观 stage $s$</td><td>$\mathbf{F}^{s-1}$: $V\times(HW/64)\times256$</td><td>$N_v{=}2$ 层 MambaVision,<b>逐帧独立执行</b></td><td>$\mathbf{M}^{s}_{N_v}$: $V\times(HW/64)\times256$(形状不变)</td></tr>
+<tr><td>3 · 宽度策略</td><td>—</td><td><b>不做层级递增</b>,三 stage 恒为 256</td><td>—</td></tr>
+<tr><td>4 · 状态维度</td><td>—</td><td>MambaVision 状态维度 <b>16</b>(几何分支是 256)</td><td>—</td></tr>
+</table>
+<h3>5.2 数学形式化</h3>
+<div class="equation">$$\mathbf{M}^{s}_{0}=\mathbf{F}^{s-1},\qquad \mathbf{M}^{s}_{l}=\mathrm{MambaVision}_{l}\big(\mathbf{M}^{s}_{l-1}\big),\ l=1,\dots,N_v$$<span class="tag">(式 2)</span></div>
+<p>$\mathbf{M}^{s}_{l}$ 形状恒为 $V\times(HW/p_f^2)\times d_f$,<b>式 (2) 中所有运算都在帧内完成</b>。MambaVision [22] 相比双向 Mamba 的两处改动:把因果卷积换成标准卷积,并额外加一条非选择性扫描分支 —— 作者称这样「增强全局建模能力,同时比双向 Mamba 更高效」(§3.2)。</p>
+<h3>5.3 前向流程与「为什么这样做」</h3>
+<ol>
+<li><b>有效序列长度被帧数封顶。</b>虽然细 token 序列 $\mathbf{F}^{0}$ 远长于粗 token 序列,但由于交互只在帧内,实际参与计算的序列长度是<b>每帧 token 数</b> $HW/p_f^2$,而不是 $VHW/p_f^2$。论文原话:「其计算成本不会随视角数显著增长」—— 这是整篇论文最关键的一句效率论断。</li>
+<li><b>机制解释。</b>外观属性(不透明度、球谐颜色)的监督来自像素对齐的 RGB 证据;一旦几何定了,把 2D 线索映射到高斯属性是「相对直接的」,不需要跨视角匹配。作者引用场景生成工作(WonderWorld [58])作为这一性质的旁证。</li>
+<li><b>参数只给约 10%。</b>因为外观更容易学;作者称这与 SlowFast [17] 的设计相似(双流网络按难度分配容量)。表 A3 逐档验证:几何分支占比 90% 时两个数据集都最好。</li>
+<li><b>宽度恒定、不做层级。</b>与几何分支的 192→512→896 形成对比 —— 外观分支不需要逐级扩张容量。</li>
+</ol>
+<h3>5.4 模块内部图</h3>
+<div class="mermaid">
+flowchart TD
+    F0["F^{s-1}<br/>V × (HW/64) × 256<br/>保留帧维度"] --> SPLIT["按帧拆开: V 条独立序列<br/>每条长度 HW/64 = 8100<br/>(540×960 下)"]
+    SPLIT --> MV["每帧独立跑 2 层 MambaVision<br/>(状态维 16, 标准卷积 + 非选择性扫描分支)"]
+    MV --> MERGE2["拼回 V × (HW/64) × 256"]
+    MERGE2 --> BI["→ 双向连接模块 (帧内)"]
+    note1["关键: 有效序列长度 = HW/p_f² 而非 VHW/p_f²<br/>→ 计算成本不随视角数增长"]
+    MV --- note1
+    style note1 fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style F0 fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+</div>
+<h3>5.5 监督信号</h3>
+<p>外观分支<b>无独立监督头</b>,与几何分支合并后统一由 $\mathcal{L}_{\text{image}}$(MSE + 感知损失)监督。消融显示这条分支并非可有可无:去掉 MambaVision(表 6a「w/o MambaVision」)掉 0.18 dB、SSIM 掉 0.02;若<b>只用</b>细 token 预测高斯(「Pred. from fine」)掉 0.22 dB;若<b>只用</b>粗 token(「Pred. from coarse」)掉 0.70 dB。论文结论是「两条分支的输出对高斯预测是互补的」。</p>
+<div class="callout warn"><b>⚠️ 关于「10% 参数」的口径:</b>论文正文写「about 10% of the total」,表 A3 的「Geometry Branch Ratio」列写 90%(即外观 10%)。但表 6d 显示 AsySplat 共 30 层(几何 24 + 外观 6),<b>层数比是 80:20 而参数比是 90:10</b> —— 说明外观分支每层参数远少于几何分支(宽度恒 256 + 状态维 16,而几何分支宽度逐级扩到 896 + 状态维 256)。引用「10%」时指的是<b>参数</b>而非层数或 FLOPs。</div>
+</section>
+
+<section class="section" id="s6">
+<h2><span class="num">6</span>模块三:双向连接模块</h2>
+<h3>6.1 网络结构表</h3>
+<table>
+<tr><th>步骤</th><th>输入</th><th>算子</th><th>输出</th></tr>
+<tr><td>1 · 准备</td><td>$\mathbf{T}^{s}_{N_a}$: $(VHW/p_c^2)\times d_s$;$\mathbf{M}^{s}_{N_v}$: $V\times(HW/p_f^2)\times d_f$</td><td>粗 token <b>Reshape</b> 成 $V\times(HW/p_c^2)\times d_s$</td><td>$\tilde{\mathbf{C}}^{s}$,$\tilde{\mathbf{F}}^{s}$</td></tr>
+<tr><td>2 · 细→粗</td><td>$\tilde{\mathbf{C}}^{s}$(query 侧)、$\tilde{\mathbf{F}}^{s}$(key/value 侧)</td><td><b>Cross-Attention</b>(帧内)</td><td>Reshape 回 $(VHW/p_c^2)\times d_s$ 得 $\mathbf{C}^{s}$</td></tr>
+<tr><td>3 · 粗→细</td><td>$\tilde{\mathbf{F}}^{s}$(query 侧)、$\tilde{\mathbf{C}}^{s}$(key/value 侧)</td><td><b>Cross-Attention</b>(帧内)</td><td>中间结果</td></tr>
+<tr><td>4 · 细化</td><td>上一步输出</td><td><b>Self-Attention</b>(帧内)</td><td>$\mathbf{F}^{s}$: $V\times(HW/p_f^2)\times d_f$</td></tr>
+</table>
+<h3>6.2 数学形式化</h3>
+<div class="equation">$$\tilde{\mathbf{C}}^{s}=\mathrm{Reshape}\big(\mathbf{T}^{s}_{N_a}\big),\quad \tilde{\mathbf{F}}^{s}=\mathbf{M}^{s}_{N_v};\qquad
+\mathbf{C}^{s}=\mathrm{Reshape}\big(\mathrm{CrossAttn}(\tilde{\mathbf{C}}^{s},\tilde{\mathbf{F}}^{s})\big),\quad
+\mathbf{F}^{s}=\mathrm{SelfAttn}\big(\mathrm{CrossAttn}(\tilde{\mathbf{F}}^{s},\tilde{\mathbf{C}}^{s})\big)$$<span class="tag">(式 3)</span></div>
+<p>两个 Reshape 负责在 $(VHW/p_c^2)\times d_s$ 与 $V\times(HW/p_c^2)\times d_s$ 之间互转 —— <b>也就是说粗 token 在这里被「按帧拆开」,因此整个双向连接模块的所有计算都是帧内的</b>。这一点很重要:粗 token 的跨帧交互只发生在几何分支内部的 Mamba / 稀疏注意力里,一旦进入连接模块就退回帧内。</p>
+<h3>6.3 机制解释:两条链路各自在传什么</h3>
+<ul>
+<li><b>细 → 粗(高频线索上行):</b>粗 token 吸收细 token 的高频线索。论文原话:"Coarse-grained tokens absorb high-frequency cues from the fine-grained tokens"。</li>
+<li><b>粗 → 细(几何上下文下行):</b>细 token 接收几何上下文以辅助外观属性预测。论文给了一个具体机制例子:<b>高斯的尺度往往与其深度相关</b> —— 缺了深度,尺度无从判断。</li>
+<li><b>不对称的重要性。</b>表 6a 的两条消融给出了量化:去掉「细→粗」链路(「Cross-attn w/ fine-to-coarse」)只掉 <b>0.14 dB</b>;去掉「粗→细」链路(「Cross-attn w/ coarse-to-fine」)掉 <b>1.91 dB</b>(19.24 → 17.33,SSIM 0.53 → 0.44,LPIPS 0.49 → 0.54)。<b>几何 → 外观这条链路的重要性是反向链路的 13 倍以上</b> —— 这与「外观必须依赖几何上下文」的设计动机一致,也说明细 token 自身学不出尺度/不透明度这类几何相关的量。</li>
+</ul>
+<h3>6.4 模块内部图</h3>
+<div class="mermaid">
+flowchart TD
+    GT["几何分支输出 T^{s}_{N_a}<br/>(VHW/256) × d_s"] --> RS1["Reshape<br/>→ V × (HW/256) × d_s"]
+    AT["外观分支输出 M^{s}_{N_v}<br/>V × (HW/64) × 256"] --> CA1
+    RS1 --> CA1["Cross-Attn<br/>(粗 token 作 query,<br/>细 token 作 key/value)"]
+    CA1 --> RS2["Reshape<br/>→ (VHW/256) × d_s"]
+    RS2 --> CS["C^{s} → 下一 stage"]
+    AT --> CA2["Cross-Attn<br/>(细 token 作 query,<br/>粗 token 作 key/value)"]
+    RS1 --> CA2
+    CA2 --> SA["Self-Attn (帧内)"]
+    SA --> FS["F^{s} → 下一 stage"]
+    CA1 -.->|"细→粗: 高频线索<br/>消融只掉 0.14 dB"| CA2
+    CA2 -.->|"粗→细: 几何上下文<br/>消融掉 1.91 dB"| CA1
+    style CA1 fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style CA2 fill:#fee2e2,stroke:#ef4444,color:#7f1d1d
+    style SA fill:#fef3c7,stroke:#f59e0b,color:#78350f
+</div>
+<div class="figure">
+<img src="images/2607.10995/fig2_bilateral.png" loading="lazy" alt="双向连接模块细节">
+<div class="caption"><b>图4</b>(论文 Figure 2 右下角局部,本笔记裁剪放大)<b>双向连接模块。</b>上路(几何)Reshape → Cross-Attn → Reshape,张量形状标注为 $V\times(H/p_c\cdot W/p_c)\times d_s$;下路(外观)→ Cross-Attn → Self-Attn。<b>两条虚线即两条跨分支链路:</b>橙色虚线从细 token(下方橙点)指向<b>上</b>路 Cross-Attn = 细→粗(高频线索上行);蓝色虚线从粗 token(上方蓝点)指向<b>下</b>路 Cross-Attn = 粗→细(几何上下文下行)。全部计算在帧内完成。<b>对照 §13.1 的消融:</b>橙色这条只值 0.14 dB,蓝色这条值 1.91 dB。</div>
+</div>
+<h3>6.5 监督信号</h3>
+<p>该模块<b>无直接监督</b>,梯度来自两路最终合并后的渲染损失。注意两条 cross-attn 链路的重要性差异极大(0.14 vs 1.91 dB),但论文未对这一差异做进一步分析 —— 本笔记认为这暗示「外观分支需要几何上下文」远强于「几何分支需要外观高频」,是一个值得深挖的方向(见 §16)。</p>
+</section>
+
+<section class="section" id="s7">
+<h2><span class="num">7</span>模块四:合并与高斯预测</h2>
+<h3>7.1 网络结构表</h3>
+<table>
+<tr><th>步骤</th><th>输入</th><th>算子</th><th>输出</th></tr>
+<tr><td>1 · 2D token map</td><td>$\mathbf{C}^{3}$、$\mathbf{F}^{3}$</td><td>各自 reshape 成 2D token map</td><td>$\mathbf{C}^{\text{out}}$: $V\times(H/16)\times(W/16)\times d_3$;$\mathbf{F}^{\text{out}}$: $V\times(H/8)\times(W/8)\times d_f$</td></tr>
+<tr><td>2 · 融合</td><td>$\mathbf{C}^{\text{out}}$、$\mathbf{F}^{\text{out}}$</td><td>$\mathrm{Conv}_{3\times3}(\mathbf{F}^{\text{out}},\ \mathrm{stride}=p_c/p_f{=}2)$ 加到 $\mathbf{C}^{\text{out}}$ 上</td><td>$\mathbf{O}^{\text{out}}$: $V\times(H/16)\times(W/16)\times d_3$</td></tr>
+<tr><td>3 · 解码</td><td>$\mathbf{O}^{\text{out}}$ 的<b>每个像素</b></td><td>线性解码器 → $p_f^2{=}64$ 个高斯</td><td>$V\times(Hp_f/p_c)\times(Wp_f/p_c)\times z = V\times(H/2)\times(W/2)\times z$</td></tr>
+<tr><td>4 · 汇总</td><td>—</td><td>重排</td><td>$N = VHW(p_f/p_c)^2 = VHW/4$ 个高斯</td></tr>
+</table>
+<h3>7.2 数学形式化</h3>
+<div class="equation">$$\mathbf{O}^{\text{out}}=\mathbf{C}^{\text{out}}+\mathrm{Conv}_{3\times3}\big(\mathbf{F}^{\text{out}},\ \mathrm{stride}=p_c/p_f\big)$$<span class="tag">(式 4)</span></div>
+<p>融合用<b>步长卷积下采样细图再相加</b>,而不是 concat 或 cross-attn —— 论文未解释为何选相加,但结果上它是有效的:表 6a 显示两种 token 都要用上才最好。输出的 $\mathbf{O}^{\text{out}}$ 是<b>像素对齐</b>的:每个位置对应输入图像下采样 $p_c/p_f{=}2$ 倍后的一格,再做「像素对齐预测」。</p>
+<h3>7.3 高斯数量的算术(可复核)</h3>
+<table>
+<tr><th>配置</th><th>手算</th><th>论文报告</th><th>一致性</th></tr>
+<tr><td>DL3DV 540×960 ×32 视角</td><td>$32\times540\times960\times(8/16)^2 = 4{,}147{,}200$</td><td>4M(表 4)</td><td>✅</td></tr>
+<tr><td>Replica 540×744 ×32 视角</td><td>$32\times540\times744\times(8/16)^2 = 3{,}214{,}080$</td><td>3M(表 3)</td><td>✅</td></tr>
+<tr><td>LongLRM 540×960 ×32(像素对齐)</td><td>$32\times540\times960 = 16{,}588{,}800$</td><td>16M → 剪枝到 8M(App A)</td><td>✅(剪枝前)</td></tr>
+<tr><td>高斯数比值</td><td>$1/4$</td><td>「predicts only half the Gaussians」(§4.3 iv,相对剪枝后的 8M)</td><td>⚠️ 两个口径并存:相对<b>剪枝前</b>是 1/4,相对<b>剪枝后</b>是 1/2</td></tr>
+</table>
+<p class="note"><b>口径提醒:</b>论文正文 §4.3(iv) 写「AsySplat 只预测一半的高斯」,App A 写「LongLRM 初始预测 4 倍于我们的高斯,再按不透明度从 16M 剪到 8M」。两句话都对,但指的是不同阶段 —— 引用时必须说清是相对剪枝前(1/4)还是剪枝后(1/2)。这个区分直接影响「后优化更快」的结论强度:后优化快是因为高斯少(1/2),不是因为高斯少 4 倍。</p>
+<h3>7.4 落地坑:540 不是 16 的倍数</h3>
+<div class="callout red"><b>⚠️【待核实】分辨率与 patch 尺寸不整除,论文未说明如何处理。</b>$540/16 = 33.75$、$540/8 = 67.5$,<b>都不整除</b>($960$ 侧没问题:960/16=60、960/8=120)。这意味着 tokenization 必须 padding 或 resize,但 §4.2 与 App A 全程没提。按「手算 4,147,200 恰好等于论文的 4M」反推,论文的高斯数是按<b>未 padding 的理想值</b>算的,与实际张量形状必然有出入。LongLRM 的 960×540 输入同样面对这个问题,其官方实现的做法本笔记未查证。同理,Replica 的 540×744 手算 3,214,080 vs 论文 3M、LongLRM 的 12,856,320 vs 论文 12M,也有约 6% 的差,可能是取整或实际分辨率与标称不同。<b>复现时这是第一个会卡住的地方。</b></div>
+</section>
+
+<section class="section" id="s8">
+<h2><span class="num">8</span>模块五:稀疏注意力模块</h2>
+<h3>8.1 动机:为什么需要它</h3>
+<p>非对称结构省下的算力,论文选择<b>再投资</b>到几何分支上:因为 LongLRM 已指出「过度依赖 Mamba 会严重损害性能,状态空间模型不擅长多视深度估计所需的<b>稠密匹配</b>」,所以几何分支每个 stage 保留了较多注意力层。问题是注意力对粗 token 序列长度的复杂度是 $\mathcal{O}((VHW/p_c^2)^2)$,层数一多,<b>训练时间</b>就爆炸。表 1 的对比很直白:540×960 下用全注意力的变体(AsySplat*)迭代 10.5 s,而稀疏版 6.0 s。</p>
+<h3>8.2 做法:把 MaxViT 的 grid attention 扩到多帧</h3>
+<ol>
+<li><b>Reshape:</b>输入 token 序列 reshape 成 $V$ 张 2D token map(每帧一张)。</li>
+<li><b>逐帧卷积细化:</b>对每帧的 token map <b>独立</b>跑两个卷积块($3\times3$ Conv + BatchNorm + GELU,论文 Figure 3 标注 $\times2$),聚合局部信息。论文强调这一步「对保留丰富的上下文细节至关重要」—— 没有它,被网格切开的 token 会丢失邻域连续性。</li>
+<li><b>网格划分:</b>用 $p_g\times p_g$ 的均匀网格划分细化后的 token map,重排成形状 $p_g^2\times\frac{VHW}{(p_g p_c)^2}\times d_s$ 的序列。$p_g{=}2$ 时,序列长度降到原来的 <b>1/4</b>。</li>
+<li><b>Self-Attention:</b>在这条缩短的序列上做自注意力 —— 理论复杂度降到约 <b>1/16</b>(长度 1/4 的平方)。</li>
+<li><b>Rearrange:</b>输出重排回原始输入序列形状。</li>
+</ol>
+<div class="figure">
+<img src="images/2607.10995/fig3_sparse_attn.png" loading="lazy" alt="稀疏注意力模块">
+<div class="caption"><b>图5</b>(论文 Figure 3)<b>稀疏注意力模块。</b>Reshape → 逐帧卷积块 → Rearrange → Self-Attn → Rearrange → 网格划分后的短序列 → $3\times3$ Conv + BatchNorm + GELU($\times2$)→ Rearrange。图注说明 $p_g$ 在此图中取 2 是为了示意清晰;正文 §4.2 确认实际取值也是 2。<b>注意图中卷积块出现在 self-attention 之后</b>,而正文描述为「先卷积细化、再网格划分、再注意力」—— 两者顺序表述不一致,本笔记以正文为准(先卷积后注意力),并把这一出入记入 §11.5。<span class="uncertain">⚠️【待核实】论文 Figure 3 与 §3.3 正文的模块顺序表述相反,无法从源码确认</span></div>
+</div>
+<h3>8.3 收益与代价的量化(表 1 + 表 6b)</h3>
+<table>
+<tr><th>配置(540×960, batch 2)</th><th>参数量</th><th>迭代时间</th><th>显存</th><th>PSNR(256²,表 6b)</th></tr>
+<tr class="best"><td>4m+4s(稀疏注意力,主模型)</td><td>98M</td><td>6.0 s</td><td>48G</td><td>19.24</td></tr>
+<tr><td>4m+4t(全注意力)</td><td>95M</td><td>10.5 s(表 1 中为 AsySplat*)</td><td>48G</td><td>19.19</td></tr>
+<tr class="fail"><td>4m+4s(去掉卷积块)</td><td>95M</td><td>—</td><td>—</td><td>17.78</td></tr>
+</table>
+<ul>
+<li><b>时间收益:</b>稀疏 vs 全注意力,迭代时间手算 <b>−42.9%</b>(6.0 / 10.5),而精度只差 0.05 dB(19.24 vs 19.19)。</li>
+<li><b>参数代价:</b>稀疏版反而<b>多 3M 参数</b>(98M vs 95M)—— 卷积块的开销。也就是「用 3M 参数换 43% 训练时间」。</li>
+<li><b>卷积块不可省:</b>去掉卷积块掉 <b>1.46 dB</b>(19.24 → 17.78),SSIM 0.53 → 0.44,LPIPS 0.49 → 0.58。论文说「超过 1.0 PSNR 的下降」,实际手算 1.46,表述偏保守。</li>
+<li><b>纯注意力没有额外收益:</b>「8t」变体(105M)19.16,还不如 4m+4s 的 19.24,且训练更慢 —— Mamba 仍然有存在价值。</li>
+</ul>
+<div class="callout key"><b>机制小结:</b>稀疏注意力的本质是「<b>用卷积补回被网格切碎的邻域上下文,再在短序列上做全局注意力</b>」。卷积负责局部、注意力负责全局,两者缺一不可(去掉卷积 −1.46 dB,去掉 Mamba 则掉到 18.74)。这条经验对任何「用网格/窗口注意力压成本」的设计都适用,不止 3DGS。</div>
+</section>
+
+<section class="section" id="s9">
+<h2><span class="num">9</span>损失函数总表</h2>
+<table>
+<tr><th>损失项</th><th>公式</th><th>权重(真值)</th><th>作用 / 出处</th></tr>
+<tr><td>图像 MSE</td><td>$\frac{1}{V_t}\sum_{i=1}^{V_t}\mathrm{MSE}(\hat{I}_i,I_i)$</td><td>1(隐含)</td><td>渲染图与 GT 的像素误差(App A)</td></tr>
+<tr><td>感知损失</td><td>$\lambda_p\cdot\mathrm{Perceptual}(\hat{I}_i,I_i)$</td><td>$\lambda_p{=}0.5$</td><td>VGG 感知损失([27] Johnson et al. + [11] Cascaded Refinement);补高频细节(App A)</td></tr>
+<tr><td>深度监督</td><td>$\frac{1}{V_t}\sum_{i=1}^{V_t}\mathrm{SmoothL1}(\hat{D}_i,D_i)$</td><td>$\lambda_d{=}0.01$</td><td>归一化视差与<b>单目估计</b>(Depth Anything V2 [55])的 SmoothL1;两图均按 $p_c/p_f{=}2$ 下采样(App A)</td></tr>
+<tr><td><b>总损失</b></td><td>$\mathcal{L}=\mathcal{L}_{\text{image}}+\lambda_d\cdot\mathcal{L}_{\text{depth}}$</td><td>—</td><td>式 (5)(App A)</td></tr>
+</table>
+<div class="equation">$$\mathcal{L}_{\text{image}}=\frac{1}{V_t}\sum_{i=1}^{V_t}\Big[\mathrm{MSE}(\hat{I}_i,I_i)+\lambda_p\cdot\mathrm{Perceptual}(\hat{I}_i,I_i)\Big],\qquad
+\mathcal{L}_{\text{depth}}=\frac{1}{V_t}\sum_{i=1}^{V_t}\mathrm{SmoothL1}(\hat{D}_i,D_i),\qquad
+\mathcal{L}=\mathcal{L}_{\text{image}}+\lambda_d\cdot\mathcal{L}_{\text{depth}}$$<span class="tag">(式 5)</span></div>
+<p class="note"><b>后优化(post-optimization)的损失与学习率(App A,逐项可复现):</b>为与 LongLRM 公平对比,采用<b>完全相同的后优化流程与超参</b> —— 渲染输入视角 → 与 GT 算 <b>MSE</b> → 反传更新高斯参数。学习率:中心 $5\times10^{-4}$、球谐 $1\times10^{-3}$;<b>不透明度、尺度、四元数的学习率全部设为 0</b>(即只优化位置与颜色)。表 2 报告的 #Iter 为 3 / 10 / 20 / 28 步。</p>
+<div class="callout warn"><b>⚠️ 后优化的性质要说清:</b>表 2 里 AsySplat 的 25.20 / 25.55 / 25.72 这类数字<b>不是纯前馈结果</b>,而是「前馈 + N 步逐场景梯度优化」。纯前馈只有 <b>24.00</b>。论文正文用下标区分(AsySplat<sub>10</sub> 等),但摘要里的「matches optimization-based methods」容易让人误读为纯前馈打平 3DGS。引用时必须带口径。</div>
+</section>
+
+<section class="section" id="s10">
+<h2><span class="num">10</span>逻辑流程图:训练与推理</h2>
+<h3>10.1 训练流程(渐进分辨率)</h3>
+<div class="mermaid">
+flowchart TD
+    D["DL3DV 训练集(>10k 场景)"] --> S1
+    subgraph S1["阶段 1: 256×256 · batch 256 · 60k 步"]
+        A1["峰值 lr 4e-4 · 前 2k 步线性 warmup"] --> A2["AdamW wd 0.05 · cosine 衰减"]
+    end
+    subgraph S2["阶段 2: 512×512 · batch 64 · 10k 步"]
+        B1["峰值 lr 4e-5 · cosine"]
+    end
+    subgraph S3["阶段 3: 540×960 · batch 64 · 10k 步"]
+        C1["峰值 lr 4e-5 · cosine"]
+    end
+    S1 --> S2 --> S3
+    S3 --> STEP["每步: 取 32 输入视角 + V_t 目标视角"]
+    STEP --> FWD["双粒度 tokenization<br/>→ 3 个 stage 双流 + 双向连接<br/>→ 合并 → N=VHW/4 个高斯"]
+    FWD --> REND["渲染 V_t 个目标视角"]
+    REND --> LOSS["L = MSE + 0.5·Perceptual + 0.01·SmoothL1(单目视差)"]
+    LOSS --> BP["反传(BF16 + FlashAttention-2<br/>+ gradient checkpointing<br/>+ deferred backpropagation 省显存)"]
+    BP --> STEP
+    style S1 fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style S2 fill:#ede9fe,stroke:#8b5cf6,color:#3b0764
+    style S3 fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style LOSS fill:#d1fae5,stroke:#10b981,color:#065f46
+</div>
+<h3>10.2 推理流程</h3>
+<div class="mermaid">
+flowchart LR
+    I["32 张 540×960 图像<br/>+ 已知内外参"] --> FF["一次前向: <1 s<br/>98M 参数 · 16.2 TFLOPs · 22G 显存"]
+    FF --> GS["4M 高斯"]
+    GS --> R["直接渲染新视角<br/>DL3DV-140: 24.00 PSNR"]
+    GS --> PO["可选: 后优化 N 步<br/>只更新中心与球谐<br/>α/scale/quat 的 lr = 0"]
+    PO --> R2["3 步 6 s → 24.67<br/>10 步 18 s → 25.20<br/>20 步 36 s → 25.55<br/>28 步 50 s → 25.72"]
+    style FF fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style PO fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style R2 fill:#d1fae5,stroke:#10b981,color:#065f46
+</div>
+<h3>10.3 评测协议(App A,与 LongLRM 完全对齐)</h3>
+<ul>
+<li><b>输入/测试划分:</b>对每个场景的图像序列<b>每隔 8 张取 1 张作为测试集</b>;输入视角从剩余图像中用 <b>K-means 聚类</b>(特征 = 相机位置 + 视线方向)选出,簇数 = 输入视角数,取离簇中心最近的相机。<b>目的是最大化场景覆盖。</b></li>
+<li><b>消融实验(256×256,DL3DV-140):</b>取每个视频序列的<b>前 96 帧</b>,每 8 帧取 1 帧做测试,剩余帧中<b>均匀采样</b> 32 个输入视角(注意:这里用均匀采样而非 K-means,与主评测不同)。</li>
+<li><b>Replica:</b>场景选择沿用 [66](Zhong et al. CVPR 2025)。</li>
+</ul>
+</section>
+
+<section class="section" id="s11">
+<h2><span class="num">11</span>⚙️ 工程实现细节</h2>
+<div class="callout red"><b>⚠️ 首要声明:仓库 <code>zhongyingji/asysplat</code> 只有一个 <code>README.md</code>(2190 字节),内容为 "Code will be released soon." + 项目页链接 + BibTeX,无源码、无权重、无 license、无 issue。GitHub API 元信息:创建 2026-07-14、最后 push 2026-07-15、14 stars、size 2 KB。</b>因此<b>本节所有超参的出处均为论文正文 §4.2 与附录 A,没有一条经过源码验证</b>。凡涉及「论文没写」的地方一律标注,不做估算填充。这与本库其他笔记(如 LoopMap / QuerySplat 的 file:line 级验证)不可同日而语,引用时请带上这个前提。</div>
+<h3>11.1 架构超参(出处:§4.2 + App A)</h3>
+<table>
+<tr><th>项</th><th>值</th><th>出处</th><th>备注</th></tr>
+<tr><td>patch 尺寸 $p_c$ / $p_f$</td><td>16 / 8</td><td>§4.2</td><td>非对称的根源;高斯数 $=VHW/4$</td></tr>
+<tr><td>初始 embedding $d_c$ / $d_f$</td><td>192 / 256</td><td>§4.2</td><td>外观分支初始更宽,但层数少 4 倍</td></tr>
+<tr><td>几何分支 stage 维度 $\{d_s\}$</td><td>{192, 512, 896}</td><td>§4.2</td><td>层级递增;注意 $d_1{=}d_c$</td></tr>
+<tr><td>几何分支每 stage 层数 $N_b$ / $N_a$</td><td>4 / 4(共 8 层 ×3 stage = 24 层)</td><td>§4.2</td><td>双向 Mamba / 稀疏注意力</td></tr>
+<tr><td>外观分支每 stage 层数 $N_v$</td><td>2(共 6 层)</td><td>§4.2</td><td>MambaVision,宽度恒 256</td></tr>
+<tr><td>稀疏注意力 expansion ratio</td><td>1 / 2 / 3(三个 stage)</td><td>§4.2</td><td>越靠后越宽</td></tr>
+<tr><td>稀疏注意力网格 $p_g$</td><td>2</td><td>§4.2</td><td>序列长度压到 1/4</td></tr>
+<tr><td>Mamba 状态维度</td><td>几何(双向 Mamba)<b>256</b> / 外观(MambaVision)<b>16</b></td><td>App A</td><td>两者差 16 倍</td></tr>
+<tr><td>归一化</td><td>所有 transformer 块在 <b>Q/K 投影后</b>加 RMSNorm</td><td>App A</td><td>引 Llama [44] + RMSNorm [60]</td></tr>
+<tr><td>球谐阶数</td><td>3</td><td>App A</td><td>—</td></tr>
+<tr><td>总参数量</td><td>98M(几何约 90% / 外观约 10%)</td><td>表 1/4/6;表 A3</td><td>层数比 24:6 = 80:20,参数比 90:10</td></tr>
+</table>
+<h3>11.2 训练超参(出处:§4.2 + App A)</h3>
+<table>
+<tr><th>项</th><th>值</th><th>出处</th></tr>
+<tr><td>渐进分辨率</td><td>256×256 → 512×512 → 540×960</td><td>§4.2 / App A</td></tr>
+<tr><td>batch size(三阶段)</td><td>256 / 64 / 64</td><td>§4.2</td></tr>
+<tr><td>迭代数(三阶段)</td><td>60k / 10k / 10k</td><td>§4.2</td></tr>
+<tr><td>优化器</td><td>AdamW,weight decay <b>0.05</b>(全阶段)</td><td>App A</td></tr>
+<tr><td>峰值学习率</td><td>4e-4 / 4e-5 / 4e-5</td><td>App A</td></tr>
+<tr><td>schedule</td><td>cosine 衰减;第一阶段前 <b>2k 步线性 warmup</b></td><td>App A</td></tr>
+<tr><td>训练数据</td><td>DL3DV 训练集(&gt;10k 场景)</td><td>§4.1</td></tr>
+<tr><td>加速/省显存手段</td><td>FlashAttention-2、gradient checkpointing、BFloat16 混合精度、<b>3DGS 渲染阶段的 deferred backpropagation</b></td><td>§4.2</td></tr>
+</table>
+<h3>11.3 资源账(表 1 / 表 4)</h3>
+<table>
+<tr><th>阶段</th><th>方法</th><th>Batch</th><th>步数</th><th>参数</th><th>迭代时间</th><th>显存</th></tr>
+<tr><td rowspan="2">256×256</td><td>LongLRM</td><td>8</td><td>60k</td><td>142M</td><td>2.7 s</td><td>27G</td></tr>
+<tr class="best"><td>AsySplat</td><td>8</td><td>60k</td><td>98M</td><td>1.9 s</td><td>25G</td></tr>
+<tr><td rowspan="2">512×512</td><td>LongLRM</td><td>2</td><td>10k</td><td>142M</td><td>2.9 s</td><td>27G</td></tr>
+<tr class="best"><td>AsySplat</td><td>2</td><td>10k</td><td>98M</td><td>2.2 s</td><td>25G</td></tr>
+<tr><td rowspan="3">540×960</td><td>LongLRM</td><td>2</td><td>10k</td><td>142M</td><td>8.5 s</td><td>52G</td></tr>
+<tr class="best"><td>AsySplat</td><td>2</td><td>10k</td><td>98M</td><td>6.0 s</td><td>48G</td></tr>
+<tr><td>AsySplat*(全注意力)</td><td>2</td><td>10k</td><td>95M</td><td>10.5 s</td><td>48G</td></tr>
+</table>
+<table>
+<tr><th>推理(540×960)</th><th>参数</th><th>时间</th><th>TFLOPs</th><th>显存</th><th>高斯数</th></tr>
+<tr><td>LongLRM</td><td>142M</td><td>&lt;1 s</td><td>20.2</td><td>26G</td><td>8M(16M 剪枝后)</td></tr>
+<tr><td>LongLRM + 后优化 10 步</td><td>—</td><td>50 s</td><td>—</td><td>31G</td><td>—</td></tr>
+<tr class="best"><td>AsySplat</td><td>98M</td><td>&lt;1 s</td><td>16.2</td><td>22G</td><td>4M</td></tr>
+<tr class="best"><td>AsySplat + 后优化 10 步</td><td>—</td><td>18 s</td><td>—</td><td>27G</td><td>—</td></tr>
+</table>
+<ul>
+<li><b>训练总时长(论文自述 76 h vs 54 h):</b>本笔记按表 1 迭代时间 × 步数手算复核 —— LongLRM $(60000{\times}2.7 + 10000{\times}2.9 + 10000{\times}8.5)/3600 = \mathbf{76.67}$ h;AsySplat $(60000{\times}1.9 + 10000{\times}2.2 + 10000{\times}6.0)/3600 = \mathbf{54.44}$ h。<b>✅ 与论文的 76 / 54 吻合</b>(手算 −29.0%)。论文同时声明:该估算<b>不含节点间通信时间</b>,而通信时间随参数量增长,所以真实分布式训练下 AsySplat 的优势会更大。</li>
+<li><b>540×960 迭代时间:手算 −29.4%</b>(6.0 / 8.5),与论文「nearly 30%」吻合。</li>
+<li><b>后优化单步成本:AsySplat 1.8 s/iter vs LongLRM 5.0 s/iter</b>(表 2/4 的 18 s/10 步与 50 s/10 步,手算 −64%)。原因就是高斯少一半。</li>
+</ul>
+<div class="callout red"><b>⚠️【待核实】GPU 型号与卡数论文全篇未给。</b>本笔记对全文(arXiv HTML v1 正文 + 附录)检索了 A100 / H100 / H800 / A800 / H200 / V100 / RTX / 4090 / 3090 / Ascend / NPU / H20 / nodes 等关键词,<b>零命中</b>(唯一命中的是 "inter-node communication" 这句表述)。因此 22G / 48G 显存、&lt;1 s 推理、6.0 s 迭代这些数字<b>没有硬件前提</b>,不能直接换算到 3090。对比:Long-LRM 原文明确写「1 秒,单张 A100」。</div>
+<div class="callout warn"><b>⚠️【推测】训练卡数可从 batch size 反推 = 32 卡。</b>§4.2 给的 batch 是 256 / 64 / 64,表 1 给的 Batch Size 是 8 / 2 / 2。$256/8 = 32$、$64/2 = 32$、$64/2 = 32$ —— <b>三个阶段一致</b>,因此合理推断表 1 是<b>每卡 batch</b>、§4.2 是<b>全局 batch</b>,训练用了 32 张 GPU(消融实验另用 batch 24)。这是算术推论而非论文陈述,GPU 型号仍未知。</div>
+<h3>11.4 开销测量口径的三个坑(App A,引用数字前必读)</h3>
+<ol>
+<li><b>256² / 512² 的 LongLRM 开销是随机初始化参数测的。</b>因为拿不到 LongLRM 在这两个分辨率下的 checkpoint,论文用<b>随机初始化的参数</b>跑前 20 步取平均。论文自己承认:LongLRM 的开销会随训练推进涨得更快(因为要预测 4 倍高斯,显存与迭代时间上升更陡)。<b>所以表 1 前两行的对比偏向 AsySplat。</b></li>
+<li><b>540×960 的开销是用官方 LongLRM checkpoint 续训 20 步测的</b>,与自家最终模型对比 —— 这一行最可信。</li>
+<li><b>推理时间的口径:</b>在 DL3DV-140 上取平均,<b>并剔除最长的一次作为离群值</b>。TFLOPs 用 <code>thops</code> 库测网络部分,<b>不含 splatting</b>。所以 16.2 vs 20.2 这个对比不含光栅化成本。</li>
+</ol>
+<h3>11.5 落地坑清单</h3>
+<ul>
+<li><b>未开源:</b>唯一仓库只有 README,无代码无权重。复现需从零实现双向 Mamba + MambaVision + 稀疏注意力 + 双向连接 + 渐进训练全链路,工程量很大。</li>
+<li><b>分辨率不整除:</b>540 不是 16 或 8 的倍数(见 §7.4),padding/resize 策略未说明。</li>
+<li><b>依赖单目深度 teacher:</b>训练需要 Depth Anything V2 的视差图做监督(权重 $\lambda_d{=}0.01$)。这引入了一个外部模型依赖与一套预处理流程,论文未说明 teacher 的版本/精度/预处理细节。<span class="uncertain">⚠️【待核实】Depth Anything V2 的具体型号与视差归一化方式未说明</span></li>
+<li><b>位姿是硬输入:</b>必须已知内外参才能构造 Plücker 光线。<b>无法用于未标定的 in-the-wild 输入</b>,与 pose-free 路线(AnySplat / QuerySplat / ZipSplat / SplatAnything)不构成同输入对比。</li>
+<li><b>表号引用错位:</b>正文 §4.3 两处把「推理开销」引成 <code>Tab. 5</code>,而表 5 实际是 RE10K 2 视角稀疏对比表,推理开销在<b>表 4</b>(见 §12.6)。arXiv HTML 里这两个表共用一个 <code>&lt;figure id="S4.T5"&gt;</code> 环境(caption 分别写 Table 4 / Table 5),是 LaTeX 排版结构导致的隐患 —— 读 HTML 版时按 caption 而非 id 判断表号。</li>
+<li><b>论文 Figure 3 与正文的模块顺序不一致:</b>正文说「先卷积细化、再网格划分、再注意力」,论文 Figure 3 画的是「网格划分 → self-attn → 卷积块」(见 §8.2 图注)。<span class="uncertain">⚠️【待核实】实际顺序无法从源码确认</span></li>
+<li><b>训练数据单一:</b>只在 DL3DV 训练集上训练。表 5 的 RE10K 2 视角结果是否零样本未说明(见 §12.4)。</li>
+<li><b>LPIPS 落后优化方法:</b>论文自己承认(App D),原因是缺少基于误差的致密化,这是所有 generalizable 3DGS 的通病。</li>
+</ul>
+</section>
+
+<section class="section" id="s12">
+<h2><span class="num">12</span>实验结果</h2>
+<h3>12.1 主表:与优化类方法 + LongLRM(表 2,540×960,32 视角)</h3>
+<p>列:后优化步数 / 总耗时 → DL3DV-140、Tanks&Temples、MipNeRF-360、Deep Blending 各三项指标。<b>#Iter 为后优化迭代数,Time 为含后优化的总推理耗时。</b></p>
+<table>
+<tr><th>方法</th><th>#Iter</th><th>时间</th><th>DL3DV PSNR</th><th>SSIM</th><th>LPIPS</th><th>TnT PSNR</th><th>Mip360 PSNR</th><th>DB PSNR</th></tr>
+<tr><td>3DGS</td><td>30k</td><td>13 min</td><td>23.60</td><td>0.779</td><td>0.213</td><td>18.10</td><td>21.25</td><td>21.00</td></tr>
+<tr><td>Scaffold-GS</td><td>30k</td><td>16 min</td><td>24.77</td><td>0.805</td><td>0.205</td><td>18.41</td><td>21.53</td><td>21.73</td></tr>
+<tr><td>LongLRM</td><td>—</td><td>&lt;1 s</td><td>24.10</td><td>0.783</td><td>0.254</td><td>18.38</td><td>21.54</td><td>20.91</td></tr>
+<tr><td>LongLRM</td><td>3</td><td>15 s</td><td>24.99</td><td>0.809</td><td>0.243</td><td>18.69</td><td>22.49</td><td>21.38</td></tr>
+<tr><td>LongLRM</td><td>10</td><td>50 s</td><td class="best">25.60</td><td class="best">0.826</td><td>0.233</td><td>18.90</td><td>23.13</td><td>21.84</td></tr>
+<tr><td>AsySplat</td><td>—</td><td>&lt;1 s</td><td>24.00</td><td>0.785</td><td>0.255</td><td>18.51</td><td>22.20</td><td>21.58</td></tr>
+<tr><td>AsySplat</td><td>3</td><td>6 s</td><td>24.67</td><td>0.803</td><td>0.248</td><td>18.76</td><td>22.81</td><td>21.96</td></tr>
+<tr><td>AsySplat</td><td>10</td><td>18 s</td><td>25.20</td><td>0.817</td><td>0.241</td><td>18.96</td><td>23.34</td><td>22.39</td></tr>
+<tr><td>AsySplat</td><td>20</td><td>36 s</td><td>25.55</td><td>0.826</td><td>0.231</td><td>19.08</td><td>23.71</td><td>22.77</td></tr>
+<tr class="best"><td>AsySplat</td><td>28</td><td>50 s</td><td>25.72</td><td class="best">0.830</td><td>0.226</td><td class="best">19.14</td><td class="best">23.89</td><td class="best">22.95</td></tr>
+</table>
+<p><b>完整数值(TnT / Mip360 / DB 的 SSIM 与 LPIPS,供核对):</b>LongLRM 前馈 0.601/0.363、0.529/0.417、0.701/0.464;AsySplat 前馈 0.627/0.351、0.597/0.376、0.721/0.450;AsySplat<sub>28</sub> 0.669/0.330、0.678/0.333、0.746/0.430。</p>
+<div class="callout warn"><b>⚠️ 纯前馈在 DL3DV-140 上并没有赢 LongLRM(本笔记复核)。</b>前馈口径逐项对比:PSNR <b>24.00 vs 24.10(低 0.10)</b>、SSIM 0.785 vs 0.783(高 0.002)、LPIPS 0.255 vs 0.254(差 0.001)。也就是说在<b>训练域内</b>的 DL3DV 上,AsySplat 与 LongLRM 只打平略输。论文的措辞是「achieves performance comparable to LongLRM」—— 准确,但<b>优势全部来自零样本数据集与效率</b>,而不是同域质量。表 2 中 AsySplat 在 TnT / Mip360 / DB 三个零样本集上前馈均领先(见 §12.2),这才是它真正的卖点。</div>
+<div class="figure">
+<img src="images/2607.10995/fig4_qualitative.png" loading="lazy" alt="与 LongLRM 的定性对比">
+<div class="caption"><b>图6</b>(论文 Figure 4)<b>与 LongLRM 的定性对比</b>(32 视角、540×960 输入)。三组场景:DL3DV-140(域内)、零样本 benchmark(第二组)、MipNeRF-360(零样本)。每格右下角标该场景的 PSNR。<b>可读的差异:</b>第一组(域内)两者质量相当(28.15 vs 28.27);第二组 AsySplat 26.31 vs 25.42、26.73 vs 26.00;第三组(Mip360)AsySplat 27.37 vs 24.14、30.52 vs 27.94 —— 红/黄放大框标出的细结构(椅子腿、树叶、地面纹理)AsySplat 更锐。<b>⚠️ 注意:这些是<b>单场景</b> PSNR,与表 2 的<b>数据集平均</b>不是同一口径</b>(表 2 的 Mip360 前馈平均是 22.20 vs 21.54,差 0.66 而非图中的 3.2)。图中数字不能直接引用为方法级指标。</div>
+</div>
+<h3>12.2 「论文表述 / 表格复核值 / 结论」三列核对(本库原创检查)</h3>
+<table>
+<tr><th>#</th><th>论文表述(原文位置)</th><th>本笔记按表 2 原始值手算</th><th>结论</th></tr>
+<tr><td>1</td><td>「近 800× 加速」(<1 s vs 13 min)(摘要、§4.3)</td><td>13 min $= 780$ s;若推理 0.99 s 则 $787\times$</td><td>✅ 成立(论文未给精确推理时间,只能给出 $\ge 780\times$ 的下界)</td></tr>
+<tr><td>2</td><td>「10 步后优化(18 s)PSNR 达 25.2,超过 Scaffold-GS 的 24.8」(§4.3)</td><td>25.20 vs 24.77 = <b>+0.43</b></td><td>✅ 成立</td></tr>
+<tr><td>3</td><td>「AsySplat<sub>10</sub>(18 s)超过 LongLRM<sub>3</sub>(15 s)」(§4.3)</td><td>25.20 vs 24.99 = <b>+0.21</b>(DL3DV)</td><td>✅ 成立</td></tr>
+<tr><td>4</td><td>「AsySplat<sub>20</sub>(36 s)匹平 LongLRM<sub>10</sub>(50 s)」(§4.3)</td><td>25.55 vs 25.60 = <b>−0.05</b>(DL3DV)</td><td>✅ 成立(用更少时间打平)</td></tr>
+<tr><td>5</td><td>「AsySplat<sub>28</sub>(50 s)在同等时间预算下优于 LongLRM<sub>10</sub>(50 s)」(§4.3)</td><td>25.72 vs 25.60 = <b>+0.12</b>(DL3DV)</td><td>✅ 成立</td></tr>
+<tr><td>6</td><td>「Deep Blending 上 AsySplat<sub>20</sub> 比 LongLRM<sub>10</sub> 高近 1.0 PSNR」(§4.3)</td><td>22.77 − 21.84 = <b>+0.93</b></td><td>✅ 成立(「近 1.0」略保守)</td></tr>
+<tr><td>7</td><td>「MipNeRF-360 单次前馈领先近 0.7 PSNR」(§4.3)</td><td>22.20 − 21.54 = <b>+0.66</b></td><td>✅ 成立</td></tr>
+<tr class="fail"><td>8</td><td>「Replica 上 10 步后优化领先 <b>over 2.5</b> PSNR」(§4.3)</td><td>表 3:30.83 − 28.37 = <b>+2.46</b></td><td>❌ <b>不成立</b>。2.46 &lt; 2.5。<b>论文自己的 Figure 1 性能面板在 Replica 柱上标的正是「2.46」</b> —— 正文与自图矛盾。引用时应写 2.46 dB</td></tr>
+<tr class="fail"><td>9</td><td>Figure 1 性能面板 DB 柱标 <b>+1.01</b></td><td>表 2 的 28 步 vs LongLRM<sub>10</sub> 口径应为 22.95 − 21.84 = <b>+1.11</b>;而 +1.01 恰好等于 AsySplat<sub>10</sub> vs LongLRM<sub>3</sub> = 22.39 − 21.38 = <b>1.01</b></td><td>⚠️ <b>口径不一致</b>。同面板的 DL3DV(+0.12)、TnT(+0.24)、Mip360(+0.76)三者<b>都</b>精确等于「28 步 vs LongLRM<sub>10</sub>」口径,唯独 DB 对不上。<span class="uncertain">⚠️【待核实】图注未说明对比配置,无法判断是图内笔误还是 DB 单独用了别的配置</span></td></tr>
+<tr><td>10</td><td>「540×960 迭代时间降低近 30%」(§4.3 iii)</td><td>6.0 / 8.5 → <b>−29.4%</b></td><td>✅ 成立</td></tr>
+<tr><td>11</td><td>「训练总时长 LongLRM 76 h vs AsySplat 54 h」(§4.3 iii)</td><td>手算 76.67 h vs 54.44 h</td><td>✅ 成立(−29.0%)</td></tr>
+<tr><td>12</td><td>「AsySplat 只预测一半高斯」(§4.3 iv)</td><td>4M vs 8M(剪枝后)= 1/2;4M vs 16M(剪枝前)= 1/4</td><td>⚠️ 成立但<b>口径要注明</b>:App A 说明 LongLRM 从 16M 剪到 8M</td></tr>
+<tr><td>13</td><td>「64 视角比 AnySplat 快 50×」(App B)</td><td>24.74 s / 0.47 s = <b>52.6×</b></td><td>✅ 成立</td></tr>
+</table>
+<h3>12.3 Replica 合成数据集(表 3,540×744,不剪枝)</h3>
+<table>
+<tr><th>方法</th><th>#Iter</th><th>参数</th><th>高斯数</th><th>PSNR</th><th>SSIM</th><th>LPIPS</th></tr>
+<tr><td>LongLRM</td><td>0</td><td>142M</td><td>12M</td><td>25.89</td><td>0.866</td><td>0.204</td></tr>
+<tr class="best"><td>AsySplat</td><td>0</td><td>98M</td><td>3M</td><td>27.46</td><td>0.891</td><td>0.174</td></tr>
+<tr><td>LongLRM</td><td>10</td><td>142M</td><td>12M</td><td>28.37</td><td>0.897</td><td>0.179</td></tr>
+<tr class="best"><td>AsySplat</td><td>10</td><td>98M</td><td>3M</td><td>30.83</td><td>0.921</td><td>0.145</td></tr>
+</table>
+<p><b>这是全篇最漂亮的一组结果:</b>纯前馈就高 1.57 dB(27.46 − 25.89),加 10 步后优化高 2.46 dB,同时高斯数只有 1/4、参数少 31%。Replica 是<b>合成</b>数据集,无噪声、无曝光变化、几何完美 —— 这恰好是「粗几何 + 精细外观」这套分配最占便宜的场景。<b>反过来说,这个最大的胜利出现在最容易的数据上,应当谨慎外推。</b></p>
+<h3>12.4 稀疏视角(表 5,RE10K 2 视角)</h3>
+<table>
+<tr><th>方法</th><th>参数</th><th>PSNR</th><th>SSIM</th><th>LPIPS</th></tr>
+<tr><td>pixelSplat</td><td>125M</td><td>25.89</td><td>0.858</td><td>0.142</td></tr>
+<tr><td>MVSplat</td><td>12M</td><td>26.39</td><td>0.869</td><td>0.128</td></tr>
+<tr><td>GS-LRM</td><td>300M</td><td>28.10</td><td>0.892</td><td>0.114</td></tr>
+<tr><td>DepthSplat</td><td>354M</td><td>27.47</td><td>0.889</td><td>0.114</td></tr>
+<tr class="best"><td>AsySplat</td><td>98M</td><td>28.27</td><td>0.892</td><td>0.105</td></tr>
+</table>
+<div class="callout red"><b>⚠️ 这张表有四个必须打问号的地方:</b>① <b>训练域未说明</b> —— §4.1 只说在 DL3DV 训练集上训练,但 RE10K 是<b>室内</b>视频数据而 DL3DV 以<b>室外</b>为主,若真为零样本则很惊人,若在 RE10K 上训练过则与 baseline 口径不同。<span class="uncertain">⚠️【待核实】</span>② <b>2 视角输入如何适配 32 视角训练未说明</b> —— 模型训练时固定 32 视角,2 视角推理意味着 K-means 选视角 / Plücker 光线 / 序列长度全部改变,论文没交代任何适配机制。③ <b>baseline 口径不统一</b> —— GS-LRM 在 Objaverse + RE10K 上训练、DepthSplat / MVSplat / pixelSplat 在 RE10K 上训练,都是<b>域内</b>结果;AsySplat 若为零样本则属于<b>跨域</b>,两者不可直接比。④ <b>这张表在正文里被引作「Tab. 5」而推理开销表被引成「Tab. 4」</b>(见 §12.6),说明论文的表号管理本身有隐患。<b>综合看,这张表的可信度是全篇最低的。</b></div>
+<h3>12.5 与 pose-free 方法的对比(表 A1,官方推理代码)</h3>
+<table>
+<tr><th>输入视角</th><th>方法</th><th>需要位姿</th><th>DL3DV PSNR</th><th>SSIM</th><th>LPIPS</th><th>显存</th><th>参数</th><th>时间</th></tr>
+<tr><td rowspan="2">32</td><td>AnySplat</td><td>✗</td><td>13.91</td><td>0.392</td><td>0.609</td><td>&gt;32 G</td><td>1190M</td><td>7.13 s</td></tr>
+<tr class="best"><td>AsySplat</td><td>✓</td><td>24.00</td><td>0.785</td><td>0.256</td><td>22 G</td><td>98M</td><td>0.27 s</td></tr>
+<tr><td rowspan="2">64</td><td>AnySplat</td><td>✗</td><td>13.98</td><td>0.405</td><td>0.613</td><td>&gt;56 G</td><td>1190M</td><td>24.74 s</td></tr>
+<tr class="best"><td>AsySplat</td><td>✓</td><td class="fail">19.84</td><td class="fail">0.688</td><td class="fail">0.362</td><td>26 G</td><td>98M</td><td>0.47 s</td></tr>
+</table>
+<p><b>论文自己先声明这组对比不公平</b>(App B:"The setting mismatch can cause large performance gaps and maybe misleading"),理由是 AnySplat 是 pose-free 而 AsySplat 需要位姿。这个态度值得肯定。但本笔记必须指出一个<b>论文没有提的严重问题</b>:</p>
+<div class="callout red"><b>⚠️【待核实】AsySplat 在 64 视角下质量大幅退化,论文只报了效率、没报这个退化。</b>表 A1 里 AsySplat 从 32 视角到 64 视角:PSNR <b>24.00 → 19.84(−4.16 dB)</b>、SSIM 0.785 → 0.688(−0.097)、LPIPS 0.256 → 0.362(+0.106)。<b>三项指标全线大幅恶化</b>,而显存只从 22G 涨到 26G、时间从 0.27 s 到 0.47 s —— 效率确实如论文所说「maintains」,但质量崩了。App B 的原话只强调效率(「whether using 32, 64, or even more input views, our approach maintains significantly lower memory and faster inference」),<b>完全没提质量退化</b>。可能的解释:模型只在 32 视角下训练,64 视角属于长度外推;或 K-means 选视角 / 测试划分在 64 视角下改变了评测口径;或 AnySplat 那两行本身就是 13.9 的极低分(说明该评测协议下 pose-free 方法本身失效,连带 AnySplat 的对比也无意义)。<b>无论哪种,这是论文里一个未被承认的重要边界。</b>本库 <a href="3D-20261018-FineSplat.html">FineSplat</a> 笔记 §12.1.2 也记录了类似现象(视角增多收益饱和),但没有 −4 dB 这种量级。</div>
+<h3>12.6 表号引用错位(本笔记复核发现)</h3>
+<table>
+<tr><th>正文位置</th><th>正文写的</th><th>实际应指</th><th>依据</th></tr>
+<tr><td>§4.3(i)「since AsySplat predicts fewer Gaussians (Tab. 5)」</td><td>Tab. 5</td><td><b>表 4</b>(Inference overhead,含 #GS 列)</td><td>表 5 是 RE10K 稀疏对比表,没有 #GS 列</td></tr>
+<tr><td>§4.3(iv)「Tab. 5 shows that AsySplat achieves reductions in TFLOPs, GPU memory usage...」</td><td>Tab. 5</td><td><b>表 4</b></td><td>表 5 只有 PSNR/SSIM/LPIPS/参数,没有 TFLOPs 与显存</td></tr>
+<tr><td>§4.3(v)「The results are presented in Tab. 5」</td><td>Tab. 5</td><td>表 5 ✓</td><td>正确</td></tr>
+</table>
+<p class="note"><b>成因:</b>arXiv HTML 里表 4 与表 5 共用 <code>&lt;figure id="S4.T5"&gt;</code> 环境(id 分别为 <code>S4.T5.fig1</code> 与 <code>S4.T5.fig2</code>),caption 文本分别写「Table 4: Inference overhead」与「Table 5: ...RealEstate10K」。这是 LaTeX 源码把两个表放进同一个 table 环境的排版结构,导致自动编号与正文引用脱节。<b>读 HTML 版时按 caption 判断表号,不要按 id。</b></p>
+</section>
+
+<section class="section" id="s13">
+<h2><span class="num">13</span>消融实验</h2>
+<p><b>消融设置(§4.4):</b>因资源限制,全部在 <b>32 视角、256×256、DL3DV-140</b> 上做,batch 24、10k 步。注意:<b>这是与主表(540×960)完全不同的一个低分辨率小模型</b>,绝对数值(19.24)不能与表 2 的 24.00 相比,只能横向比消融行之间的差值。</p>
+<h3>13.1 架构消融(表 6a):预测来源 / 双向连接 / MambaVision</h3>
+<table>
+<tr><th>配置</th><th>参数</th><th>PSNR</th><th>SSIM</th><th>LPIPS</th><th>ΔPSNR</th><th>解读</th></tr>
+<tr class="best"><td>AsySplat(完整)</td><td>98M</td><td>19.24</td><td>0.53</td><td>0.49</td><td>—</td><td>基线</td></tr>
+<tr><td>Pred. from fine(只用细 token)</td><td>98M</td><td>19.02</td><td>0.52</td><td>0.50</td><td>−0.22</td><td>没有几何引导,外观分支独木难支</td></tr>
+<tr class="fail"><td>Pred. from coarse(只用粗 token)</td><td>95M</td><td>18.54</td><td>0.47</td><td>0.54</td><td><b>−0.70</b></td><td>论文:「明显的 0.7 下降」✓ 手算吻合</td></tr>
+<tr><td>Cross-attn w/ fine-to-coarse(去掉细→粗)</td><td>89M</td><td>19.10</td><td>0.52</td><td>0.49</td><td>−0.14</td><td>影响很小</td></tr>
+<tr class="fail"><td>Cross-attn w/ coarse-to-fine(去掉粗→细)</td><td>89M</td><td>17.33</td><td>0.44</td><td>0.54</td><td><b>−1.91</b></td><td><b>最痛的一项</b>:外观分支缺几何上下文直接崩</td></tr>
+<tr><td>w/o MambaVision</td><td>94M</td><td>19.06</td><td>0.51</td><td>0.51</td><td>−0.18</td><td>MambaVision 确有贡献但不大</td></tr>
+</table>
+<div class="callout key"><b>本笔记的解读:</b>这张表最重要的信息不是「每个组件都有用」,而是<b>两条 cross-attn 链路的重要性差了 13 倍</b>(−0.14 vs −1.91)。这说明:粗 token 几乎不需要细 token 的高频线索(它自己的 patch 16 已经够用于几何),但细 token 极度依赖粗 token 的几何上下文 —— 因为尺度、不透明度这些「外观属性」本质上是由几何决定的。这条单向依赖关系比论文本身强调的「bilateral / 双向互喂」更准确地刻画了架构的真实形态。<b>如果只保留一条链路,应该保留粗→细。</b></div>
+<h3>13.2 层配置消融(表 6b):Mamba / 注意力比例</h3>
+<table>
+<tr><th>配置(每 stage 8 层)</th><th>参数</th><th>PSNR</th><th>SSIM</th><th>LPIPS</th><th>备注</th></tr>
+<tr class="best"><td>4m+4s(主模型)</td><td>98M</td><td>19.24</td><td>0.53</td><td>0.49</td><td>m=双向 Mamba,s=稀疏注意力</td></tr>
+<tr><td>7m+1s</td><td>88M</td><td>18.74</td><td>0.50</td><td>0.52</td><td>Mamba 过多,掉 0.50</td></tr>
+<tr><td>7m+1t</td><td>87M</td><td>18.78</td><td>0.50</td><td>0.52</td><td>同上,t=全注意力</td></tr>
+<tr><td>4m+4t</td><td>95M</td><td>19.19</td><td>0.52</td><td>0.50</td><td>精度几乎相同,但训练慢 75%(6.0→10.5 s)</td></tr>
+<tr><td>8t(纯注意力)</td><td>105M</td><td>19.16</td><td>0.52</td><td>0.49</td><td>参数最多、训练最慢,精度反而不占优</td></tr>
+<tr class="fail"><td>4m+4s(no conv)</td><td>95M</td><td>17.78</td><td>0.44</td><td>0.58</td><td><b>−1.46</b>:卷积块对上下文完整性至关重要</td></tr>
+</table>
+<p><b>结论链:</b>①Mamba 太多掉点(与 LongLRM 的发现一致);②稀疏注意力 ≈ 全注意力的精度(19.24 vs 19.19)但训练快 43%;③纯注意力没有额外收益(19.16);④卷积块是稀疏注意力能成立的前提(去掉 −1.46 dB)。</p>
+<h3>13.3 设计原则验证(表 6c)—— 全篇最干净的一组证据</h3>
+<table>
+<tr><th>配置</th><th>patch $(p_c,p_f)$</th><th>PSNR</th><th>$\delta{<}1.25$↑</th><th>AbsRel↓</th><th>GFLOPs↓</th></tr>
+<tr><td>Single branch(单分支)</td><td>$p{=}8$</td><td>19.11</td><td>0.32</td><td>0.69</td><td>6104</td></tr>
+<tr><td>Two branches(等粒度双分支)</td><td>(8, 8)</td><td>19.24</td><td><b>0.49</b></td><td><b>0.44</b></td><td>5892</td></tr>
+<tr class="best"><td>Asymmetric branches(本文)</td><td>(16, 8)</td><td><b>19.24</b></td><td>0.41</td><td>0.55</td><td><b>2033</b></td></tr>
+</table>
+<ul>
+<li><b>验证观察 (i):</b>「等粒度双分支」几何明显更准($\delta{<}1.25$ 0.49 vs 0.41,AbsRel 0.44 vs 0.55),但 <b>PSNR 完全相同(19.24 vs 19.24)</b>,而算力是 5892 vs 2033 —— <b>多花 2.9 倍算力换来的几何精度,在渲染上一分钱不值</b>。手算:非对称相对等粒度双分支省 <b>65.5%</b> GFLOPs。这是「粗几何足够」最直接的量化证据。</li>
+<li><b>验证观察 (ii):</b>「单分支」把外观也放在跨帧交互里,PSNR 19.11 低于两个双分支变体的 19.24 —— 支撑「外观可以只靠帧内交互」。</li>
+<li><b>但要注意:</b>$\delta{<}1.25$ / AbsRel 的 GT 是<b>单目 teacher</b>(见 §4.5),不是真实深度,所以「几何更准」只能理解为「更贴近单目估计」。<span class="uncertain">⚠️【待核实】表 6c 未说明深度指标 GT 来源</span></li>
+</ul>
+<h3>13.4 Mamba 比例消融(表 A2,每 stage 8 层,<b>不使用稀疏注意力</b>)</h3>
+<table>
+<tr><th>#Mamba</th><th>#Attn</th><th>缩写</th><th>参数</th><th>DL3DV PSNR</th><th>SSIM</th><th>Mip360 PSNR</th><th>ScanNet++ AbsRel↓</th><th>$\delta{<}1.25$↑</th></tr>
+<tr><td>8</td><td>0</td><td>8m0a</td><td>93.6M</td><td>18.24</td><td>0.47</td><td>16.65</td><td>0.64</td><td>0.21</td></tr>
+<tr><td>7</td><td>1</td><td>7m1a</td><td>96.6M</td><td>18.80</td><td>0.49</td><td>16.91</td><td>0.57</td><td>0.35</td></tr>
+<tr><td>6</td><td>2</td><td>6m2a</td><td>99.6M</td><td>19.04</td><td>0.51</td><td>16.92</td><td>0.55</td><td>0.36</td></tr>
+<tr><td>4</td><td>4</td><td>4m4a</td><td>95.0M</td><td>19.19</td><td>0.52</td><td>17.06</td><td>0.44</td><td>0.39</td></tr>
+<tr class="best"><td>2</td><td>6</td><td>2m6a</td><td>99.9M</td><td><b>19.30</b></td><td>0.52</td><td><b>17.49</b></td><td><b>0.39</b></td><td><b>0.44</b></td></tr>
+<tr><td>0</td><td>8</td><td>0m8a</td><td>105.0M</td><td>19.16</td><td>0.52</td><td>17.42</td><td>0.43</td><td>0.40</td></tr>
+</table>
+<p><b>读法:</b>NVS 与深度指标在 <b>2m6a</b> 同时达到最优,论文称之为 sweet spot,并指出「从 2m6a 到 8m0a,Mamba 比例越高 NVS 单调下降」,深度精度同步退化 —— 支撑「过度依赖 Mamba 会损害跨视角匹配能力」。<b>但主模型选的是 4m+4s(19.24)而不是 2m6a(19.30):</b>因为 2m6a 是全注意力(参数 99.9M、训练更慢),4m+4s 在精度几乎相同的前提下训练成本低得多。这是一个<b>精度/训练成本</b>的折中,论文没有明说,本笔记按表 6b 与表 A2 交叉比对得出。</p>
+<div class="callout warn"><b>⚠️ 一个自洽性检查:</b>表 A2 的 4m4a = 19.19,与表 6b 的 4m+4t(全注意力)= 19.19 <b>完全一致</b> —— 两张表的口径对得上,交叉验证通过。但表 A2 的 2m6a(19.30)优于表 6b 的一切配置,包括主模型,说明<b>主模型并非精度最优配置</b>。引用「AsySplat 达到最优」时要注意这一点。</div>
+<h3>13.5 参数分配消融(表 A3,总参数近似不变)</h3>
+<table>
+<tr><th>几何分支占比</th><th>总参数</th><th>DL3DV PSNR</th><th>SSIM</th><th>Mip360 PSNR</th><th>SSIM</th></tr>
+<tr class="best"><td>90%(本文)</td><td>98M</td><td><b>19.24</b></td><td>0.53</td><td><b>17.52</b></td><td>0.30</td></tr>
+<tr><td>80%</td><td>96M</td><td>19.16</td><td>0.52</td><td>17.30</td><td><b>0.31</b></td></tr>
+<tr><td>70%</td><td>98M</td><td>19.20</td><td>0.52</td><td>16.34</td><td>0.27</td></tr>
+<tr><td>60%</td><td>98M</td><td>19.22</td><td>0.53</td><td>16.65</td><td>0.27</td></tr>
+<tr class="fail"><td>50%</td><td>96M</td><td>18.97</td><td>0.51</td><td>16.50</td><td>0.27</td></tr>
+</table>
+<p><b>读法:</b>90% 在两个数据集的 PSNR 上都最高(论文结论「allocating 90% achieves a decent performance across benchmarks」)。但<b>注意 DL3DV 上的差异极小</b>(90% 到 60% 只差 0.02–0.08 dB,在单次实验的噪声范围内),真正的区分在 <b>Mip360</b>(17.52 vs 16.34–16.65,差 0.9–1.2 dB)。也就是说「几何分支该拿多少参数」这个结论<b>只在零样本迁移时才有说服力</b>。另外 80% 那行的 Mip360 SSIM(0.31)反而略高于 90%(0.30)。</p>
+<h3>13.6 同参数规模对比(表 6d)—— 「不是把模型做小就行」</h3>
+<table>
+<tr><th>模型</th><th>层数</th><th>参数</th><th>PSNR</th><th>SSIM</th><th>LPIPS</th></tr>
+<tr class="best"><td>AsySplat-30</td><td>30(几何 24 + 外观 6)</td><td>98M</td><td><b>19.24</b></td><td><b>0.53</b></td><td><b>0.49</b></td></tr>
+<tr><td>LongLRM-18</td><td>18</td><td>103M</td><td>18.39</td><td>0.48</td><td>0.53</td></tr>
+<tr><td>LongLRM-24</td><td>24(降维)</td><td>99M</td><td>18.39</td><td>0.48</td><td>0.53</td></tr>
+<tr class="fail"><td>LongLRM-24#(层级参数)</td><td>24</td><td>102M</td><td>17.71</td><td>0.43</td><td>0.59</td></tr>
+</table>
+<div class="callout key"><b>本笔记认为这张表比论文自己强调的更有说服力:</b>三个 LongLRM 变体的参数量(103M / 99M / 102M)<b>都大于</b> AsySplat(98M),层数还更少或相同,却全部落后 0.85–1.53 dB。尤其 <b>LongLRM-24#</b> —— 它「采用与 AsySplat 相同的层级参数分配」(即把 192/512/896 的逐级扩宽搬过去),结果<b>最差</b>(17.71)。<b>这直接证明:把层级宽度搬过去没用,关键是「双分支 + 细 token 帧内交互」这套计算分配本身。</b>换句话说,AsySplat 的收益来自<b>架构的分配方式</b>,而不是「层级设计」或「参数更少」这两个表面特征。</div>
+</section>
+
+<section class="section" id="s14">
+<h2><span class="num">14</span>🔄 同类方法对比分析</h2>
+<h3>14.1 固定维度横向对比表</h3>
+<table>
+<tr><th>方法</th><th>年份</th><th>输入假设</th><th>场景表示</th><th>监督信号</th><th>训练数据</th><th>训练时长</th><th>推理耗时</th><th>显存</th><th>关键指标</th><th>开源</th></tr>
+<tr><td><b>AsySplat</b></td><td>2026-07</td><td>32 视角 540×960,<b>需内外参</b></td><td>像素对齐 3DGS,粗 patch 16 网格每格 64 高斯</td><td>MSE + 感知($\lambda_p{=}0.5$)+ 单目视差 SmoothL1($\lambda_d{=}0.01$)</td><td>DL3DV 训练集(&gt;10k 场景)</td><td>约 54 h(表 1 累加,手算 54.44;GPU 型号未知)</td><td>&lt;1 s 前馈;+10 步后优化 18 s</td><td>22 G(前馈)/ 27 G(+后优化)</td><td>DL3DV-140 前馈 24.00 / 0.785 / 0.255;Replica 前馈 27.46</td><td>❌ 仅 README</td></tr>
+<tr><td>LongLRM</td><td>2024-10(v2 2025-08)</td><td>32 视角 960×540,需内外参</td><td>像素对齐 3DGS + token merging + 高斯剪枝</td><td>渲染 + 单目深度</td><td>DL3DV</td><td>约 76 h(AsySplat 论文表 1 累加)</td><td>&lt;1 s;+10 步 50 s</td><td>26 G / 31 G</td><td>DL3DV-140 前馈 24.10 / 0.783 / 0.254;Replica 25.89</td><td>✅(官方 checkpoint)</td></tr>
+<tr><td>3DGS</td><td>2023</td><td>逐场景图像 + SfM 位姿</td><td>逐场景优化 3DGS</td><td>L1 + SSIM</td><td>无需训练</td><td>—</td><td>13 min(30k 步)</td><td>—</td><td>DL3DV-140 23.60 / 0.779 / 0.213</td><td>✅</td></tr>
+<tr><td>Scaffold-GS</td><td>2024</td><td>同上</td><td>锚点 + 神经高斯</td><td>L1 + SSIM</td><td>无需训练</td><td>—</td><td>16 min(30k 步)</td><td>—</td><td>DL3DV-140 24.77 / 0.805 / 0.205</td><td>✅</td></tr>
+<tr><td>GS-LRM</td><td>2024</td><td>2–4 视角 + 位姿</td><td>像素对齐 3DGS(纯 transformer,无 3D 归纳偏置)</td><td>渲染 MSE + LPIPS</td><td>Objaverse + RE10K</td><td>—</td><td>0.23 s(库内综述记录)</td><td>—</td><td>RE10K 2 视角 28.10 / 0.892 / 0.114(表 5 引用)</td><td>✅</td></tr>
+<tr><td>DepthSplat</td><td>2025</td><td>2–多视角 + 位姿</td><td>像素对齐 3DGS + 单目深度先验</td><td>渲染 + 深度</td><td>RE10K 等</td><td>—</td><td>—</td><td>—</td><td>RE10K 2 视角 27.47 / 0.889 / 0.114(表 5 引用)</td><td>✅</td></tr>
+<tr><td>MVSplat</td><td>2024</td><td>多视角 + 位姿</td><td>像素对齐 3DGS + 平面扫描代价体</td><td>渲染</td><td>RE10K / DL3DV</td><td>—</td><td>—</td><td>—</td><td>RE10K 2 视角 26.39 / 0.869 / 0.128(表 5 引用)</td><td>✅</td></tr>
+<tr><td>pixelSplat</td><td>2024</td><td>图像对 + 位姿</td><td>像素对齐 3DGS + 极线几何</td><td>渲染</td><td>RE10K</td><td>—</td><td>—</td><td>—</td><td>RE10K 2 视角 25.89 / 0.858 / 0.142(表 5 引用)</td><td>✅</td></tr>
+<tr><td>AnySplat</td><td>2025</td><td>任意视角,<b>无需位姿</b></td><td>微调 VGGT → 3DGS</td><td>多任务</td><td>—</td><td>—</td><td>32 视角 7.13 s;64 视角 24.74 s</td><td>&gt;32 G / &gt;56 G</td><td>DL3DV 32 视角 13.91(表 A1,官方推理代码)</td><td>✅</td></tr>
+</table>
+<p class="note"><b>口径声明:</b>表中「—」为对应论文未报告,本笔记不用估算补齐。AsySplat 与 LongLRM 的 DL3DV 数字可直接横比(同协议、同分辨率、同视角数);<b>表 5 那一列(RE10K 2 视角)四篇 baseline 的数字均来自 AsySplat 论文的引用,不是本笔记回原文复核的结果</b>,且训练域可能不同(见 §12.4);AnySplat 一行为 pose-free 设定,不可与 AsySplat 直接比(论文自己已声明)。</p>
+<h3>14.2 对比结论:为什么强 / 为什么弱(机制层面)</h3>
+<ol>
+<li><b>vs LongLRM(唯一同设定对手)—— 强在「零样本」与「效率」,而非同域质量。</b>DL3DV-140 前馈 24.00 vs 24.10 <b>打平略输</b>;但 TnT 前馈 +0.13、Mip360 +0.66、DB +0.67、Replica +1.57 dB。机制原因:<b>粗几何 + 帧内外观</b>这套分配牺牲的是「把容量堆在同域细节上」,换来的是对分布外场景的<b>更少过拟合</b> —— 外观分支只做帧内映射,学到的更像「RGB → 高斯属性」的通用函数,而 LongLRM 把细 token 一起塞进跨帧交互,学到的更依赖 DL3DV 的场景分布。效率上则是全维度领先:参数 −31%、TFLOPs −20%、训练迭代 −29%、后优化单步 −64%、高斯数 −50%(剪枝后口径)。</li>
+<li><b>vs 优化类(3DGS / Scaffold-GS)—— PSNR 反超,LPIPS 仍输。</b>DL3DV 上 AsySplat<sub>10</sub>(18 s)25.20 > Scaffold-GS(16 min)24.77,AsySplat<sub>28</sub>(50 s)25.72 更高;但 LPIPS 全线落后(0.226 vs 0.205)。机制原因:论文自己点明 —— 前馈方法<b>缺少基于误差的致密化</b>,而这正是恢复精细细节的关键。所以「前馈打平优化」的准确说法是:<b>PSNR 打平甚至反超,感知指标仍落后</b>。</li>
+<li><b>vs 稀疏视角前馈(GS-LRM / DepthSplat / MVSplat / pixelSplat)—— 参数效率是最大亮点,但对比口径最弱。</b>98M 拿到 RE10K 2 视角 28.27 / 0.105,优于 300M 的 GS-LRM(28.10 / 0.114)与 354M 的 DepthSplat(27.47 / 0.114)。<b>但这张表的可信度最低</b>(训练域未说明、2 视角如何适配 32 视角训练未说明,见 §12.4),本笔记不据此下结论。</li>
+<li><b>vs pose-free 路线(AnySplat / <a href="3D-20261105-QuerySplat.html">QuerySplat</a> / <a href="3D-20260603-ZipSplat.html">ZipSplat</a> / <a href="3D-20261112-SplatAnything.html">SplatAnything</a>)—— 适用场景根本不重叠。</b>AsySplat 必须已知位姿;pose-free 路线要解决的是「位姿从哪来」。表 A1 的 13.91 vs 24.00 这个巨大差距<b>主要反映设定差异而非方法优劣</b>(论文自己承认)。真正的价值对比应当是:<b>如果 pipeline 里已经有可靠位姿(COLMAP / DA3 / VGGT),AsySplat 的 98M / 22G / 0.27 s 是目前已知最轻的长序列方案之一;如果没有位姿,它直接不能用。</b></li>
+<li><b>vs 同样做「几何/外观解耦」的 <a href="3D-20261105-QuerySplat.html">QuerySplat</a> —— 解耦发生在完全不同的层面。</b>QuerySplat 在<b>解码器</b>层面解耦:几何查询只吃冻结 VGM 特征出位置/尺度/旋转,外观查询以几何 token 为基只出 α/SH,配合冻结 VGGT-Ω 的 pose-free 能力。AsySplat 在<b>tokenization 与交互</b>层面解耦:粗细两种 patch 粒度 × 跨帧/帧内两种交互。<b>两者正交且可组合</b> —— 一个 query-based 解码器完全可以套在 AsySplat 的双粒度 token 之上【推测】。QuerySplat 的问题是「发糊」(属性纠缠),AsySplat 的问题是「LPIPS 落后」(缺致密化),两者互补。</li>
+<li><b>vs 同样压注意力成本的 <a href="3D-20261018-FineSplat.html">FineSplat</a> —— 目标设定不同。</b>FineSplat 用 4×4 细 patch + 双分组(组大小固定 2)+ 4×4 子块绑 4 个高斯,在 6–24 视角 224² 上做到 DL3DV 24 视角 posed 27.233 dB。AsySplat 走的是另一个极端:32 视角 540×960 长序列,几何反而用<b>更粗</b>的 patch 16。<b>两者的分歧点在于「细节该由谁负责」:</b>FineSplat 认为要靠更细的 token + 子块绑点;AsySplat 认为细节由外观分支的细 token 负责,几何可以粗。<b>这两条路线没有被任何一篇正面比较过</b>,而它们恰好在同一数据集(DL3DV)上、用不同的视角数与分辨率各自主张最优 —— 这是一个明显的开放问题(见 §16)。</li>
+</ol>
+<h3>14.3 演进定位表</h3>
+<table>
+<tr><th>范式</th><th>代表方法</th><th>核心先验</th><th>局限</th></tr>
+<tr><td>逐场景优化</td><td>3DGS、Scaffold-GS</td><td>显式高斯 + 误差驱动的自适应致密化</td><td>13–16 min/场景;需要密集采集与 SfM 位姿</td></tr>
+<tr><td>稀疏视角前馈</td><td>pixelSplat、MVSplat、DepthSplat、GS-LRM</td><td>像素对齐反投影 + 极线/代价体/深度先验</td><td>≤16 视角;输入分辨率低</td></tr>
+<tr><td>长序列前馈</td><td>LongLRM</td><td>Mamba2 + Transformer 混合堆叠 + token merging + 剪枝</td><td>细 token 全程跨帧交互,计算与参数需求高(142M / 20.2 TFLOPs)</td></tr>
+<tr class="best"><td><b>计算重分配(本文)</b></td><td><b>AsySplat</b></td><td><b>几何与外观的精度需求与学习难度不同 → 分配不同的 token 粒度、交互范围与参数量</b></td><td><b>需位姿;未开源;LPIPS 落后;64 视角质量退化(§12.5);540 不整除 16</b></td></tr>
+<tr><td>去像素耦合</td><td><a href="3D-20260813-LocusGS.html">LocusGS</a>、TokenGS、<a href="3D-20250731-iLRM.html">iLRM</a></td><td>可学习查询/视点 token 与图像分辨率解耦</td><td>需更多容量;与长序列高分辨率设定的结合尚未验证</td></tr>
+<tr><td>几何基座 + 轻量高斯头</td><td>DA3-GS、<a href="3D-20261014-InfiniSplat-v2.html">InfiniSplat v2</a>、<a href="3D-20261112-SplatAnything.html">SplatAnything</a></td><td>冻结预训练几何模型,只训高斯头</td><td>受几何基座质量上限约束;基座权重许可常为非商用</td></tr>
+<tr><td>属性解耦解码</td><td><a href="3D-20261105-QuerySplat.html">QuerySplat</a></td><td>几何属性与外观属性的梯度性质不同,分开解码</td><td>固定查询数(8192);仅 DL3DV 定量</td></tr>
+</table>
+<div class="callout key"><b>演进定位一句话:</b>AsySplat 是「长序列前馈」这条线上的<b>计算分配优化</b>,不是新范式。它的贡献可复用到任何「token 交互成本是瓶颈」的 3D 模型上 —— <b>粗 token 跨帧 + 细 token 帧内 + 双向连接</b>这个三元组与 3DGS 本身无关。而它留下的最大空白是:省下来的算力<b>没有变成质量</b>(LPIPS 仍落后),论文自己也把「用省下的参数做误差驱动致密化」列为 future work。</div>
+<h3>14.4 库内交叉索引</h3>
+<ul>
+<li><b>直接对手:</b><a href="3D-20231110-前馈3D重建模型综述.html">前馈 3D 重建模型综述</a> —— 内含 Long-LRM / Long-LRM++ 的完整谱系与横向对比表(记 Long-LRM 为 32 视角 960×540、1 秒、单 A100、250K token、800× 加速),是理解 AsySplat 设定前提的最佳入口。<span class="uncertain">⚠️ 该综述为旧扁平样式(待迁移),且记 Long-LRM 为「CVPRF 2026」而 arXiv abs 页 comments 未含会议信息</span></li>
+<li><b>同做几何/外观解耦:</b><a href="3D-20261105-QuerySplat.html">QuerySplat</a>(解码器层面解耦,pose-free,DL3DV +2.30 dB)—— 与本文<b>正交且可组合</b>。</li>
+<li><b>同样压注意力成本:</b><a href="3D-20261018-FineSplat.html">FineSplat</a>(4×4 细 patch + 双分组,DL3DV 24 视角 posed 27.233)—— <b>与本文在「细节由谁负责」上观点相反</b>,两条路线从未正面比较。</li>
+<li><b>几何基座路线:</b><a href="3D-20261014-InfiniSplat-v2.html">InfiniSplat v2</a>(冻结 DA3 几何分支,发现纯重建监督下 opacity 自学会抑制几何不一致点)、<a href="3D-20261112-SplatAnything.html">SplatAnything</a>(GSNorm 高斯间距归一化)、<a href="3D-20260603-ZipSplat.html">ZipSplat</a>(观测锚定 scene token + TokenBA,DL3DV 64v 28.99 / 664K 高斯)。</li>
+<li><b>token 空间操作:</b><a href="3D-20261006-DensiTok.html">DensiTok</a>(在 geometry token 空间补全未观测视角)—— 与本文「粗几何 token」思路可对话:DensiTok 补的是<b>缺失视角的 token</b>,AsySplat 减的是<b>几何 token 的分辨率</b>。</li>
+<li><b>紧凑视点 token:</b><a href="3D-20250731-iLRM.html">iLRM</a>(把全注意力 $\mathcal{O}(N^2(hw)^2)$ 压到 $\mathcal{O}(N(hw)^2/4 + N^2(hw)^2/16)$)—— 同样是「减少参与跨帧交互的 token 数」,但 iLRM 减的是<b>数量</b>(紧凑视点 token),AsySplat 减的是<b>粒度</b>。</li>
+<li><b>质量-速度谱系:</b><a href="3D-20260814-三维重建质量速度Pareto全谱调研.html">三维重建质量速度 Pareto 全谱调研</a> —— 把前馈亚秒级与分钟级优化放在同一张图上,AsySplat 应落在「前馈 + 少量后优化」这一档。</li>
+<li><b>位姿来源:</b><a href="3D-20250314-VGGT.html">VGGT</a> / <a href="3D-20260514-VGGT-Omega.html">VGGT-Ω</a> / <a href="3D-20251113-Depth-Anything-3.html">Depth-Anything-3</a> / <a href="3D-20261207-LoopMap.html">LoopMap</a> —— AsySplat 的位姿硬依赖必须由这些前端满足,而 LoopMap 笔记给出了「更好的相机 → 更好的 3DGS」的直接量化证据(SMERF 上 25.62 vs 18.79 dB)。</li>
+</ul>
+</section>
+
+<section class="section" id="s15">
+<h2><span class="num">15</span>🎯 应用场景与落地适配性</h2>
+<h3>15.1 能否进我们的 pipeline</h3>
+<table>
+<tr><th>维度</th><th>评估</th><th>依据</th></tr>
+<tr><td>任务匹配度</td><td>⚠️ <b>部分匹配</b>:我们做的是「多视角图像 → 人脸/人体 3DGS」,AsySplat 做的是「32 视角带位姿图像 → 场景级 3DGS」。<b>人体不是它的目标域</b>,论文全篇未涉及动态/非刚性内容</td><td>§4.1 数据集全为静态场景(DL3DV / TnT / Mip360 / DB / Replica)</td></tr>
+<tr><td>位姿前提</td><td>✅ <b>满足</b>:我们的 pipeline 已有 COLMAP / DA3 / VGGT 提供的位姿</td><td>§3.2 需要内外参构造 Plücker 光线</td></tr>
+<tr><td>显存门槛</td><td>⚠️ <b>前馈可承受,训练不可</b>:推理 22 G(540×960×32)—— 我们的 RTX 3090 是 24 GB,<b>刚好卡在边界上</b>;训练 48–52 G <b>远超单卡</b></td><td>表 4 / 表 1;GPU 型号未知(§11.3),22 G 是在什么卡上测的不确定</td></tr>
+<tr><td>推理耗时</td><td>✅ 前馈 &lt;1 s;+10 步后优化 18 s</td><td>表 2 / 表 4</td></tr>
+<tr><td>可复现性</td><td>❌ <b>最硬的障碍</b>:仓库只有 README,无代码无权重。要复现需自行实现双向 Mamba + MambaVision + 稀疏注意力 + 双向连接 + 三阶段渐进训练 + deferred backpropagation 全链路</td><td>GitHub API:仅 <code>README.md</code>,2190 字节</td></tr>
+<tr><td>训练成本</td><td>❌ 约 54 h × 32 卡【推测】(卡数由 batch size 反推,见 §11.3)。单卡 3090 完全不可能</td><td>表 1 累加</td></tr>
+<tr><td>几何精度</td><td>❌ <b>刻意做粗</b>:几何分支输入是 patch 16 的粗 token,深度输出还按 $p_c/p_f$ 下采样。<b>如果我们的目标包含网格导出 / 3DMM 对齐,粗几何是直接冲突的</b></td><td>§3.2、App A、论文 Figure 5</td></tr>
+</table>
+<div class="callout warn"><b>结论:不建议直接落地,但有两处值得借鉴的设计。</b>AsySplat 本身在我们的场景里没有直接可用性:未开源、需 32 卡训练、几何刻意做粗、目标域是静态场景而非人体。但它的两个设计思想与我们的瓶颈高度相关:<b>①「粗 token 跨帧 + 细 token 帧内」的三元组</b>可以直接搬到我们自己的多视角重建模型上(不需要 3DGS 背景);<b>②稀疏注意力里「卷积补局部 + 短序列做全局」的经验</b>(去掉卷积 −1.46 dB)对任何要压注意力成本的设计都适用。</div>
+<h3>15.2 可借鉴的三条经验(与 3DGS 无关的通用部分)</h3>
+<ol>
+<li><b>先问「哪部分真的需要跨帧交互」,再决定 token 粒度。</b>AsySplat 的核心动作不是「设计更巧的注意力」,而是<b>把不需要跨帧的部分从跨帧交互里摘出去</b>。外观属性(α / SH)就是典型例子:它只需要「像素对齐的 RGB 证据 + 几何上下文」,跨帧交互是纯浪费。这条经验对任何「把整条序列一起过 transformer」的多视角模型都成立。</li>
+<li><b>窗口/网格注意力的前提是先把局部信息补回来。</b>稀疏注意力去掉卷积块直接掉 1.46 dB —— <b>压缩全局注意力的代价必须用局部算子补偿</b>,否则被切碎的邻域连续性会直接反映到指标上。</li>
+<li><b>参数分配比参数总量更重要。</b>表 6d 里三个参数更多的 LongLRM 变体全部输给 98M 的 AsySplat;表 A3 里 90% 给几何分支在零样本上最好。设计模型时先分配容量,再堆总量。</li>
+</ol>
+<h3>15.3 与我们已有链路的可能结合点【推测】</h3>
+<div class="grid-2">
+<div class="card"><h4>结合点 A · 用作 3DGS 属性头的注意力骨架</h4><p>如果我们的 3DGS 属性预测(尺度/旋转/α/SH)目前是逐视角独立预测再融合,可以改为「粗几何 token 跨帧 + 细外观 token 帧内」的结构:跨帧交互只负责<b>深度一致性</b>,外观属性由每帧独立预测 + 几何上下文调制。<b>预期收益</b>:跨帧注意力的 token 数降到 1/4。<span class="uncertain">⚠️【推测】未经实验验证,人体场景的「外观是否真的只需帧内交互」需要先做小规模验证</span></p></div>
+<div class="card"><h4>结合点 B · 给 vggt_human 的 pose 前端做「轻量替代」</h4><p>AsySplat 不解决位姿,但它的位姿是<b>已知输入</b>。我们的 COLMAP → 3DGS 链路里位姿已知,所以「需要位姿」不是障碍;真正的障碍是未开源与训练成本。因此更现实的路径是<b>借鉴架构思想自己实现一个轻量版本</b>,而不是等作者放代码。<span class="uncertain">⚠️【推测】</span></p></div>
+</div>
+</section>
+
+<section class="section" id="s16">
+<h2><span class="num">16</span>可改进方向分析</h2>
+<h3>16.1 方法层面</h3>
+<div class="card" style="border-left:4px solid var(--red);margin-bottom:14px">
+<h4>① [高优先级] 省下的算力没有转成质量 —— LPIPS 全面落后优化方法</h4>
+<p><b>问题:</b>论文摘要与 §4.3 都以「matches optimization-based methods」为主张,但表 2 显示 LPIPS 在四个数据集上<b>全线落后</b>(DL3DV 0.226 vs Scaffold-GS 0.205;TnT 0.330 vs 0.290;Mip360 0.333 vs 0.254;DB 0.430 vs 0.361)。论文自己承认原因是缺少<b>基于误差的致密化</b>,并在 App D 明确写「Incorporating this capability could effectively leverage the parameters saved by AsySplat, and we leave this as future work」。</p>
+<p><b>证据:</b>表 2 逐格;App D Discussion 原文。</p>
+<p><b>改进建议:</b>既然省下了 44M 参数与 4 TFLOPs,把这部分预算用于一个<b>可微的误差驱动致密化</b>头(预测每个高斯的分裂/克隆概率,参考 TripoSplat 的 DeG 思路:用渲染损失贡献的梯度驱动密度采样),比继续压成本更有价值。这也是本文最明确、作者自己点名的开放项。</p>
+</div>
+<div class="card" style="border-left:4px solid var(--red);margin-bottom:14px">
+<h4>② [高优先级] 64 视角质量崩盘 −4.16 dB,论文只报效率不报质量</h4>
+<p><b>问题:</b>表 A1 中 AsySplat 从 32 视角到 64 视角,PSNR 24.00 → 19.84、SSIM 0.785 → 0.688、LPIPS 0.256 → 0.362,<b>三项全线大幅退化</b>。而 App B 的表述只强调「maintains significantly lower memory and faster inference」,对质量退化一字未提。</p>
+<p><b>证据:</b>表 A1 两组 AsySplat 行的逐项差值(手算 −4.16 dB / −0.097 / +0.106);App B 原文。</p>
+<p><b>改进建议:</b>首先需要确认退化根因 —— 是<b>长度外推</b>(模型只在 32 视角训练)、还是<b>评测协议变化</b>(K-means 选视角 / 测试划分在 64 视角下改变)、还是 AnySplat 那两行本身 13.9 的极低分说明该协议下所有方法都失效。<b>论文应当补一张「视角数 → 质量」的曲线</b>。对使用者的实际含义:<b>AsySplat 目前只应被视为 32 视角模型</b>,不要因为它「支持 64 视角」就真的喂 64 张。</p>
+</div>
+<div class="card" style="border-left:4px solid var(--orange);margin-bottom:14px">
+<h4>③ [中优先级] 双向连接的两条链路重要性差 13 倍,论文未做机制分析</h4>
+<p><b>问题:</b>表 6a 显示去掉「细→粗」只掉 0.14 dB,去掉「粗→细」掉 1.91 dB。<b>「bilateral(双向)」这个命名与实际依赖结构不符</b> —— 实际是近乎单向的「几何 → 外观」依赖。论文没有分析这一差异,也没有尝试更激进的非对称连接设计。</p>
+<p><b>证据:</b>表 6a 两行的 ΔPSNR(手算 0.14 vs 1.91,比值 13.6×)。</p>
+<p><b>改进建议:</b>既然细→粗 几乎无用,可以<b>只保留粗→细 链路</b>,把省下的 cross-attn 参数与算力投入几何分支或致密化头;或者反过来研究「为什么细 token 的高频线索对粗几何没用」—— 是否因为 patch 16 的粗 token 本身已经丢失了高频,补不回来?这个问题对所有「多粒度 token 交互」设计都有价值。</p>
+</div>
+<div class="card" style="border-left:4px solid var(--orange);margin-bottom:14px">
+<h4>④ [中优先级] 「粗几何足够」的边界条件从未被检验</h4>
+<p><b>问题:</b>观察 (i) 的全部证据来自 2DGS / SuGaR 的「渲染好但表面重建一般」以及自家在 DL3DV / Replica 上的实验,<b>全为漫反射为主的静态场景</b>。对强视角相关材质、镜面、半透明、细薄结构(栏杆、铁丝网),粗几何 + alpha 合成的近似可能直接失效 —— 而这类内容恰恰是 NVS 最容易露馅的地方。</p>
+<p><b>证据:</b>表 6c 的几何指标 GT 来自单目 teacher(§4.5),不是真实深度;全篇无任何针对反射/透明/细薄结构的实验。</p>
+<p><b>改进建议:</b>在 Mip360 的 bicycle / garden(TnT 的 truck / train 有金属表面)上做「粗几何 vs 细几何」的逐场景对比,并单独统计<b>高频细结构区域</b>的 LPIPS。论文 Figure 4 的定性对比已声称「AsySplat 在细节保留上更好」,但没有对应的定量指标支撑。</p>
+</div>
+<div class="card" style="border-left:4px solid var(--orange);margin-bottom:14px">
+<h4>⑤ [中优先级] 540×960 与 patch 16/8 不整除,padding 策略缺失</h4>
+<p><b>问题:</b>$540/16 = 33.75$、$540/8 = 67.5$,均不整除;论文未说明 padding 或 resize 策略。手算高斯数 4,147,200 恰好等于论文的 4M,说明论文是按<b>未 padding 的理想值</b>计算的,与实际张量形状必然有出入。Replica 的手算 3,214,080 vs 论文 3M、LongLRM 的 12,856,320 vs 论文 12M,也有约 6% 差异。</p>
+<p><b>证据:</b>§7.3 的三行手算;§4.2 未提 padding。</p>
+<p><b>改进建议:</b>复现前先确定 padding 策略(pad 到 544 / resize 到 544 / crop),并确认论文的高斯数是在哪个口径下统计的。这类细节在有源码时一行代码就能确认,在未开源时只能靠反推。</p>
+</div>
+<h3>16.2 数据与评估</h3>
+<div class="card" style="border-left:4px solid var(--red);margin-bottom:14px">
+<h4>⑥ [高优先级] 表 5(RE10K 2 视角)的训练域与输入适配均未说明,不可引用</h4>
+<p><b>问题:</b>§4.1 只说在 DL3DV 训练集上训练,但表 5 是 RE10K(室内视频)上的 2 视角结果。<b>是否零样本未说明;2 视角如何适配 32 视角训练未说明</b>。四篇 baseline(GS-LRM / DepthSplat / MVSplat / pixelSplat)都在 RE10K 上训练过,是域内结果。若 AsySplat 是零样本,则口径不同;若是域内训练,则与 §4.1 的表述矛盾。</p>
+<p><b>证据:</b>§4.1 原文;表 5;§4.3(v) 原文未提训练设置。</p>
+<p><b>改进建议:</b>引用表 5 前必须先确认训练域。本笔记不据此下任何结论。</p>
+</div>
+<div class="card" style="border-left:4px solid var(--orange);margin-bottom:14px">
+<h4>⑦ [中优先级] 最大胜利出现在最容易的数据上</h4>
+<p><b>问题:</b>Replica(合成、无噪声、无曝光变化、几何完美)上的优势最大(前馈 +1.57 dB、10 步后优化 +2.46 dB),而 DL3DV-140(真实、带噪声)上纯前馈<b>反而略输</b> LongLRM(24.00 vs 24.10)。<b>「粗几何 + 精细外观」这套分配在干净数据上最占便宜,在真实噪声下优势消失。</b></p>
+<p><b>证据:</b>表 2 vs 表 3 的对比。</p>
+<p><b>改进建议:</b>需要一份「场景复杂度 / 噪声水平 → 粗细分配收益」的定量分析,而不是只报四个数据集的平均。</p>
+</div>
+<div class="card" style="border-left:4px solid var(--yellow);margin-bottom:14px">
+<h4>⑧ [低优先级] 训练硬件完全未报告</h4>
+<p><b>问题:</b>全篇未出现任何 GPU 型号(本笔记检索 A100 / H100 / H800 / A800 / H200 / V100 / RTX / 4090 / 3090 / Ascend / NPU / H20 均零命中)。22 G 显存、&lt;1 s 推理、6.0 s 迭代这些数字<b>没有硬件前提</b>,无法换算到消费级 GPU。对比 Long-LRM 原文明确写「单张 A100」。</p>
+<p><b>改进建议:</b>论文应在表 1/表 4 补一列硬件型号。这是可复现性的基本要求。</p>
+</div>
+<h3>16.3 工程实用性</h3>
+<div class="card" style="border-left:4px solid var(--red);margin-bottom:14px">
+<h4>⑨ [高优先级] 未开源,复现成本极高</h4>
+<p><b>问题:</b>仓库 <code>zhongyingji/asysplat</code> 只有 2190 字节的 README(「Code will be released soon」),无源码、无权重、无 license。复现需自行实现:双向 Mamba + MambaVision + 稀疏注意力 + 双向连接模块 + 三阶段渐进训练 + deferred backpropagation + Depth Anything V2 视差监督 + 与 LongLRM 完全对齐的后优化流程。<b>这不是「跑一下」的工作量。</b></p>
+<p><b>证据:</b>GitHub API 元信息(创建 2026-07-14、最后 push 2026-07-15、14 stars、size 2 KB、仅 1 个文件)。</p>
+<p><b>改进建议:</b>若要落地,建议<b>只借鉴架构思想</b>自己实现轻量版(见 §15.2),而不是等官方代码。</p>
+</div>
+<div class="card" style="border-left:4px solid var(--orange);margin-bottom:14px">
+<h4>⑩ [中优先级] 依赖单目深度 teacher,引入外部模型与预处理成本</h4>
+<p><b>问题:</b>训练需要 Depth Anything V2 的视差图做监督($\lambda_d{=}0.01$),但论文未说明 teacher 的具体型号、精度、视差归一化方式与预处理流程。这引入了一个外部依赖与一套额外的数据预处理 pipeline。</p>
+<p><b>证据:</b>App A「we also adopt geometry supervision from monocular disparity estimates [55]」。</p>
+<p><b>改进建议:</b>补充 teacher 配置;并做一次「去掉单目深度监督」的消融 —— 表 6c 的几何指标 GT 本身就是单目 teacher,去掉监督后这些指标怎么变是个有意思的问题。</p>
+</div>
+<h3>16.4 优先级总览</h3>
+<table>
+<tr><th>优先级</th><th>编号</th><th>问题</th><th>可操作度</th></tr>
+<tr class="fail"><td rowspan="4">高</td><td>①</td><td>省下的算力没转成质量(LPIPS 全面落后)</td><td>作者已点名,方向明确</td></tr>
+<tr class="fail"><td>②</td><td>64 视角质量崩盘 −4.16 dB 未被承认</td><td>需先定位根因</td></tr>
+<tr class="fail"><td>⑥</td><td>表 5 训练域与输入适配未说明</td><td>引用前必须确认</td></tr>
+<tr class="fail"><td>⑨</td><td>未开源,复现成本极高</td><td>借鉴思想而非等代码</td></tr>
+<tr><td rowspan="5">中</td><td>③</td><td>双向连接两条链路重要性差 13 倍,未做机制分析</td><td>可做消融实验</td></tr>
+<tr><td>④</td><td>「粗几何足够」的边界条件从未检验</td><td>需构造针对性评测</td></tr>
+<tr><td>⑤</td><td>540 与 patch 16/8 不整除,padding 策略缺失</td><td>复现时第一道坎</td></tr>
+<tr><td>⑦</td><td>最大胜利出现在最容易的数据上</td><td>需复杂度分层分析</td></tr>
+<tr><td>⑩</td><td>单目深度 teacher 配置未说明</td><td>补一个消融即可</td></tr>
+<tr><td>低</td><td>⑧</td><td>训练硬件完全未报告</td><td>补一列即可</td></tr>
+</table>
+<div class="callout key"><b>本笔记认为最关键的三点:</b>① <b>省下的算力没有变成质量</b> —— 论文最重要的主张(计算重分配)目前只兑现在效率上,LPIPS 仍全面落后,作者自己把「用省下的参数做致密化」列为 future work,这是最大的未完成项;② <b>64 视角质量崩盘 −4.16 dB 而论文只报效率</b> —— 一个未被承认的重要边界,直接决定了「这个模型能吃多少视角」;③ <b>未开源 + 训练硬件未报告</b> —— 论文的所有超参无源码可验,资源数字无硬件前提,复现门槛极高。<b>综合判断:这是一篇「思想有价值、实现暂不可用」的论文 —— 值得学它的分配思路,不值得等它的代码。</b></div>
+</section>
+
+<section class="section" id="s17">
+<h2><span class="num">17</span>总结与演进定位</h2>
+<h3>17.1 一句话结论</h3>
+<p>AsySplat 把「长序列前馈 3DGS 该把算力花在哪」做成了一个<b>可量化的分配问题</b>:几何用粗 token(patch 16)跨帧交互并拿走 90% 参数,外观用细 token(patch 8)只在帧内交互,两条流在每 stage 末尾双向互喂。结果是 98M 参数 / 16.2 TFLOPs / 4M 高斯,DL3DV-140 前馈 24.00 PSNR、10 步后优化 25.20 反超 Scaffold-GS,零样本在 TnT / Mip360 / DB / Replica 上全面优于 LongLRM,训练迭代时间 −29%、后优化单步 −64%。</p>
+<h3>17.2 三个数字概括</h3>
+<table>
+<tr><th>数字</th><th>含义</th><th>出处 / 复核</th></tr>
+<tr><td><b>2033 vs 5892 GFLOPs</b></td><td>非对称 vs 等粒度双分支,PSNR 完全相同(19.24 vs 19.24)—— 「粗几何足够」最干净的量化证据</td><td>表 6c,手算 −65.5%</td></tr>
+<tr><td><b>98M vs 142M</b></td><td>参数量低于 LongLRM,但表 6d 证明「参数更少」不是原因 —— 三个参数更多的 LongLRM 变体全部落后 0.85–1.53 dB</td><td>表 1 / 表 6d</td></tr>
+<tr><td><b>−1.91 dB</b></td><td>去掉「粗→细」cross-attn 的代价,是反向链路的 13.6 倍 —— 架构的真实形态是近乎单向的几何 → 外观依赖,而非「双向」</td><td>表 6a,手算</td></tr>
+</table>
+<h3>17.3 它的历史位置</h3>
+<p>它不是新范式,是<b>长序列前馈这条线上的计算分配优化</b>。它最可能被记住的不是 24.00 这个 PSNR,而是<b>「粗 token 跨帧 + 细 token 帧内 + 双向连接」这个三元组</b> —— 这套思想与 3DGS 无关,可以搬到任何「token 交互成本是瓶颈」的多视角模型上,包括我们自己的 vggt_human 链路(见 §15.2)。</p>
+<p>而它留下的最大空白同样清楚:<b>省下来的算力没有变成质量</b>。LPIPS 在四个数据集上全线落后优化方法,作者自己把「用省下的参数引入误差驱动致密化」列为 future work。在这一点被补上之前,「前馈打平优化」这句话的准确含义只能是「<b>PSNR 打平甚至反超,感知指标仍落后</b>」。</p>
+<div class="callout key"><b>给后来者的三条备忘:</b>① 引用 AsySplat 的 DL3DV 数字时必须带口径 —— 纯前馈 24.00 略输 LongLRM 的 24.10,优势在零样本与效率;② 表 5(RE10K 2 视角)训练域未说明,不要据此下结论;③ 它目前只应被视为 <b>32 视角模型</b>,64 视角质量掉 4.16 dB 而论文只报了效率。</div>
+</section>
+
+<section class="section" id="s18">
+<h2><span class="num">18</span>👥 研究团队 + 🔗 资源链接</h2>
+<h3>18.1 研究团队</h3>
+<table>
+<tr><th>作者</th><th>机构</th><th>个人主页</th></tr>
+<tr><td>Yingji Zhong(第一作者,投稿人)</td><td>¹HKUST</td><td><a href="https://zhongyingji.github.io/" target="_blank">zhongyingji.github.io</a></td></tr>
+<tr><td>Dave Zhenyu Chen</td><td>²华为诺亚方舟实验室</td><td><a href="https://daveredrum.github.io/" target="_blank">daveredrum.github.io</a></td></tr>
+<tr><td>Fuzhao Ou</td><td>³香港城市大学</td><td>Google Scholar</td></tr>
+<tr><td>Youyu Chen</td><td>²华为诺亚方舟实验室</td><td>Google Scholar</td></tr>
+<tr><td>Zhihao Li</td><td>²华为诺亚方舟实验室</td><td>Google Scholar</td></tr>
+<tr><td>Lanqing Hong</td><td>²华为诺亚方舟实验室</td><td><a href="https://racheltechie.github.io/" target="_blank">racheltechie.github.io</a></td></tr>
+<tr><td>Dan Xu(末位作者)</td><td>¹HKUST</td><td><a href="https://www.danxurgb.net/" target="_blank">danxurgb.net</a></td></tr>
+</table>
+<p class="note"><b>机构映射来源说明:</b>arXiv HTML 的作者区把前 4 位作者与 3 个机构放在同一组、后 3 位与 2 个机构放在另一组,<b>逐作者的上标在 HTML 里丢失</b>(<code>&lt;sup&gt;</code> 标签为空)。上表的逐作者机构映射取自<b>项目主页</b>(明确写 1/2/3 上标:1=HKUST、2=Noah's Ark Lab、3=CityU)。arXiv HTML 的机构集合为 {HKUST, Huawei Noah's Ark Lab, CityU},与项目主页一致。<span class="uncertain">⚠️【待核实】arXiv HTML 未提供逐作者机构映射,若需严格核对建议查 PDF</span></p>
+<p><b>研究脉络:</b>Dan Xu 与 Lanqing Hong 组此前在稀疏视角 NeRF / 3DGS 方向有一系列工作(CVT-xRF、Switch-NeRF、HyRF,以及 Zhong et al. CVPR 2025 的「Taming video diffusion prior...」[66] —— 即本论文 Replica 场景选择的依据)。第一作者 Yingji Zhong 也是 [65][66][67] 的共同作者。<b>这支团队的特点是「场景级稀疏/长序列重建」而非「人体/动态」</b>,这与论文完全不涉及动态内容是一致的。</p>
+<h3>18.2 论文元信息</h3>
+<table>
+<tr><th>项</th><th>值</th><th>核实方式</th></tr>
+<tr><td>arXiv ID</td><td>2607.10995,<b>仅 v1</b></td><td>abs 页 submission history:「[v1] Mon, 13 Jul 2026 01:39:19 UTC (4,699 KB)」</td></tr>
+<tr><td>分类</td><td>cs.CV(Computer Vision and Pattern Recognition)</td><td>abs 页 subjects 字段</td></tr>
+<tr><td>comments</td><td>「The project page is at this https URL」—— <b>无会议信息</b></td><td>abs 页 comments 字段;项目页 BibTeX 为空 <code>@inproceedings{ }</code>,无期刊/会议字段</td></tr>
+<tr><td>标题差异</td><td>arXiv:<b>Long-Sequence</b> Scene Modeling;项目页与 GitHub README:<b>Wide-Coverage</b> Scene Modeling</td><td>两处原文比对 —— 同一篇论文的两个标题变体,引用时以 arXiv 为准</td></tr>
+<tr><td>代码</td><td>❌ 未开源(仓库仅 README,2190 字节,「Code will be released soon」)</td><td>GitHub API + codeload 拉取 zip 实测(仅 <code>asysplat-main/README.md</code>)</td></tr>
+<tr><td>补充材料</td><td>附录 A–D 已含在 arXiv HTML v1 中(实现细节 / pose-free 对比 / 更多消融 / 讨论)</td><td>arXiv HTML 全文</td></tr>
+</table>
+<h3>18.3 资源链接</h3>
+<ul class="refs">
+<li>📄 <a href="https://arxiv.org/abs/2607.10995" target="_blank">arXiv abs 页(2607.10995)</a> · <a href="https://arxiv.org/html/2607.10995v1" target="_blank">arXiv HTML 全文 v1</a> · <a href="https://arxiv.org/pdf/2607.10995" target="_blank">PDF</a></li>
+<li>🌐 <a href="https://zhongyingji.github.io/asysplat/" target="_blank">项目主页</a>(含拖动对比滑块、零样本轨迹视频、定性对比图)</li>
+<li>💻 <a href="https://github.com/zhongyingji/asysplat" target="_blank">GitHub 仓库</a>(仅 README,未开源)· 🎬 <a href="https://drive.google.com/file/d/1RSfO13SnN6FIUrXlvpRFXdEbPEUCk_ZL/view?usp=drive_link" target="_blank">演示视频(Google Drive)</a></li>
+<li>📚 主要对手:<a href="https://arxiv.org/abs/2410.12781" target="_blank">Long-LRM(arXiv 2410.12781,v1 2024-10-16 / v2 2025-08-01)</a> —— 库内笔记见 <a href="3D-20231110-前馈3D重建模型综述.html">前馈 3D 重建模型综述</a></li>
+<li>🔗 库内相关:<a href="3D-20261105-QuerySplat.html">QuerySplat</a> · <a href="3D-20261018-FineSplat.html">FineSplat</a> · <a href="3D-20261014-InfiniSplat-v2.html">InfiniSplat v2</a> · <a href="3D-20261112-SplatAnything.html">SplatAnything</a> · <a href="3D-20260603-ZipSplat.html">ZipSplat</a> · <a href="3D-20260813-LocusGS.html">LocusGS</a> · <a href="3D-20261006-DensiTok.html">DensiTok</a> · <a href="3D-20250731-iLRM.html">iLRM</a> · <a href="3D-20260814-三维重建质量速度Pareto全谱调研.html">质量-速度 Pareto 全谱调研</a> · <a href="3D-20261207-LoopMap.html">LoopMap</a></li>
+</ul>
+</section>
+
+<div class="footer">media_paper 论文调研笔记 · AsySplat(arXiv 2607.10995) · 2026-12-16 编撰 · 真实性说明:所有数字均来自论文原文(arXiv HTML v1 正文 + 附录 A–D),表格数值经逐格提取并手算复核;仓库无源码,故无 file:line 级验证,所有超参出处标注为 §/App/表号;无法核实处已用【存疑】【推测】【待核实】标注</div>
+</div>
+
+<script>mermaid.initialize({startOnLoad:true, theme:'default', flowchart:{curve:'basis', useMaxWidth:true}});</script>
+</body>
+</html>
