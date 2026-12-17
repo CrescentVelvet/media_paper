@@ -116,7 +116,7 @@ li{margin-bottom:6px}
 <li><a href="#s6">模块三:双向连接模块</a></li>
 <li><a href="#s7">模块四:合并与高斯预测</a></li>
 <li><a href="#s8">模块五:稀疏注意力模块</a></li>
-<li><a href="#s9">损失函数总表</a></li>
+<li><a href="#s9">损失函数总表 + 深度监督溯源</a></li>
 <li><a href="#s10">逻辑流程图:训练与推理</a></li>
 <li><a href="#s11">⚙️ 工程实现细节</a></li>
 <li><a href="#s12">实验结果</a></li>
@@ -280,7 +280,7 @@ flowchart LR
 </div>
 <h3>4.5 监督信号</h3>
 <p>几何分支<b>没有直接的几何监督头</b> —— 它的输出通过合并后进入高斯预测,由渲染损失间接监督。但训练稳定性依赖一条外部信号:App A 沿用 LongLRM,引入<b>单目视差估计</b>(Depth Anything V2 [55])作为深度监督 $\mathcal{L}_{\text{depth}}$(SmoothL1,归一化视差图,权重 $\lambda_d{=}0.01$),预测与 GT 视差图<b>都按 $p_c/p_f{=}2$ 下采样</b>。论文自己点明了这条监督的含义:「尽管用了单目深度监督,AsySplat 建模的仍是粗粒度几何」,因为输入是粗 token、输出又是像素对齐预测下采样后的结果,几何只会更粗。</p>
-<div class="callout warn"><b>⚠️ 一个容易被跳过的事实:</b>深度监督的 GT 来自<b>单目</b>估计而非真实深度,且被下采样到 $H/16$ 量级 —— 所以表 6c 里的 $\delta{<}1.25$ / AbsRel 数值只能理解为「相对单目 teacher 的一致性」,不能当成真实几何精度。表 A2 用 ScanNet++ 报深度指标,但正文未说明该评测是否用 GT 深度。<span class="uncertain">⚠️【待核实】表 A2 的 ScanNet++ 深度指标 GT 来源论文未说明</span></div>
+<div class="callout warn"><b>⚠️ 一个容易被跳过的事实:</b>深度监督的 GT 来自<b>单目</b>估计而非真实深度,且预测与 GT 视差图都按 $p_c/p_f{=}2$ 下采样 —— 按式 (4) 的高斯预测网格 $V\times(Hp_f/p_c)\times(Wp_f/p_c)$ 即 <b>$H/2\times W/2$</b>,<b>不是</b>几何 token 的 $H/16$ 量级(两者不是一回事)。所以表 6c 里的 $\delta{<}1.25$ / AbsRel 数值只能理解为「相对单目 teacher 的一致性」,不能当成真实几何精度。表 A2 用 ScanNet++ 报深度指标,但正文未说明该评测是否用 GT 深度。<span class="uncertain">⚠️【待核实】表 A2 的 ScanNet++ 深度指标 GT 来源论文未说明</span></div>
 <div class="figure">
 <img src="images/2607.10995/fig5_depth.png" loading="lazy" alt="AsySplat 渲染与深度预测">
 <div class="caption"><b>图3</b>(论文 Figure 5)<b>渲染结果与深度预测。</b>上排为渲染图,下排为对应的预测深度。论文用它论证「即便几何分支只吃 patch 16 的粗 token,模型仍能重建出<b>整体正确</b>的场景几何」。<b>本笔记的读法:</b>深度图确实没有结构性错误(墙、吧台、雕像的层次都在),但<b>边界明显发糊、细物体(吊灯、吧椅腿)几乎糊成一片</b> —— 这正是「粗几何」的直观形态。对 NVS 足够,对网格导出 / 3DMM 对齐这类需要精确表面的下游任务则不够(见 §15.1)。</div>
@@ -435,13 +435,52 @@ flowchart TD
 <tr><th>损失项</th><th>公式</th><th>权重(真值)</th><th>作用 / 出处</th></tr>
 <tr><td>图像 MSE</td><td>$\frac{1}{V_t}\sum_{i=1}^{V_t}\mathrm{MSE}(\hat{I}_i,I_i)$</td><td>1(隐含)</td><td>渲染图与 GT 的像素误差(App A)</td></tr>
 <tr><td>感知损失</td><td>$\lambda_p\cdot\mathrm{Perceptual}(\hat{I}_i,I_i)$</td><td>$\lambda_p{=}0.5$</td><td>VGG 感知损失([27] Johnson et al. + [11] Cascaded Refinement);补高频细节(App A)</td></tr>
-<tr><td>深度监督</td><td>$\frac{1}{V_t}\sum_{i=1}^{V_t}\mathrm{SmoothL1}(\hat{D}_i,D_i)$</td><td>$\lambda_d{=}0.01$</td><td>归一化视差与<b>单目估计</b>(Depth Anything V2 [55])的 SmoothL1;两图均按 $p_c/p_f{=}2$ 下采样(App A)</td></tr>
+<tr><td>深度监督</td><td>$\frac{1}{V_t}\sum_{i=1}^{V_t}\mathrm{SmoothL1}(\hat{D}_i,D_i)$</td><td>$\lambda_d{=}0.01$</td><td>归一化视差与<b>单目估计</b>(Depth Anything V2 [55])的 SmoothL1;两图均按 $p_c/p_f{=}2$ 下采样(App A)。<b>⚠️ 论文只写 "normalized",未给归一化公式</b> —— 溯源 Long-LRM §3.4:减中位数 $t(d_i)$ 再除以平均绝对偏差 $\frac{1}{HW}\sum|d_i-t(d_i)|$(即 Depth Anything 的 scale-invariant 归一化)</td></tr>
 <tr><td><b>总损失</b></td><td>$\mathcal{L}=\mathcal{L}_{\text{image}}+\lambda_d\cdot\mathcal{L}_{\text{depth}}$</td><td>—</td><td>式 (5)(App A)</td></tr>
 </table>
 <div class="equation">$$\mathcal{L}_{\text{image}}=\frac{1}{V_t}\sum_{i=1}^{V_t}\Big[\mathrm{MSE}(\hat{I}_i,I_i)+\lambda_p\cdot\mathrm{Perceptual}(\hat{I}_i,I_i)\Big],\qquad
 \mathcal{L}_{\text{depth}}=\frac{1}{V_t}\sum_{i=1}^{V_t}\mathrm{SmoothL1}(\hat{D}_i,D_i),\qquad
 \mathcal{L}=\mathcal{L}_{\text{image}}+\lambda_d\cdot\mathcal{L}_{\text{depth}}$$<span class="tag">(式 5)</span></div>
 <p class="note"><b>后优化(post-optimization)的损失与学习率(App A,逐项可复现):</b>为与 LongLRM 公平对比,采用<b>完全相同的后优化流程与超参</b> —— 渲染输入视角 → 与 GT 算 <b>MSE</b> → 反传更新高斯参数。学习率:中心 $5\times10^{-4}$、球谐 $1\times10^{-3}$;<b>不透明度、尺度、四元数的学习率全部设为 0</b>(即只优化位置与颜色)。表 2 报告的 #Iter 为 3 / 10 / 20 / 28 步。</p>
+<h3>9.1 深度监督的完整设计(逐条溯源到 Long-LRM)</h3>
+<p><b>先说结论:AsySplat 的深度监督<b>没有原创设计</b></b> —— App A 原文写明 "Following LongLRM [71], we also adopt geometry supervision from monocular disparity estimates [55] for training stability"。它照搬了 Long-LRM 的方案,<b>自己只加了一处改动:按 $p_c/p_f$ 下采样监督分辨率</b>。因此要理解这条 loss,必须回到 Long-LRM(arXiv 2410.12781v2 §3.4),本节逐条溯源。</p>
+<table>
+<tr><th>设计维度</th><th>AsySplat(App A)</th><th>Long-LRM(§3.4,溯源)</th><th>是否为 AsySplat 原创</th></tr>
+<tr><td>GT 来源</td><td>单目视差估计,Depth Anything <b>V2</b> [55]</td><td>单目视差估计,Depth Anything <b>V1</b> [58]</td><td>❌ 沿用(teacher 升了一代,论文未强调)</td></tr>
+<tr><td>监督量</td><td><b>视差</b>(disparity)而非深度</td><td>视差</td><td>❌ 沿用</td></tr>
+<tr><td>归一化</td><td>只写 "normalized",<b>未给公式</b></td><td>减中位数 $t(d_i)$ 再除以平均绝对偏差 $\frac{1}{HW}\sum|d_i-t(d_i)|$</td><td>❌ 沿用(AsySplat 未复述公式)</td></tr>
+<tr><td>损失形式</td><td>SmoothL1,按目标视角平均</td><td>Smooth-L1</td><td>❌ 沿用</td></tr>
+<tr><td>权重</td><td>$\lambda_d{=}0.01$</td><td>$\lambda_{\text{depth}}{=}0.01$</td><td>❌ 完全相同</td></tr>
+<tr><td>监督对象</td><td>未明说(只写 "predicted disparity")</td><td>"the disparity map <b>obtained from the predicted position of the per-pixel Gaussians</b>" —— 直接监督高斯位置,无独立深度头</td><td>❌ 沿用</td></tr>
+<tr class="best"><td><b>下采样</b></td><td>预测与 GT 视差图<b>均按 $p_c/p_f{=}2$ 下采样</b></td><td>无此步</td><td>✅ <b>本文唯一改动</b></td></tr>
+<tr class="fail"><td>opacity 正则</td><td><b>无</b>(总损失只有 image + depth)</td><td>有,$\lambda_{\text{opacity}}{=}0.1$</td><td>✅ 删除了</td></tr>
+</table>
+<div class="equation">$$\mathcal{L}_{\text{depth}}=\frac{1}{V_t}\sum_{i=1}^{V_t}\mathrm{SmoothL1}\big(\hat{\mathbf{D}}_i,\mathbf{D}_i\big),\qquad \tilde{d}=\frac{d-\mathrm{median}(d)}{\frac{1}{HW}\sum\big|d-\mathrm{median}(d)\big|}$$<span class="tag">(式 6 · 归一化公式溯源自 Long-LRM,AsySplat 未给)</span></div>
+<h4>为什么是视差而非深度</h4>
+<p>视差 $d=1/z$。远距离区域 $z$ 的误差在 $d$ 空间被压缩 —— 场景重建里远处背景的深度误差不会主导损失,梯度集中在近处前景,与 3DGS 渲染误差的空间分布更匹配。</p>
+<h4>这条 loss 到底解决什么问题(Long-LRM §3.4 因果链)</h4>
+<p>Long-LRM 给出了明确动机:<b>"the instability comes from the difficulty in optimizing the Gaussian positions. With rendering loss only, the model will produce ill-posed Gaussians known as 'floaters', which do not lie on the actual 3D surface"</b>。深度 loss 的作用是<b>把 floater 拉回真实表面并防梯度爆炸</b>。Long-LRM 表 6(4-view 256²)给出了消融数据:</p>
+<table>
+<tr><th>Loss 配置</th><th>PSNR</th><th>可见高斯占比(opacity&gt;0.001)</th><th>Δ</th></tr>
+<tr><td>rendering-only</td><td>20.43</td><td>99.2%</td><td>—</td></tr>
+<tr><td>+opacity</td><td>20.96</td><td>68.3%</td><td>+0.53</td></tr>
+<tr class="best"><td>+opacity+depth</td><td><b>21.25</b></td><td>70.1%</td><td><b>+0.29</b></td></tr>
+</table>
+<div class="callout warn"><b>⚠️ 适用边界(Long-LRM 附录 D.1 明确说了,AsySplat 完全没提):</b>Long-LRM 原文:"We observe that the losses are <b>less essential for this two-view setup</b>, as ... the depth loss helps stabilize training for our <b>long input setup</b>." 对应的 2-view RE10K 结果(表 10)是<b>负收益</b>:rendering-only 28.54 → +opacity+depth <b>28.44</b>(−0.10)。<b>这条正则只在长序列(32 视角)下才划算</b> —— 视角少时渲染损失本身的约束已经足够强,加深度监督反而引入单目 teacher 的尺度偏差。<b>AsySplat 全篇没有做短序列的深度 loss 消融</b>,所以「这条 loss 普遍有用」这个印象不能从本文得出。</div>
+<h4>AsySplat 下采样改动的后果</h4>
+<p>按式 (4),高斯预测网格是 $V\times(Hp_f/p_c)\times(Wp_f/p_c)=V\times(H/2)\times(W/2)$,所以视差图分辨率为 <b>$H/2\times W/2$</b>(不是几何 token 的 $H/16$ 量级)。论文自己承认这让几何「更粗」:"the downsampled output $\hat{\mathbf{D}}_i$ provides an <b>even coarser</b> representation of the overall scene geometry"。<b>换句话说,AsySplat 为了省算力,主动把深度监督也降了分辨率</b> —— 这与它「粗几何足够」的观察 (i) 一致,但对需要精确表面的下游任务(网格导出、3DMM 对齐)是直接冲突。</p>
+<h4>可参考 / 不可参考</h4>
+<table>
+<tr><th>#</th><th>设计点</th><th>可迁移性</th><th>注意</th></tr>
+<tr class="best"><td>1</td><td><b>scale-invariant 归一化(减中位数 ÷ MAD)</b></td><td>⭐⭐⭐ 最值得抄</td><td>单目 teacher 无绝对尺度,不归一化会引入系统性偏差;监督退化为「相对序关系」。<b>整套设计的地基却最易被忽略</b></td></tr>
+<tr><td>2</td><td>监督视差而非深度</td><td>⭐⭐⭐</td><td>远处误差被压缩;但人脸/人体场景视差动态范围窄,收益可能小于场景重建</td></tr>
+<tr><td>3</td><td>权重极小(0.01),定位为正则</td><td>⭐⭐⭐</td><td>不与渲染损失抢主导权;<b>但必须自己跑消融</b> —— Long-LRM 的 2-view 反例说明它不是普适的</td></tr>
+<tr><td>4</td><td>直接监督高斯位置,不加独立深度头</td><td>⭐⭐</td><td>省参数省显存,梯度直达几何分支;只适用于 NVS 导向的场景重建</td></tr>
+<tr><td>5</td><td>GT 用单目 teacher 替代真实深度</td><td>⭐⭐</td><td>免除深度相机采集;但我们已有 COLMAP / DA3 的更准伪深度,不必退到单目</td></tr>
+<tr class="fail"><td>6</td><td>粗粒度监督(按 $p_c/p_f$ 下采样)</td><td>❌ 不可抄</td><td>论文自己承认几何「更粗」;与网格导出 / 3DMM 对齐(657 点 landmarks)直接冲突</td></tr>
+<tr class="fail"><td>7</td><td>只在 32 视角设定下验证</td><td>❌ 不可抄</td><td>Long-LRM 自己的 2-view 结果是负收益;AsySplat 未做短序列深度 loss 消融</td></tr>
+<tr class="fail"><td>8</td><td>无源码可验</td><td>❌</td><td>AsySplat 仓库仅 README,$\lambda_d$、归一化实现、下采样方式全无代码佐证 —— 上述公式是论文文字而非代码</td></tr>
+</table>
 <div class="callout warn"><b>⚠️ 后优化的性质要说清:</b>表 2 里 AsySplat 的 25.20 / 25.55 / 25.72 这类数字<b>不是纯前馈结果</b>,而是「前馈 + N 步逐场景梯度优化」。纯前馈只有 <b>24.00</b>。论文正文用下标区分(AsySplat<sub>10</sub> 等),但摘要里的「matches optimization-based methods」容易让人误读为纯前馈打平 3DGS。引用时必须带口径。</div>
 </section>
 
