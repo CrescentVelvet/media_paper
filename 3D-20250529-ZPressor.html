@@ -1,0 +1,1375 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZPressor:用信息瓶颈把多视角压成 6 个锚点,前馈 3DGS 在 36 视角下反超自己 4.65 dB</title>
+<script>MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}}</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+:root{
+  --bg:#0f1419; --panel:#1a2029; --panel2:#222a36; --accent:#60a5fa; --accent2:#a78bfa;
+  --green:#34d399; --orange:#fb923c; --red:#f87171; --yellow:#fbbf24; --code-bg:#0d1117;
+  --text:#e6edf3; --text-dim:#9aa4b2; --border:#2d3748; --tag-bg:#252f3d;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;line-height:1.7;font-size:16px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px 80px}
+.hero{background:linear-gradient(135deg,#1e3a5f 0%,#2d1b4e 50%,#1a2029 100%);border-bottom:3px solid var(--accent);padding:56px 0 44px;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 85% 15%,rgba(96,165,250,.18),transparent 55%),radial-gradient(circle at 10% 90%,rgba(167,139,250,.14),transparent 50%)}
+.hero .inner{max-width:1080px;margin:0 auto;padding:0 24px;position:relative;z-index:1}
+.badge{display:inline-block;background:rgba(96,165,250,.15);color:var(--accent);border:1px solid rgba(96,165,250,.4);padding:5px 14px;border-radius:20px;font-size:13px;font-weight:600;margin-bottom:18px}
+h1{font-size:30px;font-weight:800;letter-spacing:-.5px;margin-bottom:10px;line-height:1.25}
+.subtitle{color:var(--text-dim);font-size:17px;margin-bottom:20px}
+.authors{color:#c2cad6;font-size:14px;margin-bottom:8px}
+.org{color:var(--accent);font-size:14px;margin-bottom:22px}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+.links a{display:inline-block;background:var(--panel);color:var(--text);border:1px solid var(--border);padding:7px 15px;border-radius:8px;font-size:14px;text-decoration:none;transition:.2s}
+.links a:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-1px)}
+.toc{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px 28px;margin:28px 0}
+.toc h3{font-size:14px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px}
+.toc ol{columns:2;column-gap:40px;padding-left:20px}
+.toc li{margin-bottom:5px;break-inside:avoid}
+.toc a{color:#a9b4c0;text-decoration:none;font-size:14.5px}
+.toc a:hover{color:var(--accent)}
+.section{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:30px 32px;margin:24px 0}
+.section h2{font-size:22px;font-weight:700;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+.num{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#0f1419;border-radius:8px;font-size:15px;font-weight:800;flex-shrink:0}
+.section h3{font-size:17px;font-weight:600;color:#d4dbe6;margin:22px 0 12px;padding-left:12px;border-left:3px solid var(--accent)}
+.section h4{font-size:15px;font-weight:600;color:var(--accent2);margin:16px 0 8px}
+p{margin-bottom:12px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin:18px 0}
+.card{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:18px}
+.card h4{margin-top:0}
+.callout{background:var(--panel2);border-left:4px solid var(--accent);border-radius:8px;padding:14px 18px;margin:16px 0}
+.callout.key{border-left-color:var(--accent)}
+.callout.warn{border-left-color:var(--orange)}
+.callout.tip{border-left-color:var(--green)}
+.callout.red{border-left-color:var(--red)}
+.callout b{color:var(--accent)}
+.callout.warn b{color:var(--orange)}
+.callout.tip b{color:var(--green)}
+.callout.red b{color:var(--red)}
+.equation{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px 20px;margin:14px 0;overflow-x:auto;position:relative}
+.equation .tag{float:right;color:var(--text-dim);font-size:13px;margin-top:4px}
+.stat-row{display:flex;gap:14px;margin:18px 0;flex-wrap:wrap}
+.stat{flex:1;min-width:120px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:16px;text-align:center}
+.stat .v{font-size:26px;font-weight:800;color:var(--accent)}
+.stat .l{font-size:12.5px;color:var(--text-dim);margin-top:3px}
+.tag-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.tag{background:var(--tag-bg);border:1px solid var(--border);color:#b8c2d0;padding:3px 10px;border-radius:14px;font-size:12.5px}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+th{background:var(--panel2);color:#cfd6e0;text-align:left;padding:9px 11px;border-bottom:2px solid var(--border);font-weight:600}
+td{padding:8px 11px;border-bottom:1px solid var(--border);color:#c2cad6}
+tr.best{background:rgba(52,211,153,.10);font-weight:600}
+tr.best td{color:#a7f3d0}
+tr.fail{background:rgba(248,113,113,.08)}
+tr.fail td{color:#fca5a5}
+tr.sub td:first-child{padding-left:26px;color:var(--text-dim)}
+.mermaid{background:#f8fafc;border-radius:10px;padding:20px;margin:16px 0;text-align:center}
+.figure{margin:18px 0;text-align:center}
+.figure img{max-width:100%;border-radius:10px;border:1px solid var(--border)}
+.figure .caption{font-size:13px;color:var(--text-dim);margin-top:8px;text-align:left;background:var(--panel2);padding:10px 14px;border-radius:8px;border-left:3px solid var(--accent)}
+code{background:var(--code-bg);color:#c9d1d9;padding:1.5px 6px;border-radius:4px;font-family:'SF Mono',Consolas,monospace;font-size:13px}
+pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:14px;overflow-x:auto;font-size:13px;line-height:1.5}
+pre code{background:none;padding:0}
+ul,ol{padding-left:22px;margin-bottom:12px}
+li{margin-bottom:6px}
+.refs{font-size:13px;color:var(--text-dim)}
+.refs a{color:var(--accent);text-decoration:none}
+.refs a:hover{text-decoration:underline}
+.footer{text-align:center;color:var(--text-dim);font-size:13px;padding:40px 0 0;border-top:1px solid var(--border);margin-top:40px}
+.note{font-size:13.5px;color:var(--text-dim);background:var(--code-bg);border-radius:8px;padding:12px 16px;margin:12px 0;border-left:3px solid var(--accent2)}
+.uncertain{display:inline-block;background:rgba(251,191,36,.12);border-left:3px solid var(--yellow);color:#fcd34d;padding:2px 8px;border-radius:4px;font-size:13.5px}
+.hdiag{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap;margin:16px 0}
+.hbox{flex:1;min-width:150px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;text-align:center}
+.hbox b{color:var(--accent);display:block;margin-bottom:4px;font-size:14px}
+.hbox small{color:var(--text-dim);font-size:12px}
+.harrow{align-self:center;color:var(--accent2);font-size:20px;font-weight:700}
+@media(max-width:760px){.grid-2,.grid-3{grid-template-columns:1fr}.toc ol{columns:1}.hero{padding:36px 0 28px}h1{font-size:24px}}
+</style>
+</head>
+<body>
+
+<div class="hero"><div class="inner">
+  <span class="badge">arXiv 2505.23734v4 · 2025-05-29 · 📊 deep · 前馈 3DGS · 信息瓶颈压缩</span>
+  <h1>ZPressor:用信息瓶颈把多视角压成 6 个锚点,前馈 3DGS 在 36 视角下反超自己 4.65 dB</h1>
+  <div class="subtitle">ZPressor: Bottleneck-Aware Compression for Scalable Feed-Forward 3DGS</div>
+  <div class="authors">Weijie Wang · Donny Y. Chen · Zeyu Zhang · Duochao Shi · Akide Liu · Bohan Zhuang</div>
+  <div class="org">🏛 ZIP Lab, Zhejiang University &nbsp;|&nbsp; Monash University &nbsp;|&nbsp; NeurIPS 2025 (vol. 38, pp. 113407–113436)</div>
+  <div class="links">
+    <a href="https://arxiv.org/abs/2505.23734" target="_blank" rel="noopener">📄 arXiv abs</a>
+    <a href="https://arxiv.org/html/2505.23734v4" target="_blank" rel="noopener">🌐 arXiv HTML 全文</a>
+    <a href="https://arxiv.org/pdf/2505.23734" target="_blank" rel="noopener">📥 PDF</a>
+    <a href="https://github.com/ziplab/ZPressor" target="_blank" rel="noopener">💻 GitHub</a>
+    <a href="https://lhmd.top/zpressor" target="_blank" rel="noopener">🌐 项目主页</a>
+    <a href="https://huggingface.co/lhmd/ZPressor" target="_blank" rel="noopener">🤗 权重</a>
+  </div>
+  <div class="note" style="margin-top:16px;background:rgba(13,17,23,.55)">
+    📌 <b>会议信息已回 abs 页核实</b>:comments 字段原文为 <code>NeurIPS 2025, Project Page: https://lhmd.top/zpressor, Code: https://github.com/ziplab/ZPressor</code>,故本笔记标注 NeurIPS 2025 badge。项目页 BibTeX 另给 <code>doi: 10.52202/085713-3782</code>、<code>pages 113407--113436</code>。v1 2025-05-29、v2 05-30、v3 11-05、<b>v4 2025-11-17</b>(本笔记据 v4)。<br>
+    ✅ <b>开源状态已解 href 核实</b>:项目页 <code>Code</code> 按钮 href = <code>https://github.com/ziplab/ZPressor</code>(真实仓库,非个人主页占位);仓库含 <code>zpressor/</code> 独立 pip 包 + <code>depthsplat/</code> <code>mvsplat/</code> <code>pixelsplat/</code> 三个集成 fork + 6 个 HF 权重。<b>MIT License</b>,最近提交 2026-12-19。<br>
+    🔬 <b>本笔记的原创工作</b>:① 57 处论文 delta 逐格手算复核,发现 <b>3 处论文自身算术错误</b>(§10.3);② Fig. 5 与瓶颈分析图是 matplotlib 导出的<b>无文本 SVG</b>,本笔记从<b>路径几何 + 网格线标定</b>反解出全部数值并与 Table 3 交叉验证(§10.2 / §11.2);③ 逐行核对源码后给出 <b>8 条论文-实现差异</b>(§9.4),其中 IB 损失只在一个 baseline 里存在、且其约束对象<b>不是</b> ZPressor 输出这一条最关键。
+  </div>
+</div></div>
+
+<div class="wrap">
+
+<nav class="toc">
+  <h3>目录</h3>
+  <ol>
+    <li><a href="#s1">论文摘要</a></li>
+    <li><a href="#s2">研究背景与动机</a></li>
+    <li><a href="#s3">算法总体框架</a></li>
+    <li><a href="#s4">Step 1:锚点视图选择(FPS)</a></li>
+    <li><a href="#s5">Step 2:support→anchor 分配</a></li>
+    <li><a href="#s6">Step 3:跨注意力信息融合</a></li>
+    <li><a href="#s7">损失函数总表</a></li>
+    <li><a href="#s8">逻辑流程图:训练与推理</a></li>
+    <li><a href="#s9">⚙️ 工程实现细节</a></li>
+    <li><a href="#s10">实验结果</a></li>
+    <li><a href="#s11">消融实验</a></li>
+    <li><a href="#s12">🔄 同类方法对比分析</a></li>
+    <li><a href="#s13">🎯 应用场景与落地适配性</a></li>
+    <li><a href="#s14">可改进方向分析</a></li>
+    <li><a href="#s15">总结与演进定位</a></li>
+    <li><a href="#s16">👥 研究团队 + 🔗 资源链接</a></li>
+  </ol>
+</nav>
+
+<section class="section" id="s1">
+<h2><span class="num">1</span>论文摘要</h2>
+
+<p>前馈式 3DGS(pixelSplat / MVSplat / DepthSplat 一类)靠一个 encoder 一次前向直接吐出高斯,免掉了逐场景优化,因此具备大规模训练的红利。但它们几乎都采用<b>像素对齐</b>设计——高斯数随输入视角数线性增长,于是视角一多就撞上两堵墙:<b>显存/算力线性爆炸</b>,以及更致命的<b>质量不升反降</b>。本文指出后者的根因不是工程没做好,而是<b>网络从图像到 3DGS 的整体容量有限</b>,稠密视角带来的冗余 token 造成了 representation overload。</p>
+
+<p>作者改用<b>信息瓶颈(Information Bottleneck, IB)</b>视角重新审视这个问题:场景的联合熵 $H(\mathbf{F}_1,\dots,\mathbf{F}_K)$ 远小于各视角熵之和 $\sum_i H(\mathbf{F}_i)$,说明稠密视角里有大量冗余;理想做法是把 $\mathcal{X}$ 压成一个既紧凑又保留任务相关信息的隐状态 $\mathcal{Z}$。据此提出 <b>ZPressor</b>——一个<b>架构无关</b>的轻量模块:先用最远点采样(FPS)选出 $N$ 个<b>锚点视角</b>,把其余 <b>support 视角</b>按相机距离归到最近锚点,再用一叠 cross-attention(Q 来自锚点、K/V 来自 support)把 support 的信息<b>融合进</b>锚点,得到压缩隐状态 $\mathcal{Z}$。</p>
+
+<p>在 DL3DV-10K 与 RealEstate10K 上,给 pixelSplat / MVSplat / DepthSplat 装上 ZPressor 后:<b>中等视角(12)下小幅涨点,稠密视角(36)下大幅反超</b>——DepthSplat 在 DL3DV 36 视角从 19.23 涨到 <b>23.88(+4.65 dB)</b>,SSIM 从 0.666 涨到 0.815;pixelSplat 原本 16 视角以上直接 OOM,加 ZPressor 后可跑到 36 视角。同时高斯数、推理耗时、峰值显存三项都从「随视角线性增长」变成「基本恒定」。</p>
+
+<div class="callout key">
+<b>一句话核心贡献</b>:把「稠密视角为什么反而变差」这个长期被当成工程问题处理的现象,第一次用信息瓶颈给出理论解释,并给出一个<b>不改 backbone、只沿视角维压缩</b>的即插即用模块,让现有前馈 3DGS 在 36 视角下既不 OOM 也不退化。
+</div>
+
+<div class="stat-row">
+  <div class="stat"><div class="v">+4.65</div><div class="l">dB · DL3DV 36 视角<br>(19.23 → 23.88)</div></div>
+  <div class="stat"><div class="v">6.00×</div><div class="l">高斯数 · 36 视角<br>(4129K → 688K)</div></div>
+  <div class="stat"><div class="v">4.97×</div><div class="l">峰值显存 · 36 视角<br>(17.84 → 3.59 GB)</div></div>
+  <div class="stat"><div class="v">3.38×</div><div class="l">推理耗时 · 36 视角<br>(692 → 205 ms)</div></div>
+  <div class="stat"><div class="v">~1.49M</div><div class="l">模块参数量<br>(按源码推算)</div></div>
+</div>
+<p style="font-size:13px;color:var(--text-dim)">↑ 除「模块参数量」为本笔记按 <code>zpressor/attention.py</code> 结构推算外,其余四项均为论文 Fig. 5(480P)的图上数值;Fig. 5 是无文本 SVG,本笔记从路径几何反解,推导与交叉验证过程见 <a href="#s10" style="color:var(--accent)">§10.2</a>。</p>
+</section>
+
+<section class="section" id="s2">
+<h2><span class="num">2</span>研究背景与动机</h2>
+
+<h3>2.1 此前方法的具体失败模式</h3>
+<p>论文没有停在「效果不好」这种描述上,而是给出了可量化的失败曲线(DepthSplat, DL3DV,见论文 Table 1):</p>
+
+<table>
+<thead><tr><th>输入视角数</th><th>PSNR</th><th>SSIM</th><th>LPIPS</th><th>相对 12 视角的 PSNR 变化</th></tr></thead>
+<tbody>
+<tr class="best"><td>12(训练设置)</td><td>23.32</td><td>0.807</td><td>0.162</td><td>基准</td></tr>
+<tr><td>16</td><td>22.07</td><td>0.773</td><td>0.195</td><td>−1.25 dB</td></tr>
+<tr><td>24</td><td>20.38</td><td>0.711</td><td>0.253</td><td>−2.94 dB</td></tr>
+<tr class="fail"><td>36</td><td>19.23</td><td>0.666</td><td>0.286</td><td><b>−4.09 dB</b></td></tr>
+</tbody>
+</table>
+<p style="font-size:13px;color:var(--text-dim)">数据来源:论文 Table 1,DepthSplat 基线行。「相对变化」列为本笔记手算(23.32 − 22.07 = 1.25;23.32 − 20.38 = 2.94;23.32 − 19.23 = 4.09)。</p>
+
+
+<div class="figure">
+  <img src="images/2505.23734/teaser.png" alt="DepthSplat 36 视角输入与加 ZPressor 后的对比气泡图:PSNR、推理耗时、显存" loading="lazy">
+  <div class="caption"><b>图1</b>(论文 Fig. 1)DepthSplat 在 36 视角输入下的新视角合成结果,以及简单加上 ZPressor 之后的结果。气泡<b>半径对应显存</b>,同时标注 PSNR 与推理耗时。这张图是全文的动机图:同一个模型、同样 36 视角,只加一个模块,PSNR、耗时、显存三项同时改善——它直观说明了「退化不是输入不够,而是容量不够」。</div>
+</div>
+
+<p>这个失败模式有三个值得注意的性质:</p>
+<ul>
+<li><b>单调退化,不是饱和</b>:更多视角对传统多视角几何是纯增益,而这里视角越多越差,且在 12→36 区间内<b>没有任何拐点</b>。这直接排除了「输入还不够多」这类解释。</li>
+<li><b>退化幅度远大于显存增长的解释力</b>:36 视角的显存是 12 视角的 2.8 倍(6.33 → 17.84 GB,Fig. 5),但 PSNR 掉了 4.09 dB。论文明确写道:<i>「While better engineering might alleviate this memory issue to some extent, it cannot address the huge performance degradation.」</i>——工程优化(省显存注意力、activation checkpointing)救得了 OOM,救不了质量。</li>
+<li><b>pixelSplat 是另一种失败</b>:它在 16 视角及以上直接 <b>OOM</b>(80G GPU),连「退化的数字」都拿不到(论文 Table 2 全部标 OOM)。这是像素对齐高斯数线性膨胀的极端形态。</li>
+</ul>
+
+<div class="callout warn">
+<b>作者的关键假设</b>:整个网络(从 image 到 3DGS)的<b>容量有限</b>,因此在稠密输入下出现 representation overload——token 过多既抬高算力,又让模型无法从冗余中挑出有效信息。<br>
+<b>假设的失效条件</b>(论文自述 + 本笔记判断):当视角密度高到「压缩后仍然装不下」时失效。论文 Limitations 原文:<i>「given 1000 input views, ZPressor can only compress them to around 50 views... handling 50 views of 3D Gaussians still presents significant computational challenges」</i>——即 IB 压缩只能解决「信息量」问题,解决不了「50 个视角的高斯仍然太多」的问题。此外该假设还隐含<b>相机位姿可用</b>(FPS 需要相机中心),虽有 pose-free 变体但精度明显下降(§11.3)。
+</div>
+
+<h3>2.2 核心洞察:冗余来自联合熵的次可加性</h3>
+<p>论文的信息论论证很简洁:场景总信息量由联合熵 $H(\mathbf{F}_1,\mathbf{F}_2,\dots,\mathbf{F}_K)$ 表示,而它<b>不等于</b>各视角熵之和 $\sum_{i=1}^{K}H(\mathbf{F}_i)$。多视角之间存在大量共享信息(同一片场景被反复观测),所以:</p>
+<div class="equation">$$H(\mathbf{F}_1,\dots,\mathbf{F}_K)\ \le\ \sum_{i=1}^{K}H(\mathbf{F}_i)\qquad\text{(冗余存在,等号仅当视角间统计独立)}$$</div>
+<p>既然冗余客观存在,那么「在特征提取之后<b>有选择地丢掉无关信息、保留预测能力</b>」就是合理的——这正是 IB 原则做的事。论文由此把问题从「怎么设计一个更强的 encoder」转成了「怎么给 encoder 装一个压缩瓶颈」,并且强调这条路径与 memory-efficient attention / activation checkpointing 这类工程手段<b>不在同一层</b>(后者治显存,前者治表示)。</p>
+
+<h3>2.3 与已有「减高斯」工作的区别</h3>
+<p>论文 Related Work 明确点了两篇:FreeSplat 与 GGN 都试图通过<b>跨视角投影检查后合并高斯</b>来减少数量,但<i>「they lack a principled framework」</i>——它们是启发式的后处理。ZPressor 的差异在于压缩发生在<b>特征空间、预测之前</b>,且有 IB 作为理论依据。作者还对比了 StreamGS(用跨帧特征聚合合并多余高斯)和一批评测「压缩已学到高斯」的工作,指出这些都<b>没在前馈 3DGS 语境下</b>讨论过压缩。</p>
+
+<div class="grid-3">
+  <div class="card"><h4>IB / VIB</h4>理论源头。IB 由 Tishby 提出,深度学习版由 VIB 给出可解下界。已有多视角 IB 工作提取「跨视角共享信息、丢弃视角特有信息」,但未用于前馈 3DGS。</div>
+  <div class="card"><h4>FreeSplat / GGN</h4>同类目标(减高斯),不同手段:跨视角投影检查 + 合并,<b>后处理、启发式、无理论框架</b>。ZPressor 不合并高斯,而是让它们根本不产生。</div>
+  <div class="card"><h4>StreamGS</h4>同样处理冗余(图像流),做跨帧特征聚合合并高斯。差异:面向优化式 3DGS 的增量重建,而非前馈一次预测。</div>
+</div>
+</section>
+
+<section class="section" id="s3">
+<h2><span class="num">3</span>算法总体框架</h2>
+
+<h3>3.1 输入输出定义与符号表</h3>
+<table>
+<thead><tr><th>符号</th><th>含义</th><th>形状 / 取值</th></tr></thead>
+<tbody>
+<tr><td>$K$</td><td>输入视角总数</td><td>训练 12 / 评测 8–36</td></tr>
+<tr><td>$\mathcal{V}=\{\mathbf{V}_i\}_{i=1}^{K}$</td><td>输入 RGB 图像</td><td>$\mathbf{V}_i\in\mathbb{R}^{H\times W\times 3}$</td></tr>
+<tr><td>$\mathcal{P}=\{\mathbf{P}_i\}_{i=1}^{K}$</td><td>相机位姿</td><td>$\mathbf{P}_i\in\mathbb{R}^{4\times 4}$</td></tr>
+<tr><td>$\mathcal{T}=\{\mathbf{T}_i\}_{i=1}^{K}$</td><td>相机中心(由 $\mathcal{P}$ 算出)</td><td>$\mathbb{R}^{K\times 3}$</td></tr>
+<tr><td>$\Phi_{\text{image}}$</td><td>预训练图像 encoder(CNN / DINO)</td><td>—</td></tr>
+<tr><td>$\mathcal{X}=\{\mathbf{F}_i\}$</td><td>逐视角特征</td><td>$\mathbf{F}_i\in\mathbb{R}^{\frac{H}{p}\times\frac{W}{p}\times C}$,代码中 $C=128$</td></tr>
+<tr><td>$N$</td><td>锚点视角数(bottleneck 宽度)</td><td>DepthSplat/MVSplat 取 6,pixelSplat 取 4</td></tr>
+<tr><td>$M$</td><td>support 视角数</td><td>$M=K-N$</td></tr>
+<tr><td>$\mathcal{X}_{\text{anchor}},\mathcal{X}_{\text{support}}$</td><td>锚点 / support 特征集合</td><td>两者不交、并集为 $\mathcal{X}$</td></tr>
+<tr><td>$\mathcal{Z}$</td><td>压缩后的隐状态</td><td>形状同 $\mathcal{X}_{\text{anchor}}$,即 $N$ 个视角</td></tr>
+<tr><td>$h$</td><td>注意力 block 层数</td><td>代码 <code>num_zpressor_layers=6</code></td></tr>
+<tr><td>$\Psi_{\text{pred}}$</td><td>像素对齐高斯预测网络</td><td>—</td></tr>
+<tr><td>$\mathcal{Y}$</td><td>输出高斯参数</td><td>$\{(\boldsymbol{\mu}_i,\boldsymbol{\Sigma}_i,\alpha_i,\mathbf{c}_i)\}_{i=1}^{H\times W\times K}$</td></tr>
+<tr><td>$\beta$</td><td>IB 压缩项权重</td><td>$10^{-5}$(<code>loss/ib.yaml</code>)</td></tr>
+</tbody>
+</table>
+
+<h3>3.2 三段式数据流</h3>
+<div class="equation">$$\mathcal{X}=\{\mathbf{F}_i\}_{i=1}^{K}=\Phi_{\text{image}}(\mathcal{V},\mathcal{P}),\quad \mathbf{F}_i\in\mathbb{R}^{\frac{H}{p}\times\frac{W}{p}\times C}\qquad\text{(式 1)}$$<span class="tag">(式 1)</span></div>
+<div class="equation">$$\mathcal{Z}=\text{ZPressor}(\mathcal{X}),\qquad \mathcal{Y}=\{(\boldsymbol{\mu}_i,\boldsymbol{\Sigma}_i,\alpha_i,\mathbf{c}_i)\}_{i=1}^{H\times W\times N}=\Psi_{\text{pred}}(\mathcal{Z},\mathcal{P})\qquad\text{(式 2)}$$<span class="tag">(式 2)</span></div>
+<p style="font-size:13.5px;color:var(--text-dim)">注:论文式 (2) 写作上标 $i=1\dots H\times W\times K$,但压缩后实际只对 $N$ 个锚点视角做像素对齐预测(代码 <code>encoder_depthsplat.py:347</code> 用 <code>n=self.cfg.cluster_num</code> 重排),故本笔记按代码口径写作 $H\times W\times N$。这是论文符号未随压缩更新的一处小疏漏。</p>
+
+<div class="hdiag">
+  <div class="hbox"><b>① 选锚点</b><small>FPS on 相机中心<br>取 N=6 个</small></div>
+  <div class="harrow">→</div>
+  <div class="hbox"><b>② 分配</b><small>每个 support<br>归最近锚点</small></div>
+  <div class="harrow">→</div>
+  <div class="hbox"><b>③ 融合</b><small>6× [cross-attn<br>+ self-attn + MLP]</small></div>
+  <div class="harrow">→</div>
+  <div class="hbox"><b>④ 预测</b><small>$\Psi_{\text{pred}}$ 像素对齐<br>只出 N 视角高斯</small></div>
+</div>
+
+<div class="figure">
+  <img src="images/2505.23734/pipeline.png" alt="ZPressor 总体架构图:输入视角特征按锚点分组后压缩为 Z" loading="lazy">
+  <div class="caption"><b>图2</b>(论文 Fig. 2)ZPressor 总体架构。模块是架构无关的:输入多视角特征 $\mathcal{X}$,先按选定锚点把视角分组,再把每组内的特征压缩为 $\mathcal{Z}$。注意压缩只沿<b>视角维</b>发生——空间分辨率 $(H/p)\times(W/p)$ 与通道 $C$ 都不变,所以它能直接插进任何像素对齐前馈 3DGS 的 encoder 之后。</div>
+</div>
+
+<h3>3.3 总体数据流(Mermaid)</h3>
+<div class="mermaid">
+flowchart TD
+    IN["输入: K 张 RGB 图像 + 相机位姿<br/>V: [B,K,3,H,W]  P: [B,K,4,4]"]
+    ENC["Φ_image 预训练图像 encoder<br/>CNN(DepthSplat/MVSplat) / DINO(pixelSplat)"]
+    FEAT["逐视角特征 X<br/>[B,K,128,H/8,W/8]"]
+    POS["mv_feature_add_position<br/>加位置编码"]
+    FPS["Step 1: FPS 锚点选择<br/>在相机中心 T∈R^{K×3} 上<br/>选 N=6 个"]
+    ASSIGN["Step 2: 最近邻分配<br/>每个 support 归最近锚点<br/>clusters: [B,K]"]
+    FUSE["Step 3: 6 层融合 block<br/>cross-attn(Q=anchor,K/V=support)<br/>+ self-attn + MLP"]
+    Z["压缩隐状态 Z<br/>[B,N,128,H/8,W/8]"]
+    CF["center_filter<br/>图像/内外参/near/far 一并筛到锚点"]
+    PRED["Ψ_pred 像素对齐高斯预测<br/>gaussian_regressor + gaussian_head"]
+    GAUSS["高斯 Y<br/>[B,N,H×W,14] (1 gpp)"]
+    REN["渲染 + 损失<br/>MSE + LPIPS(×0.05) + IB(×1e-5)"]
+    IN --> ENC --> FEAT --> POS --> FPS
+    POS --> FUSE
+    FPS --> ASSIGN --> FUSE --> Z
+    FPS --> CF
+    Z --> PRED
+    CF --> PRED --> GAUSS --> REN
+    style IN fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style FPS fill:#ede9fe,stroke:#8b5cf6,color:#3b0764
+    style ASSIGN fill:#ede9fe,stroke:#8b5cf6,color:#3b0764
+    style FUSE fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style Z fill:#dcfce7,stroke:#22c55e,color:#14532d
+    style GAUSS fill:#dcfce7,stroke:#22c55e,color:#14532d
+</div>
+<p style="font-size:13px;color:var(--text-dim)">图例:紫=压缩三步,黄=注意力融合,绿=压缩后产物。形状均取自 <code>depthsplat/src/model/encoder/unimatch/mv_unimatch.py:299–358</code> 与 <code>encoder_depthsplat.py:220–485</code> 的真实前向路径。</p>
+
+<h3>3.4 架构无关性:三个 baseline 的接入点</h3>
+<table>
+<thead><tr><th>Baseline</th><th>图像 encoder</th><th>接入位置</th><th>源码位置</th><th>embed_dim</th><th>锚点数 N</th></tr></thead>
+<tbody>
+<tr><td>DepthSplat</td><td>CNN + DINOv2 单目</td><td>CNN 特征加位置编码之后、mv transformer 之前</td><td><code>mv_unimatch.py:336</code></td><td>128</td><td>6</td></tr>
+<tr><td>MVSplat</td><td>CNN(GMFlow 风格)</td><td>backbone 多尺度特征提取之后、epipolar/cost volume 之前</td><td><code>backbone_multiview.py:135</code></td><td>128</td><td>6</td></tr>
+<tr><td>pixelSplat</td><td>DINO</td><td>backbone_projection 之后、epipolar transformer 之前</td><td><code>encoder_epipolar.py:140</code></td><td>128</td><td>4</td></tr>
+</tbody>
+</table>
+<p style="font-size:13.5px;color:var(--text-dim)">三处接入有一个共同点:<b>都在「单目/图像特征已抽出、跨视角几何推理尚未开始」的位置</b>。压缩后 <code>center_filter</code> 会把 images / extrinsics / intrinsics / near / far 全部筛到锚点视角,因此后续的 cost volume、epipolar 采样、跨视角 transformer 全部只在 $N$ 个视角上跑——这正是显存与耗时被压住的原因。</p>
+</section>
+
+<section class="section" id="s4">
+<h2><span class="num">4</span>Step 1:锚点视图选择(FPS)</h2>
+
+<h3>4.1 为什么用 FPS 而不是随机或聚类</h3>
+<p>锚点承担两个角色:<b>既是压缩状态的载体</b>($N$ 个视角决定了下游所有高斯的上限),<b>又要覆盖整个场景</b>。FPS 的目标是「用最少的视角最大化场景覆盖」——每次挑<b>离已选集合最远</b>的那个视角,直觉上等价于在房间里尽量均匀地摆相机。论文明确写道:<i>「we select anchor views using farthest point sampling to maximize coverage with restricted views」</i>。</p>
+
+<div class="callout warn">
+<b>假设的脆弱点</b>:FPS 在<b>相机中心</b>空间做最远点采样,隐含假设「相机距离远 ⇒ 观测内容互补」。这个假设在两类情况下会失效:① <b>纯旋转/原地转动的视频</b>(相机中心几乎不动,FPS 退化成随机选帧,视角间没有视差但内容差异大);② <b>长焦/远距离拍摄</b>(相机移动很小但覆盖变化很大,反之亦然)。论文附录 A.2 提供的 overlap-based 策略正是为了应对这种情况,但它<b>并未进入开源代码</b>(见 §9.4)。
+</div>
+
+<h3>4.2 数学形式化</h3>
+<p>给定相机位置集合 $\mathcal{T}=\{\mathbf{T}_i\}_{i=1}^{K}\in\mathbb{R}^{K\times3}$,以及 $f:\mathbf{T}\to\mathbf{F}$ 的双射(位置与特征一一对应),先放入第一个锚点,再迭代选:</p>
+<div class="equation">$$\mathbf{T}_{a_{i+1}}=\arg\max_{\mathbf{T}_j\in\mathcal{T}\setminus\mathcal{S}}\left(\min_{\mathbf{T}_k\in\mathcal{S}}d(\mathbf{T}_j,\mathbf{T}_k)\right)\qquad\text{(式 4)}$$<span class="tag">(式 4)</span></div>
+<p>其中 $d(\cdot,\cdot)$ 为欧氏距离,$\mathcal{S}$ 为已选锚点集合,重复至选满 $N$ 个。论文 Algorithm 2 写明第一个锚点为<b>随机</b>:</p>
+<div class="equation">$$\mathbf{T}_{a_1}\sim\text{Uniform}(\mathcal{T})$$</div>
+
+<div class="callout red">
+<b>⚠️ 论文与源码不一致(本笔记发现)</b>:论文式 (4) 与 Algorithm 2 都说首个锚点<b>随机</b>抽样,但源码 <code>zpressor/zpressor.py:65–70</code> 实现的是<b>确定性</b>初始化——先算所有相机中心的<b>质心(barycenter)</b>,再取<b>离质心最远</b>的那个视角作为首个锚点:<br>
+<code>barycenter = torch.sum(xyz, 1) / xyz.shape[1]</code> → <code>dist = torch.sum((xyz - barycenter)**2, -1)</code> → <code>farthest = torch.max(dist, 1)[1]</code>。<br>
+<b>影响</b>:这实际上让整个 FPS 变成<b>完全确定性</b>的(给定相机位姿则锚点唯一),比论文描述的随机版本更好复现,但也意味着论文的随机性描述落空。如果有人照论文自己实现 FPS,会得到一个随机锚点、后续锚点随之不同的变体,与官方权重不完全对齐。
+</div>
+
+<h3>4.3 前向流程与张量维度</h3>
+<ol>
+<li>从外参取相机中心:<code>candidate_view_positions = extrinsics[:, :, :3, -1]</code>,形状 <code>[B, K, 3]</code>(<code>zpressor.py:235</code>)。</li>
+<li>初始化:<code>centroids = torch.zeros(B, npoint, dtype=long)</code>,<code>distance = torch.ones(B,N)*1e10</code> 作为「每个点到已选集合的最小距离」缓存。</li>
+<li>质心最远点作为首个锚点(见上方 callout),<code>selected_mask</code> 记为已选。</li>
+<li>循环 <code>npoint</code> 次:写入当前 <code>farthest</code>;以它为新中心重算全点距离 <code>dist</code>,<b>把已选点距离置 0</b>(<code>dist[selected_mask] = 0.0</code>);用 <code>mask = dist &lt; distance</code> <b>只收紧不放松</b>地更新缓存;再取 <code>torch.max(distance, -1)[1]</code> 作为下一个。</li>
+<li>返回 <code>centroids: [B, npoint]</code> 索引(不是坐标)。</li>
+</ol>
+<p><b>可导性</b>:整个 FPS <b>不可导</b>——只有索引选取,无梯度路径。但因为它只在 <code>torch.no_grad()</code> 语义下作用于<b>位姿</b>(位姿本身是输入不是被优化量),不影响训练。真正可导的部分是 Step 3 的注意力。</p>
+
+<h3>4.4 算法伪代码(论文 Algorithm 2 忠实转写)</h3>
+<pre><code>Algorithm 2  Farthest Point Sampling for Anchor View Selection
+输入: 相机位置集合 T = {T1..TK}, 锚点数 N
+输出: 选中锚点索引 S = {T_a1 .. T_an}
+
+S ← ∅
+随机选 T_a1 ∈ T,  T_a1 ~ Uniform(T)          # ← 源码实际用「离质心最远点」,见 §4.2 callout
+S ← {T_a1}
+for j ← 2 to N do
+    D ← {}
+    for k ← 1 to K do
+        if k ∉ S then
+            d_k ← min_{i∈S} ‖T_k − T_i‖₂
+            D[k] ← d_k
+        end if
+    end for
+    T_aj ← argmax_{k∉S} D[k]
+    S ← S ∪ {T_aj}
+end for
+return S</code></pre>
+
+<div class="mermaid">
+flowchart TD
+    A["相机中心 T<br/>[B,K,3]"] --> B["算质心 barycenter<br/>= mean(T)"]
+    B --> C["首个锚点 = 离质心最远点<br/>(论文写随机,源码为确定性)"]
+    C --> D["distance ← 1e10<br/>selected_mask ← 0"]
+    D --> E{"已选满 N 个?"}
+    E -- 否 --> F["以最新锚点为中心<br/>重算全点 dist"]
+    F --> G["已选点 dist 置 0<br/>防止重复选"]
+    G --> H["distance ← min(distance, dist)<br/>只收紧不放松"]
+    H --> I["下一个锚点 = argmax(distance)"]
+    I --> E
+    E -- 是 --> J["输出 centroids: [B,N]<br/>锚点视角索引"]
+    style C fill:#fee2e2,stroke:#ef4444,color:#7f1d1d
+    style H fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style J fill:#dcfce7,stroke:#22c55e,color:#14532d
+</div>
+<p style="font-size:13px;color:var(--text-dim)">红框 = 与论文描述不一致处;黄框 = 决定「最远点」语义的关键一步(只收紧缓存保证是真正的 min-to-set 距离)。</p>
+
+<h3>4.5 该模块的监督信号</h3>
+<p><b>无直接监督</b>。FPS 是纯几何启发式,不参与损失、不接收梯度。它的正确性由下游的渲染损失<b>间接</b>背书——锚点选得好,压缩后保留的场景信息就全,最终 PSNR 就高。作者未提供 FPS 选点本身的定量评估,只通过附录 Table B 的替代策略对比(§11.3)间接说明 FPS 优于 overlap / K-Means / pose-free。</p>
+</section>
+
+<section class="section" id="s5">
+<h2><span class="num">5</span>Step 2:support → anchor 分配</h2>
+
+<h3>5.1 设计动机</h3>
+<p>论文给出的理由是:<i>「This ensures that support views, which capture complementary scene details, are grouped with the most spatially relevant anchor views, thereby ensuring the effectiveness of information fusion.」</i>——把空间上最相关的视角分到一组,是因为后续的 cross-attention 是<b>组内</b>做的;如果把视野完全不相干的视角硬塞进一组,注意力要在毫无几何对应的 token 间找关系,融合就退化成噪声平均。</p>
+
+<h3>5.2 数学形式化</h3>
+<div class="equation">$$\mathcal{C}_i=\bigl\{f(\mathbf{T})\in\mathcal{X}_{\text{support}}\ \big|\ \|\mathbf{T}-\mathbf{T}_{a_i}\|\le\|\mathbf{T}-\mathbf{T}_{a_j}\|,\ \forall j\neq i\bigr\}\qquad\text{(式 5)}$$<span class="tag">(式 5)</span></div>
+<p>即第 $i$ 个锚点的簇 = 所有「到它不比到任何其他锚点更远」的 support 视角。这是标准的 Voronoi 划分。</p>
+
+<h3>5.3 实现细节与一个易被忽略的点</h3>
+<pre><code># zpressor/zpressor.py:89-118
+def assign_points_to_clusters(self, xyz, centroids):
+    for b in range(B):                                   # ← 逐 batch Python 循环
+        points = xyz[b]                                  # [K,3]
+        centroids_b = centroids[b]                        # [N]
+        dist = torch.sum((points.unsqueeze(1) - points[centroids_b])**2, dim=-1)   # [K,N]
+        clusters[b] = torch.argmin(dist, dim=1)          # [K]
+    return clusters</code></pre>
+<p>实现上有三点值得注意:</p>
+<ul>
+<li><b>用平方距离比较</b>(不开方),与式 (5) 的欧氏距离单调等价,省一次 sqrt,结果完全一致。</li>
+<li><b>锚点自己也进簇</b>:<code>clusters</code> 的长度是 $K$ 而非 $M$,锚点视角的簇标签指向自己。随后在 <code>cross_matching</code> 里用 <code>idx[center_idx] = False</code> 把锚点自己从 support 侧剔除(<code>zpressor.py:207</code>),所以<b>锚点不会自己和自己做 cross-attention</b>——这个细节论文没写,但对正确性是必要的。</li>
+<li><b>逐 batch 循环</b>:batch 维度用 Python for 循环而非向量化。训练 batch size 本身就小(DepthSplat/MVSplat 为 1,pixelSplat 为 1),所以实际开销可忽略;但如果要在 batch&gt;1 的大规模训练里用,这里是可以优化的点。</li>
+</ul>
+
+<div class="callout tip">
+<b>为什么不用可学习的软分配?</b>论文没有讨论这个选择。按本文的 IB 框架,分配是「压缩的边界」——用硬 Voronoi 划分意味着<b>每个 support 视角的信息只流向一个锚点</b>,这正是强压缩的来源。若换成软分配(每个 support 按权重分给多个锚点),信息会跨簇泄漏,压缩率下降但可能更平滑;这是一个论文未探索、值得后续实验的方向。
+</div>
+
+<h3>5.4 该模块的监督信号</h3>
+<p><b>无直接监督</b>。簇分配是 argmin 操作,不可导。但它决定了<b>信息流的拓扑结构</b>——哪些 support 特征能影响哪个锚点,因此间接决定了梯度路径。论文的「fuse anchors」对照实验(§11.2)正是通过替换这一步的输入来验证融合有效性。</p>
+</section>
+
+<section class="section" id="s6">
+<h2><span class="num">6</span>Step 3:跨注意力信息融合</h2>
+
+<h3>6.1 融合机制必须满足的两条性质</h3>
+<p>论文明确列出两条要求,这是整个模块的设计依据:</p>
+<ol>
+<li><b>以锚点为基、有效地把 support 信息整合进来</b>——不是简单丢弃 support。</li>
+<li><b>捕捉两组视角间的相似性,保持紧凑同时避免冗余</b>——注意力天然做「相似度加权」,不会像平均池化那样把不相关内容糊在一起。</li>
+</ol>
+<p>作者选择 cross-attention 恰好同时满足两条,此外还有两个附带好处:<b>梯度能从预测同时流回锚点与 support</b>(式 6 的 Q/K/V 结构保证),以及<b>与现有前馈 3DGS encoder 的 Transformer 架构天然兼容</b>。</p>
+
+<h3>6.2 数学形式化</h3>
+<div class="equation">$$\mathcal{Z}=\text{Attention}(Q,K,V),\qquad Q\leftarrow\mathcal{X}_{\text{anchor}},\quad K,V\leftarrow\mathcal{X}_{\text{support}}\qquad\text{(式 6)}$$<span class="tag">(式 6)</span></div>
+<p>即锚点特征作 query,support 特征作 key 与 value——<b>注意力输出的 token 数等于 query 数</b>,于是视角数从 $K$ 被压到 $N$,而空间分辨率不变。这是整个方法「沿视角维压缩」的实现方式。</p>
+
+<h3>6.3 完整的 block 结构(论文 Algorithm 1)</h3>
+<pre><code>Algorithm 1  Feed-Forward 3DGS with ZPressor
+输入: K 视角 V={Vi}, 位姿 P={Pi}, 锚点数 N, block 层数 h
+输出: 高斯参数 Y = {(μ,Σ,α,c)}
+
+X ← Φ_image(V, P)
+X_anchor, X_support ← 按 §4 选锚点切分 X
+C ← 按 §5 把 support 分配到锚点簇
+Z ← X_anchor                                   # 初始化状态为锚点特征
+for i ← 1 to h do
+    Z ← Attention(Q,K,V),  Q←Z,  K,V←X_support   # cross-attention:support 信息注入
+    Z ← Attention(Q,K,V),  Q,K,V←Z               # self-attention:簇内交互
+    Z ← MLP(Z)                                   # 逐 token 前馈
+end for
+{(μi,Σi,αi,ci)} ← Ψ_pred(Z, P)
+return Y</code></pre>
+
+<div class="callout key">
+<b>关键细节:cross-attention 的 Q 是「上一层的输出」,不是原始锚点特征</b>。论文 Algorithm 1 写的是 <code>Q←Z</code>(而 $\mathcal{Z}$ 已被初始化为 $\mathcal{X}_{\text{anchor}}$),源码 <code>zpressor.py:193–205</code> 完全对应:<code>if pre_output is None: center_x = x[i, center_idx]</code>(第一层用原始锚点特征)<code>else: center_x = pre_output[i][j]</code>(后续层用上一层的 Z)。<br>
+这意味着 support 信息会在 6 层里<b>反复重注入</b>并被 self-attention 逐步消化——这就是消融里「w/o multi-blocks」掉 0.12 dB、「w/o self-attention」掉 0.45 dB 的机制来源。
+</div>
+
+<h3>6.4 网络结构表(按源码逐层展开)</h3>
+<table>
+<thead><tr><th>层</th><th>算子</th><th>输入形状</th><th>输出形状</th><th>参数量</th><th>源码</th></tr></thead>
+<tbody>
+<tr><td rowspan="4">CrossAttention<br>(每 block 1 个)</td><td><code>norm1</code> LayerNorm(dim)</td><td>query <code>[B,1,128]</code></td><td>同</td><td>256</td><td><code>attention.py:114</code></td></tr>
+<tr><td><code>norm2</code> LayerNorm(dim)</td><td>context <code>[B,M_j·hw,128]</code></td><td>同</td><td>256</td><td><code>attention.py:115</code></td></tr>
+<tr><td><code>projq</code> Linear(128→128, no bias)</td><td><code>[B,1,128]</code></td><td><code>[B,1,1,128]</code></td><td>16,384</td><td><code>attention.py:108</code></td></tr>
+<tr><td><code>proj_kv</code> Linear(128→256, no bias)</td><td><code>[B,M_j·hw,128]</code></td><td>k,v 各 <code>[B,M_j·hw,128]</code></td><td>32,768</td><td><code>attention.py:109</code></td></tr>
+<tr><td>—</td><td>SDPA(FlashAttention, bf16)</td><td>q,k,v</td><td><code>[B,1,128]</code> → cast 回 fp32</td><td>0</td><td><code>attention.py:141–150</code></td></tr>
+<tr><td>—</td><td><code>proj</code> Linear(128→128, bias) + 残差 <code>+ query</code></td><td><code>[B,1,128]</code></td><td><code>[B,1,128]</code></td><td>16,512</td><td><code>attention.py:111,155</code></td></tr>
+<tr><td rowspan="4">Attention(self)<br>(每 block 1 个)</td><td><code>norm</code> LayerNorm</td><td><code>[N,hw,128]</code></td><td>同</td><td>256</td><td><code>attention.py:64</code></td></tr>
+<tr><td><code>to_qkv</code> Linear(128→384, no bias)</td><td><code>[N,hw,128]</code></td><td>q,k,v 各 <code>[N,hw,128]</code></td><td>49,152</td><td><code>attention.py:56</code></td></tr>
+<tr><td>SDPA(FlashAttention, bf16 autocast)</td><td>q,k,v</td><td><code>[N,hw,128]</code></td><td>0</td><td><code>attention.py:85–93</code></td></tr>
+<tr><td><code>to_out</code> = <b>Identity</b>(因 heads=1 且 dim_head=dim)</td><td>—</td><td>—</td><td><b>0</b></td><td><code>attention.py:50,58</code></td></tr>
+<tr><td>MLP</td><td>LayerNorm → fc1(128→512) → GELU → fc2(512→128) + 残差</td><td><code>[N,hw,128]</code></td><td><code>[N,hw,128]</code></td><td>131,968</td><td><code>attention.py:18–42</code></td></tr>
+<tr class="best"><td colspan="4"><b>单 block 合计</b>(cross 66,176 + self 181,376)</td><td><b>247,552</b></td><td>—</td></tr>
+<tr class="best"><td colspan="4"><b>6 blocks 总计</b></td><td><b>1,485,312 ≈ 1.49 M</b></td><td>—</td></tr>
+</tbody>
+</table>
+<p style="font-size:13px;color:var(--text-dim)">参数量为本笔记按 <code>zpressor/attention.py</code> 与 <code>zpressor.py</code> 的实际构造逐层累加所得(embed_dim=128, num_heads=1, num_layers=6),<b>论文未给出模块参数量</b>。注意 <code>to_out</code> 因 <code>project_out = not (heads==1 and dim_head==dim)</code> 被判为 False 而退化成 <code>nn.Identity()</code>——单头且 dim_head 等于 dim 时,输出投影确实可以省掉,但这也说明代码<b>没有为多头配置做保护</b>:一旦 num_heads&gt;1 且 dim_head≠dim,<code>to_out</code> 才会被创建。</p>
+
+<div class="callout warn">
+<b>⚠️ 单头注意力的隐藏事实</b>:三个 baseline 全部用 <code>num_heads=1</code>(DepthSplat <code>mv_unimatch.py:28</code>、MVSplat <code>backbone_multiview.py:58</code>、pixelSplat <code>epipolar.yaml:56</code>)。也就是说,ZPressor 的注意力是<b>单头</b>的,head_dim = 128。论文正文与附录都没提这一点,只说「cross-attention layer」。对做工程替换的人来说这是个实际约束:换多头需要重新调 <code>dim_head</code>,而代码里 <code>dim_head=self.embed_dim[i] // num_heads</code> 会自动跟随,不会出错,但 <code>to_out</code> 的有无会改变参数量。
+</div>
+
+<h3>6.5 前向流程(含数据流细节)</h3>
+<ol>
+<li>输入重排:<code>x[i] = rearrange(x, 'b v f h w -> b v (h w) f')</code>,把每个视角的 $(h,w)$ 展平成 token 维,得到 <code>[B, K, hw, C]</code>(<code>zpressor.py:245</code>)。</li>
+<li><code>x_original = x[i].clone()</code> —— <b>克隆了但从未使用</b>(死代码,见 §9.4)。</li>
+<li>逐层循环 <code>num_layers</code> 次,每次先 <code>cross_matching</code> 再 <code>self_matching</code>。</li>
+<li><code>cross_matching</code> 内:<b>两层 Python 循环</b>(batch × cluster_num),对每个簇 <code>j</code>:<ul>
+<li>取锚点 token <code>center_x</code>(第 1 层取原始锚点特征,后续取上一层输出),形状 <code>[1, hw, C]</code>;</li>
+<li>用布尔掩码 <code>idx = clusters[i] == j</code> 选出该簇的 support 视角,<b>并把锚点自己剔除</b>(<code>idx[center_idx] = False</code>);</li>
+<li>把选中视角<b>展平拼接</b>:<code>cls_x = x[i][idx].reshape(-1, C).unsqueeze(0)</code> → <code>[1, M_j·hw, C]</code>,即该簇所有 support 视角的所有像素 token 拼成一条长序列;</li>
+<li>若该簇没有 support(<code>cls_x.shape[1] == 0</code>)则<b>跳过 cross-attention</b>,锚点特征原样通过——这个保护是必要的,否则空序列会让 SDPA 出错。</li>
+</ul></li>
+<li><code>self_matching</code>:把 $N$ 个锚点拼成 batch 维一起做 self-attention(<code>zpressor.py:223</code> 对 batch 维循环后 <code>torch.stack</code>),形状 <code>[N, hw, C]</code>,即<b>跨锚点</b>的自注意力,让不同簇之间也能交换信息。</li>
+<li>全部层跑完后重排回 <code>[B, N, C, h, w]</code>,其中 <code>v=self.cluster_num</code>。</li>
+</ol>
+
+<div class="callout key">
+<b>机制解释:为什么「每簇所有 support 拼成长序列」是对的</b>。某个锚点簇里的 support 视角在空间上彼此邻近,它们的像素 token 构成对同一片区域的多次观测;把它们全部作为 K/V,相当于让锚点的每个 query token 在<b>该区域的全部观测</b>里做软检索——注意力权重天然偏向几何上真正对应的 token(因为特征相似),冗余观测的权重被摊薄。这正是 IB 里「保留任务相关信息、丢弃冗余」在注意力形式下的体现,而不是靠显式的 KL 约束。
+</div>
+
+<h3>6.6 模块内部图</h3>
+<div class="mermaid">
+flowchart LR
+    subgraph CLUSTER["簇 j:1 个锚点 + M_j 个 support 视角"]
+        A0["锚点 token<br/>[1,hw,128]"]
+        S1["support 1<br/>[hw,128]"]
+        S2["support 2<br/>[hw,128]"]
+        S3["support M_j<br/>[hw,128]"]
+        S1 --> CAT["reshape+拼接<br/>[1, M_j·hw, 128]"]
+        S2 --> CAT
+        S3 --> CAT
+    end
+    A0 --> CA["CrossAttention<br/>Q=锚点<br/>K,V=support"]
+    CAT --> CA
+    CA --> SA["Self-Attention<br/>跨 N 个锚点<br/>[N,hw,128]"]
+    SA --> MLP["MLP<br/>128→512→128<br/>+ 残差"]
+    MLP --> NEXT["下一层 Z<br/>Q ← 本层输出"]
+    NEXT -.->|"循环 6 次"| CA
+    style A0 fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style CAT fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style CA fill:#fde68a,stroke:#d97706,color:#78350f
+    style SA fill:#ede9fe,stroke:#8b5cf6,color:#3b0764
+    style MLP fill:#e0e7ff,stroke:#6366f1,color:#1e1b4b
+    style NEXT fill:#dcfce7,stroke:#22c55e,color:#14532d
+</div>
+
+<h3>6.7 训练稳定性与加速</h3>
+<p>论文附录 B 给出两条工程细节:</p>
+<ul>
+<li><b>Pre-LN</b>(Pre-Layer Normalization):偏离传统 Transformer 的 post-LN。<code>attention.py</code> 里三个模块都是先 <code>norm</code> 再算注意力,残差加在 norm 之后的结果上——与描述一致。这提高了深层(6 层)堆叠的鲁棒性。</li>
+<li><b>FlashAttention</b>:代码用 PyTorch 原生 <code>scaled_dot_product_attention</code> 并显式锁定后端 <code>SDPBackend.FLASH_ATTENTION</code>(<code>attention.py:86,142</code>)。<b>注意精度处理</b>:self-attention 用 <code>torch.autocast("cuda", dtype=torch.bfloat16)</code> 包住 SDPA,输入若为 fp32 则结果 cast 回 fp32;cross-attention 则直接 <code>q,k,v = .to(bfloat16)</code> 算完再 <code>.to(float32)</code>。两条路径精度策略<b>不完全一致</b>,这是一个论文未提的实现细节。</li>
+</ul>
+
+<h3>6.8 该模块的监督信号</h3>
+<p>融合模块<b>没有专属损失</b>——它的监督完全来自下游渲染损失(MSE + LPIPS)的反向传播,以及可选的 IB 压缩项。但需要特别注意:<b>IB 项实际约束的对象并不是 ZPressor 的输出</b>(详见 §9.4 的第 4 条差异),这是一个论文叙述与代码脱节的关键点。</p>
+</section>
+
+<section class="section" id="s7">
+<h2><span class="num">7</span>损失函数总表</h2>
+
+<h3>7.1 IB 目标的推导</h3>
+<p>论文从 IB 原始目标出发:</p>
+<div class="equation">$$\min_{\mathcal{Z}}\ IB=\underbrace{\beta\,I(\mathcal{X},\mathcal{Z})}_{\text{Compression Score}}-\underbrace{I(\mathcal{Z},\mathcal{Y})}_{\text{Prediction Score}}\qquad\text{(式 3)}$$<span class="tag">(式 3)</span></div>
+<p>压缩项希望 $\mathcal{Z}$ 尽量少携带 $\mathcal{X}$ 的信息(更紧凑);预测项希望 $\mathcal{Z}$ 对目标 $\mathcal{Y}$ 尽量有预测力。作者的处理方式是:<b>压缩项用「锚点数 $N$」这个硬约束来体现</b>(把 $N$ 设成训练可接受的值,等价于直接限制 $\mathcal{Z}$ 的容量),<b>预测项则化归为渲染损失</b>:</p>
+<div class="equation">$$I(\mathcal{Z};\mathcal{Y})=H(\mathcal{Y})-H(\mathcal{Y}\mid\mathcal{Z})\qquad\text{(式 7)}$$<span class="tag">(式 7)</span></div>
+<p>其中 $H(\mathcal{Y})$ 是常数(场景本身),所以最大化 $I(\mathcal{Z};\mathcal{Y})$ 等价于最小化 $H(\mathcal{Y}\mid\mathcal{Z})$ —— 即「预测出的高斯要像真实场景」,这正是渲染损失在做的事。于是最终目标函数(VIB 式的可解估计)为:</p>
+<div class="equation">$$\mathcal{L}=\mathbb{E}_{\mathcal{Z}\sim p_\theta(\mathcal{Z}\mid\mathcal{X})}\bigl[-\log q_\phi(\mathcal{Y}\mid\mathcal{Z})\bigr]+\beta\,\mathbb{E}_{\mathcal{X}}\bigl[\mathrm{KL}[p_\theta(\mathcal{Z}\mid\mathcal{X}),\,r(\mathcal{Z})]\bigr]\qquad\text{(式 8)}$$<span class="tag">(式 8)</span></div>
+<p>其中 $\phi$ 是高斯预测网络参数,$-\log q_\phi(\mathcal{Y}\mid\mathcal{Z})$ 由渲染损失(MSE + LPIPS)建模;$\theta$ 是 $\mathcal{Z}$ 之前网络的参数;$r(\mathcal{Z})\sim\mathcal{N}(\mathcal{Z}\mid\mu_0,\Sigma_0)$ 是 $\mathcal{Z}$ 的高斯先验。</p>
+
+<h3>7.2 损失项总表</h3>
+<table>
+<thead><tr><th>损失项</th><th>公式</th><th>权重(真值)</th><th>作用</th><th>源码 / 出处</th></tr></thead>
+<tbody>
+<tr><td>MSE</td><td>$\|\hat{C}-C\|_2^2$</td><td>1.0(默认)</td><td>像素级重建</td><td><code>loss/mse.yaml</code></td></tr>
+<tr><td>LPIPS</td><td>感知距离</td><td><b>0.05</b></td><td>感知质量,<code>apply_after_step: 0</code> 即全程启用</td><td><code>config/experiment/dl3dv.yaml</code> &amp; <code>re10k.yaml</code></td></tr>
+<tr><td>Depth(DepthSplat)</td><td>中间层深度监督</td><td><code>intermediate_loss_weight: 0.9</code></td><td>监督 cost volume 多尺度深度</td><td><code>config/main.yaml</code>(基线自带)</td></tr>
+<tr class="best"><td><b>IB 压缩项</b></td><td>$\beta\cdot\mathrm{KL}[p_\theta(\mathcal{Z}\mid\mathcal{X}),r(\mathcal{Z})]$</td><td><b>$\beta=10^{-5}$</b></td><td>轻量正则,鼓励紧凑隐表示</td><td><code>depthsplat/config/loss/ib.yaml</code>:<br><code>ib: weight: 0.00001</code></td></tr>
+</tbody>
+</table>
+
+<h3>7.3 IB 损失的真实实现</h3>
+<pre><code># depthsplat/src/loss/loss_ib.py:37-49
+b, n, c, h, w = latent_z.shape
+latent_flat = latent_z.view(b * n, c, h * w).permute(0, 2, 1)  # [BN, HW, C]
+mu  = latent_flat.mean(dim=1)                # 逐通道在 HW 维取均值 → [BN, C]
+var = latent_flat.var(dim=1, unbiased=False) # 逐通道在 HW 维取方差 → [BN, C]
+std = torch.sqrt(var + 1e-8)
+kl_loss = -0.5 * (1 + 2 * std.log() - mu.pow(2) - std.pow(2))
+kl_loss = kl_loss.sum(1).mean()
+kl_loss = kl_loss.div(math.log(2))           # 换算成 bits
+return self.cfg.weight * kl_loss</code></pre>
+<p>实现要点:</p>
+<ul>
+<li><b>把每个 token 通道当作一个高斯</b>:沿空间维 $(h\times w)$ 统计均值方差,把「后验 $p_\theta(\mathcal{Z}\mid\mathcal{X})$」近似为逐通道独立高斯,先验 $r(\mathcal{Z})$ 取标准正态($\mu_0=0,\Sigma_0=I$)。这正是 VIB 的标准做法。</li>
+<li><b>除以 $\log 2$</b> 换算为 bits——符合信息论口径,但对优化无实质影响(只是缩放)。</li>
+<li><b>权重极小</b>:$10^{-5}$。论文 Table D 显示 $\beta=0$ 时已能拿到 23.43 dB(比基线 19.23 高 4.20 dB),加 $\beta=10^{-5}$ 到 23.88 dB(再 +0.45 dB)。所以<b>架构本身贡献了 90% 的增益,IB 损失只是锦上添花</b>——论文自己也承认:<i>「confirming that the architectural design alone provides strong benefits」</i>。</li>
+</ul>
+
+<div class="callout red">
+<b>⚠️ 关键发现:IB 损失只存在于 DepthSplat 一个 baseline 中</b>。本笔记在 <code>mvsplat/src</code> 与 <code>pixelsplat/src</code> 下全量 grep <code>latent_z</code> / <code>loss_ib</code> / <code>LossIB</code> 均<b>无结果</b>,且两者的 <code>config/loss/</code> 只有 <code>depth.yaml / lpips.yaml / mse.yaml</code>,<b>没有 ib.yaml</b>。<br>
+<b>含义</b>:论文 Table 2(RE10K)与 Table A(ACID)里 pixelSplat / MVSplat 加 ZPressor 的全部数字,都是<b>不含 IB 损失、纯架构</b>的结果。而论文正文写「we incorporate the IB principle into feed-forward 3DGS training」,读起来像是三个 baseline 都用了。Table D 的消融只在 DepthSplat 上做,恰好掩盖了这个差异。
+</div>
+
+<h3>7.4 训练损失的完整链路</h3>
+<div class="mermaid">
+flowchart TD
+    Z["latent_z<br/>[B,N,C,h,w]"] --> IBL["LossIB<br/>逐通道 μ/σ²<br/>KL 到标准正态<br/>÷log2 → bits"]
+    IBL --> W1["× weight 1e-5"]
+    G["预测高斯 Y"] --> R["渲染 target 视角<br/>splatting_cuda"]
+    R --> MSE["LossMSE ×1.0"]
+    R --> LP["LossLPIPS ×0.05"]
+    D["DepthSplat 深度分支"] --> DL["LossDepth<br/>intermediate 0.9"]
+    W1 --> SUM["总损失 L"]
+    MSE --> SUM
+    LP --> SUM
+    DL --> SUM
+    SUM --> BP["反向传播<br/>gradient_clip_val 0.5"]
+    BP --> UPD["AdamW 更新<br/>lr 2e-4 / warmup 2000 / wd 0.01"]
+    style IBL fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style W1 fill:#fee2e2,stroke:#ef4444,color:#7f1d1d
+    style SUM fill:#dcfce7,stroke:#22c55e,color:#14532d
+</div>
+</section>
+
+<section class="section" id="s8">
+<h2><span class="num">8</span>逻辑流程图:训练与推理</h2>
+
+<h3>8.1 训练流程</h3>
+<div class="mermaid">
+flowchart TD
+    S1["Stage 1: RE10K 预训练<br/>256×448 · 100,000 steps<br/>lr 2e-4 AdamW"] --> S2["Stage 2: DL3DV 微调<br/>256×448 · 100,000 steps<br/>从 Stage1 ckpt 续训"]
+    S2 --> CK["权重<br/>depthsplat-dl3dv-zpressor-n50-256x448.ckpt"]
+    D1["DepthSplat 预训练依赖<br/>depth_anything_v2_vitb.pth<br/>gmflow-scale1-things-e9887eda.pth"] --> S1
+    subgraph EPOCH["每个训练 step"]
+        E1["view_sampler: 12 context + 8 target<br/>min/max distance 20–50 (DL3DV)<br/>context_gap_warm_up 10000 步"]
+        E2["encoder 前向<br/>CNN 特征 → ZPressor(N=6)→ Z<br/>→ cost volume → 深度 → 高斯"]
+        E3["LossMSE + LossLPIPS(0.05)<br/>+ LossDepth(0.9) + LossIB(1e-5)"]
+        E4["AdamW step<br/>batch_size 1 · grad clip 0.5"]
+        E1 --> E2 --> E3 --> E4
+    end
+    S1 -.-> EPOCH
+    S2 -.-> EPOCH
+    style S1 fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style S2 fill:#ede9fe,stroke:#8b5cf6,color:#3b0764
+    style CK fill:#dcfce7,stroke:#22c55e,color:#14532d
+    style D1 fill:#fee2e2,stroke:#ef4444,color:#7f1d1d
+</div>
+<p style="font-size:13px;color:var(--text-dim)">红色节点 = 落地时的<b>外部依赖</b>(两个预训练权重必须自行下载,见 <code>depthsplat/README.md</code>)。注意训练只用 <b>12 个 context 视角</b>,而评测会外推到 36——训练/评测视角数不一致是这个方法的一个关键设定。</p>
+
+<h3>8.2 推理流程</h3>
+<div class="mermaid">
+flowchart TD
+    I1["测试索引 json<br/>dl3dv_ctx_36v_tgt_8v_n50.json<br/>140 场景 × (36 ctx + 8 tgt)"] --> I2["mode=test · view_sampler=evaluation<br/>按索引取固定帧"]
+    I2 --> I3["encoder 前向<br/>cluster_num=6 固定<br/>num_zpressor_layers=6"]
+    I3 --> I4["FPS 选 6 锚点(确定性)"]
+    I4 --> I5["36 视角 → 6 视角融合<br/>输出 Z: [1,6,128,h,w]"]
+    I5 --> I6["Ψ_pred 预测高斯<br/>6 × 114.688K = 688K"]
+    I6 --> I7["渲染 8 个 target 视角<br/>dec_chunk_size 30"]
+    I7 --> I8["PSNR / SSIM / LPIPS"]
+    I3 --> I9["可选: 保存视频 / 深度 / 高斯<br/>test.save_video=true"]
+    style I1 fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style I4 fill:#ede9fe,stroke:#8b5cf6,color:#3b0764
+    style I6 fill:#dcfce7,stroke:#22c55e,color:#14532d
+    style I8 fill:#fef3c7,stroke:#f59e0b,color:#78350f
+</div>
+<p style="font-size:13px;color:var(--text-dim)">推理与训练的<b>唯一结构差异</b>是 <code>apply_cluster_steps</code>:配置里为 0,意味着<b>从第 0 步起就用压缩特征</b>(而非先用「只筛锚点不做融合」热身)。代码 <code>mv_unimatch.py:339</code>:<code>if global_step >= self.apply_cluster_steps: clustered_features = matched_feat else: center_filter(...)</code>——该分支在默认配置下永不走到第二支。</p>
+
+<div class="callout warn">
+<b>训练-评测视角数外推</b>:训练固定 12 context 视角(6 锚点),评测 8/12/16/24/36 全覆盖。由于 <b>锚点数 $N=6$ 固定不变</b>,36 视角时压缩比是 6×,而 8 视角时只有 1.33×。这解释了论文观察到的「增益随视角数增大而显著」——视角越多,瓶颈压得越狠,收益越大。但也意味着 <b>12 视角(压缩比 2×)下 ZPressor 的优势其实很小</b>(+0.97 dB),而这恰好是训练设置。
+</div>
+</section>
+<section class="section" id="s9">
+<h2><span class="num">9</span>⚙️ 工程实现细节</h2>
+
+<h3>9.1 环境与依赖</h3>
+<table>
+<thead><tr><th>项</th><th>值</th><th>出处</th></tr></thead>
+<tbody>
+<tr><td>Python</td><td>3.10(conda env 名 <code>zpressor</code>)</td><td><code>README.md:45</code></td></tr>
+<tr><td>torch / torchvision / torchaudio</td><td>2.5.1 / 0.20.1 / 2.5.1,CUDA 11.8</td><td><code>README.md:47</code></td></tr>
+<tr><td>xformers</td><td>0.0.28.post3</td><td><code>README.md:47</code></td></tr>
+<tr><td>pytorch_lightning</td><td>2.4.0</td><td><code>requirements.txt</code></td></tr>
+<tr><td>einops</td><td>0.8.0</td><td><code>requirements.txt</code></td></tr>
+<tr><td>hydra-core / omegaconf</td><td>1.3.2 / 2.3.0</td><td><code>requirements.txt</code></td></tr>
+<tr><td>scikit-learn</td><td>≥1.0.0(K-Means / pose-free 变体需要)</td><td><code>zpressor/pyproject.toml</code></td></tr>
+<tr><td>jaxtyping / beartype</td><td>0.2.34 / 0.19.0</td><td><code>requirements.txt</code></td></tr>
+<tr><td>光栅化器</td><td><code>git+https://github.com/dcharatan/diff-gaussian-rasterization-modified</code></td><td><code>requirements.txt</code></td></tr>
+<tr><td>License</td><td>MIT</td><td><code>LICENSE</code></td></tr>
+<tr><td>仓库结构</td><td>318 个 .py + 77 个 .yaml</td><td>本笔记统计</td></tr>
+<tr><td>最近提交</td><td>2026-12-19(README 更新)</td><td>GitHub API</td></tr>
+</tbody>
+</table>
+
+<h3>9.2 训练超参(真实值,逐条带出处)</h3>
+<table>
+<thead><tr><th>超参</th><th>DepthSplat+Zp</th><th>MVSplat+Zp</th><th>pixelSplat+Zp</th><th>出处</th></tr></thead>
+<tbody>
+<tr><td>训练分辨率</td><td>256×448</td><td>256×256</td><td>256×256</td><td>论文 §4.1;DepthSplat 另见 <code>train.sh:5</code></td></tr>
+<tr><td>context / target 视角</td><td>12 / 8</td><td>12 / 8</td><td>12 / 8</td><td><code>train.sh:9-10</code>;mvsplat <code>README.md:28</code></td></tr>
+<tr><td>batch_size</td><td>1</td><td>1(README)<br><span style="color:var(--orange)">14(yaml 默认)</span></td><td>1</td><td><code>train.sh:3</code>;<code>mvsplat/README.md:28</code>;<br><code>mvsplat/config/experiment/re10k.yaml:14</code></td></tr>
+<tr><td>学习率</td><td>2e-4</td><td>2e-4</td><td>1.5e-4</td><td>论文附录 B;<code>main.yaml</code> 各自的 optimizer 段</td></tr>
+<tr><td>优化器</td><td colspan="3">AdamW,weight_decay 0.01,warm_up_steps 2000</td><td><code>depthsplat/config/main.yaml</code></td></tr>
+<tr><td>单目分支学习率</td><td>2e-6(独立)</td><td>—</td><td>—</td><td><code>depthsplat/config/main.yaml</code>: <code>lr_monodepth</code></td></tr>
+<tr><td>max_steps</td><td>100,000 ×2<br>(RE10K→DL3DV)</td><td>100,000</td><td>100,000</td><td><code>train.sh:17,55</code>;论文附录 B</td></tr>
+<tr><td>锚点数 N</td><td><b>6</b></td><td><b>6</b></td><td><b>4</b></td><td><code>train.sh:30,68</code>;<code>mvsplat/README.md:28</code>;<code>pixelsplat/config/experiment/re10k_12_4_view.yaml:36</code></td></tr>
+<tr><td>ZPressor 层数 h</td><td>6</td><td>6</td><td>6(走默认)</td><td><code>depthsplat.yaml:58</code>;<code>costvolume.yaml:46</code>;<br>pixelSplat <b>未显式传参</b>,吃 <code>zpressor.py:9</code> 默认 6</td></tr>
+<tr><td>注意力头数</td><td>1</td><td>1</td><td>1</td><td><code>mv_unimatch.py:28</code>;<code>backbone_multiview.py:58</code>;<code>epipolar.yaml:56</code></td></tr>
+<tr><td>embed_dim</td><td>128</td><td>128</td><td>128</td><td><code>feature_channels=128</code>;<code>d_feature: 128</code></td></tr>
+<tr><td>IB 损失权重 β</td><td><b>1e-5</b></td><td><b>不存在</b></td><td><b>不存在</b></td><td><code>depthsplat/config/loss/ib.yaml</code></td></tr>
+<tr><td>LPIPS 权重</td><td>0.05</td><td>0.05</td><td>0.05</td><td>各 <code>config/experiment/*.yaml</code></td></tr>
+<tr><td>梯度裁剪</td><td>0.5</td><td>0.5</td><td>0.5</td><td><code>depthsplat/config/main.yaml</code>: <code>gradient_clip_val</code></td></tr>
+<tr><td>高斯数/像素</td><td>1</td><td>1</td><td>1</td><td><code>gaussians_per_pixel: 1</code></td></tr>
+<tr><td>depth candidates</td><td>128</td><td>128</td><td>—</td><td><code>num_depth_candidates: 128</code></td></tr>
+<tr><td>SH 阶数</td><td>4</td><td>4</td><td>—</td><td><code>gaussian_adapter.sh_degree: 4</code></td></tr>
+<tr><td>训练硬件</td><td colspan="3">A800 GPU(论文 §4.1);总时长「约两天」</td><td>论文附录 B</td></tr>
+</tbody>
+</table>
+
+<div class="callout warn">
+<b>⚠️ MVSplat 的 batch_size 有两个值</b>:<code>config/experiment/re10k.yaml:14</code> 写 <code>batch_size: 14</code>(这是 MVSplat 原仓库的默认值),而 ZPressor 的 <code>mvsplat/README.md:28</code> 训练命令显式覆盖成 <code>data_loader.train.batch_size=1</code>。<b>照 yaml 跑和照 README 跑会得到不同结果</b>。本笔记按 README 口径记录,实际复现前建议先确认哪个是作者真实用的。
+</div>
+
+<h3>9.3 资源账</h3>
+<table>
+<thead><tr><th>指标</th><th>12 视角<br>(Table 3,256×448)</th><th>36 视角<br>(Fig. 5,480P)</th><th>出处 / 说明</th></tr></thead>
+<tbody>
+<tr><td>推理耗时 · 基线</td><td>0.260 s</td><td>692.3 ms</td><td>Table 3 / Fig. 5 反解</td></tr>
+<tr class="best"><td>推理耗时 · +ZPressor</td><td><b>0.184 s</b>(1.41×)</td><td><b>204.7 ms</b>(3.38×)</td><td>同上</td></tr>
+<tr><td>峰值显存 · 基线</td><td>6.80 GB</td><td>17.84 GB</td><td>同上</td></tr>
+<tr class="best"><td>峰值显存 · +ZPressor</td><td><b>3.80 GB</b>(1.79×)</td><td><b>3.59 GB</b>(4.97×)</td><td>同上</td></tr>
+<tr><td>高斯数 · 基线</td><td>1,376 K</td><td>4,129 K</td><td>Fig. 5 反解(= 视角数 × 114.688K)</td></tr>
+<tr class="best"><td>高斯数 · +ZPressor</td><td><b>688 K</b>(2.00×)</td><td><b>688 K</b>(6.00×)</td><td>恒定 6 锚点 × 114.688K</td></tr>
+<tr><td>模块参数量</td><td colspan="2">≈1.49 M(embed_dim 128, 6 blocks)</td><td>本笔记按源码推算,论文未给</td></tr>
+<tr><td>训练时长</td><td colspan="2">约两天(RE10K 100K + DL3DV 100K);加 ZPressor「未显著改变」原训练时长</td><td>论文附录 B</td></tr>
+<tr><td>OOM 边界</td><td colspan="2">pixelSplat 基线在 ≥16 视角 OOM(80G GPU);加 ZPressor 后 36 视角可跑</td><td>论文 Table 2</td></tr>
+</tbody>
+</table>
+<p style="font-size:13px;color:var(--text-dim)">⚠️ <b>注意 Table 3 与 Fig. 5 口径不同</b>:Table 3 是 256×448(训练分辨率),Fig. 5 是 480P。两者不能直接比大小。但<b>相对比值高度一致</b>(耗时 1.413 vs 1.414,显存 1.790 vs 1.793),说明 Fig. 5 的反解可信。</p>
+
+<h3>9.4 论文-实现差异清单(8 条,本笔记逐条核对)</h3>
+
+<table>
+<thead><tr><th>#</th><th>论文说法</th><th>源码实际</th><th>影响</th><th>证据</th></tr></thead>
+<tbody>
+<tr class="fail"><td>1</td><td>FPS 首个锚点<b>随机</b>采样<br>(式 4 / Algorithm 2)</td><td><b>确定性</b>:取离所有相机中心<b>质心最远</b>的视角</td><td>官方 FPS 完全确定可复现;照论文自己实现会得到不同锚点</td><td><code>zpressor.py:65-70</code></td></tr>
+<tr class="fail"><td>2</td><td>「we incorporate the IB principle into feed-forward 3DGS training」(读起来三个 baseline 都用)</td><td><b>IB 损失只在 DepthSplat 存在</b>;mvsplat/pixelsplat 无 <code>loss_ib.py</code>、无 <code>ib.yaml</code>、无 <code>latent_z</code></td><td>Table 2 / Table A 的 MVSplat、pixelSplat 数字是<b>纯架构</b>结果;IB 消融只在 DepthSplat 做</td><td>全量 grep <code>mvsplat/src</code> <code>pixelsplat/src</code> 无结果</td></tr>
+<tr class="fail"><td>3</td><td>IB 压缩项约束 $\mathcal{Z}$(式 8 的 $\mathrm{KL}[p_\theta(\mathcal{Z}\mid\mathcal{X}),r(\mathcal{Z})]$)</td><td><code>latent_z</code> 取自 <code>features</code>(<code>encoder_depthsplat.py:481</code>),而 <code>features</code> 是 <code>feature_upsampler</code> 的输出——<b>融合了 CNN + mv-transformer + 单目 DINO 三路特征</b>,不是 ZPressor 的输出</td><td>IB 正则实际作用在<b>高斯回归器的输入特征</b>上,而非压缩隐状态。压缩本身靠架构(硬约束 N)实现</td><td><code>encoder_depthsplat.py:314-317,481</code><br><code>mv_unimatch.py:336,374</code></td></tr>
+<tr><td>4</td><td>注意力「a cross-attention layer, a self-attention layer, and an MLP layer」(附录 B)</td><td>与描述<b>一致</b>,但 self-attention 的 <code>to_out</code> 因 <code>project_out=False</code> 退化为 <code>nn.Identity()</code>(0 参数)</td><td>参数量比「标准 Transformer block」少一个 128×128 输出投影</td><td><code>attention.py:50,58-62</code></td></tr>
+<tr><td>5</td><td>「we stack several blocks」</td><td>固定 6 层,且 <b>pixelSplat 未显式传 num_layers</b>,吃 <code>zpressor.py:9</code> 的默认值 6</td><td>三个 baseline 恰好都是 6 层,但配置来源不同,改层数时容易漏改 pixelSplat</td><td><code>encoder_epipolar.py:71-74</code> 未传 <code>num_layers</code></td></tr>
+<tr><td>6</td><td>附录 A.2 描述 overlap-based / pose-free / K-Means 三种锚点策略并给出 Table B 对比</td><td>K-Means 与 pose-free <b>已实现</b>(<code>kmeans_cluster_view_positions</code>、<code>clust_token_kmeans</code>);<b>overlap-based 完全未实现</b></td><td>Table B 里 overlap-based 那行<b>无法复现</b></td><td>grep <code>overlap</code> 于 <code>zpressor/</code> 无结果</td></tr>
+<tr><td>7</td><td>「fuse anchors」对照实验(§4.2)</td><td>仓库<b>无对应实现</b>(无 <code>fuse_anchor</code> 开关);<code>x_original</code> 被 clone 但从未使用</td><td>该消融无法从开源代码复现</td><td>grep <code>fuse_anchor</code> 无结果;<code>zpressor.py:246</code> 死代码</td></tr>
+<tr><td>8</td><td>「ZPressor ... 100 input views at 480P on an 80GB GPU」(摘要)</td><td><b>无任何 >36 视角的实验</b>;评测索引最大 36 视角;Fig. 5 横轴最大 36</td><td>「100 视角」是<b>外推宣称</b>,无实验支撑。Fig. 5 的 36 视角显存仅 3.59 GB,推断 100 视角可行,但论文未验证</td><td>全文 grep 无 >36 的实验;Fig. 5 横轴 8–36</td></tr>
+</tbody>
+</table>
+
+<div class="callout key">
+<b>第 3 条值得展开</b>:这是本笔记最实质的发现。论文式 (8) 的 IB 项形式上约束 $p_\theta(\mathcal{Z}\mid\mathcal{X})$,$\theta$ 被定义为「$\mathcal{Z}$ 之前的网络参数」,读者自然理解为 ZPressor 的参数。但代码里 <code>ret["latent_z"] = rearrange(features, ...)</code>,而 <code>features</code> 来自 <code>self.feature_upsampler(results_dict["features_cnn"], results_dict["features_mv"], results_dict["features_mono"])</code>——这是<b>三路特征拼接上采样</b>的结果,已经过了 mv transformer 和 DINOv2 单目分支。<br>
+<b>所以真正的 IB 压缩完全由架构实现</b>(锚点数 $N$ 这个硬瓶颈),而 <code>loss_ib</code> 是一个附加在下游特征上的<b>通用 KL 正则</b>。这与 Table D 的结论吻合:$\beta=0$ 时已经 +4.20 dB,$\beta=10^{-5}$ 只再多 +0.45 dB。论文把 IB 叙述成「principled framework」,但实际起作用的机制是<b>视角维的硬注意力压缩</b>,IB 损失是次要的正则项。
+</div>
+
+<h3>9.5 落地坑与隐藏约束</h3>
+<div class="grid-2">
+<div class="card">
+<h4>数据依赖</h4>
+<ul>
+<li><b>必须有相机内外参</b>:FPS 与分配都在相机中心上做。数据集均用 COLMAP 重建位姿(论文 §4.1)。</li>
+<li><b>DL3DV 预处理是自定义脚本</b>:作者改了 DepthSplat 的处理脚本,需依次跑 <code>convert_dl3dv_test.py</code> → <code>generate_dl3dv_index.py --bench</code> → <code>convert_dl3dv_train.py --start_k 1 --end_k 11 --img_subdir images_8</code>(480P)。</li>
+<li><b>RE10K/ACID 官方链接经常失效</b>:README 2026-11-03 专门提供 HF 预处理版本(<code>lhmd/re10k_torch</code>、<code>lhmd/acid_torch</code>)。</li>
+<li><b>数据集软链</b>:三个 codebase 共用一个 <code>datasets/</code>,靠 <code>ln -s</code> 分别挂进各目录。</li>
+</ul>
+</div>
+<div class="card">
+<h4>版本与配置陷阱</h4>
+<ul>
+<li><b>DepthSplat 版本锁定</b>:论文明确用 <i>「the first model version of DepthSplat from its October 2024 release」</i>,并提醒与当前版本结果「可能有细微差异」。</li>
+<li><b>配置默认值与训练脚本不一致</b>:<code>depthsplat.yaml</code> 里 <code>cluster_num: 2</code>、<code>use_cluster: True</code>,但 <code>train.sh</code> 覆盖成 6;mvsplat/pixelsplat 的 <code>use_cluster</code> 默认是 <b>false</b>,必须显式开。</li>
+<li><b>预训练权重需自备</b>:<code>depth_anything_v2_vitb.pth</code> + <code>gmflow-scale1-things-e9887eda.pth</code>(s3 直链)。</li>
+<li><b>anchor 数与显存</b>:pixelSplat 因 DINO backbone 更吃显存,锚点数从 6 降到 4(论文附录 B 自述)。</li>
+</ul>
+</div>
+</div>
+
+<h3>9.6 评测索引的统计事实(本笔记分析)</h3>
+<table>
+<thead><tr><th>索引文件</th><th>场景数</th><th>context 帧跨度<br>(min / 中位 / max)</th><th>target 数</th></tr></thead>
+<tbody>
+<tr><td><code>dl3dv_ctx_36v_tgt_8v_n50.json</code></td><td>140</td><td>42 / 49 / 49</td><td>8</td></tr>
+<tr><td><code>dl3dv_ctx_12v_tgt_8v_n50.json</code></td><td>140</td><td>38 / 49 / 49</td><td>8</td></tr>
+<tr><td><code>re10k_ctx_36v_tgt_8v_n200.json</code></td><td>6,625</td><td>43 / 123 / 199</td><td>8</td></tr>
+<tr><td><code>re10k_ctx_8v_tgt_8v_n200.json</code></td><td>7,156</td><td>15 / 116 / 199</td><td>8</td></tr>
+</tbody>
+</table>
+<p style="font-size:13.5px;color:var(--text-dim)">本笔记对 <code>depthsplat/assets/</code> 下索引的统计显示:<b>DL3DV 的 12 视角与 36 视角用的是同一批帧跨度(中位都是 49)</b>——即 36 视角是在同样的时间窗内<b>加密采样</b>,而不是拉长基线。这正是论文把「frame distance」当「场景覆盖/信息量」代理变量(§4.2 的 CG50/CG100 设计)的前提,也是 ZPressor 能靠去冗余获益的场景。而 RE10K 的跨度分布宽得多(15–199),中位 116–123。</p>
+
+<div class="callout warn">
+<b>这带来一个评测层面的隐含条件</b>:DL3DV 评测里 36 视角相对 12 视角<b>没有新增场景覆盖,只是采样更密</b>。这解释了为什么 DepthSplat 基线在 36 视角反而大幅退化(冗余剧增但信息没涨),也解释了 ZPressor 为什么能靠压缩翻盘。但如果换成<b>真正扩大覆盖</b>的稠密视角设置(长序列、大基线),压缩掉的信息可能就是真信息,ZPressor 的收益会缩水——论文没有做这种对照。
+</div>
+</section>
+
+<section class="section" id="s10">
+<h2><span class="num">10</span>实验结果</h2>
+
+<h3>10.1 DL3DV:DepthSplat ± ZPressor(论文 Table 1)</h3>
+<table>
+<thead><tr><th>视角</th><th>方法</th><th>PSNR↑</th><th>SSIM↑</th><th>LPIPS↓</th><th>Δ PSNR</th><th>Δ SSIM</th><th>Δ LPIPS</th></tr></thead>
+<tbody>
+<tr><td rowspan="2">36</td><td>DepthSplat</td><td>19.23</td><td>0.666</td><td>0.286</td><td>—</td><td>—</td><td>—</td></tr>
+<tr class="best"><td>+ ZPressor</td><td><b>23.88</b></td><td><b>0.815</b></td><td><b>0.150</b></td><td><b>+4.65</b></td><td><b>+0.149</b></td><td><b>−0.136</b></td></tr>
+<tr><td rowspan="2">24</td><td>DepthSplat</td><td>20.38</td><td>0.711</td><td>0.253</td><td>—</td><td>—</td><td>—</td></tr>
+<tr class="best"><td>+ ZPressor</td><td><b>24.26</b></td><td><b>0.820</b></td><td><b>0.147</b></td><td><b>+3.88</b></td><td><b>+0.109</b></td><td><b>−0.106</b></td></tr>
+<tr><td rowspan="2">16</td><td>DepthSplat</td><td>22.07</td><td>0.773</td><td>0.195</td><td>—</td><td>—</td><td>—</td></tr>
+<tr class="best"><td>+ ZPressor</td><td><b>24.25</b></td><td><b>0.819</b></td><td><b>0.147</b></td><td><b>+2.18</b></td><td><b>+0.046</b></td><td><b>−0.047</b></td></tr>
+<tr><td rowspan="2">12</td><td>DepthSplat</td><td>23.32</td><td>0.807</td><td>0.162</td><td>—</td><td>—</td><td>—</td></tr>
+<tr class="best"><td>+ ZPressor</td><td><b>24.30</b></td><td><b>0.821</b></td><td><b>0.146</b></td><td><b>+0.97</b></td><td><b>+0.014</b></td><td><b>−0.017</b></td></tr>
+</tbody>
+</table>
+<p style="font-size:13.5px;color:var(--text-dim)">Δ 列为论文在表格内用红色标注的差值,本笔记已逐格手算复核(见 §10.3)。<b>关键观察</b>:+ZPressor 在 <b>12/16/24/36 四个视角数下 PSNR 高度稳定(24.25–24.30,极差仅 0.05 dB)</b>,而基线从 23.32 一路掉到 19.23。这说明压缩把模型变成了一个「视角数无关」的定容量系统——这既是优点(鲁棒)也是代价(信息再多的场景也被压到同样的容量)。</p>
+
+<div class="figure">
+  <img src="images/2505.23734/view_dl3dv.png" alt="DL3DV 36 视角定性对比:DepthSplat 与 DepthSplat+ZPressor" loading="lazy">
+  <div class="caption"><b>图3</b>(论文 Fig. 3)DL3DV 稠密输入(36 视角)定性对比。DepthSplat 因稠密视角冗余而表现不佳,ZPressor 压缩后视觉质量显著提升。注意基线的伪影不是「模糊」而是<b>结构性错乱</b>(浮空块、几何撕裂),这与 representation overload 的解释一致。</div>
+</div>
+
+<h3>10.2 RE10K:pixelSplat / MVSplat ± ZPressor(论文 Table 2)</h3>
+<table>
+<thead><tr><th>视角</th><th>方法</th><th>PSNR↑</th><th>SSIM↑</th><th>LPIPS↓</th><th>Δ PSNR</th></tr></thead>
+<tbody>
+<tr><td rowspan="4">36</td><td class="fail">pixelSplat</td><td class="fail">OOM</td><td class="fail">OOM</td><td class="fail">OOM</td><td>—</td></tr>
+<tr><td>pixelSplat + ZPressor</td><td>26.59</td><td>0.849</td><td>0.225</td><td>—(无基线)</td></tr>
+<tr><td>MVSplat</td><td>24.19</td><td>0.851</td><td>0.155</td><td>—</td></tr>
+<tr class="best"><td>MVSplat + ZPressor</td><td><b>27.34</b></td><td><b>0.893</b></td><td><b>0.113</b></td><td><b>+3.15</b></td></tr>
+<tr><td rowspan="4">24</td><td class="fail">pixelSplat</td><td class="fail">OOM</td><td class="fail">OOM</td><td class="fail">OOM</td><td>—</td></tr>
+<tr><td>pixelSplat + ZPressor</td><td>26.72</td><td>0.851</td><td>0.223</td><td>—</td></tr>
+<tr><td>MVSplat</td><td>25.00</td><td>0.871</td><td>0.137</td><td>—</td></tr>
+<tr class="best"><td>MVSplat + ZPressor</td><td><b>27.49</b></td><td><b>0.895</b></td><td><b>0.111</b></td><td><b>+2.49</b></td></tr>
+<tr><td rowspan="4">16</td><td class="fail">pixelSplat</td><td class="fail">OOM</td><td class="fail">OOM</td><td class="fail">OOM</td><td>—</td></tr>
+<tr><td>pixelSplat + ZPressor</td><td>26.81</td><td>0.853</td><td>0.221</td><td>—</td></tr>
+<tr><td>MVSplat</td><td>25.86</td><td>0.888</td><td>0.120</td><td>—</td></tr>
+<tr class="best"><td>MVSplat + ZPressor</td><td><b>27.60</b></td><td><b>0.896</b></td><td><b>0.110</b></td><td><b>+1.74</b></td></tr>
+<tr><td rowspan="4">8</td><td>pixelSplat</td><td>26.19</td><td><b>0.852</b></td><td><b>0.215</b></td><td>—</td></tr>
+<tr><td>pixelSplat + ZPressor</td><td>26.86</td><td>0.854</td><td class="fail">0.219</td><td>+0.67</td></tr>
+<tr><td>MVSplat</td><td>26.94</td><td><b>0.902</b></td><td><b>0.107</b></td><td>—</td></tr>
+<tr><td>MVSplat + ZPressor</td><td><b>27.72</b></td><td class="fail">0.897</td><td class="fail">0.109</td><td>+0.78</td></tr>
+</tbody>
+</table>
+<p style="font-size:13.5px;color:var(--text-dim)"><b>必须诚实指出的一处</b>:8 视角下 ZPressor <b>并非全面胜出</b>——pixelSplat 的 LPIPS 变差(0.215→0.219,+0.004),MVSplat 的 SSIM 变差(0.902→0.897,−0.005)且 LPIPS 变差(0.107→0.109,+0.002)。这与 §9.3 的分析吻合:<b>8 视角时压缩比只有 8/6=1.33×,压缩的代价开始显现</b>。论文正文只说「consistently improves... across all input view settings and evaluation metrics」,与表格实际不符。</p>
+
+<div class="figure">
+  <img src="images/2505.23734/view_re10k.png" alt="RE10K 36 视角定性对比:MVSplat 与 MVSplat+ZPressor" loading="lazy">
+  <div class="caption"><b>图4</b>(论文 Fig. 4)RE10K 36 输入视角定性对比,MVSplat + ZPressor 在所有样例中表现最佳。与 DL3DV 相比,RE10K 是室内 home tour 视频,相机运动更平滑,冗余模式也不同。</div>
+</div>
+
+<h3>10.3 论文 delta 的手算复核(57 处,发现 3 处算术错误)</h3>
+<p>论文在 Table 1/2/A/B/C/D 中用红色小字标注了每个 ZPressor 相对基线的差值。本笔记对<b>全部 57 处</b>逐格用「ours − baseline」重算:</p>
+<table>
+<thead><tr><th>位置</th><th>指标</th><th>基线</th><th>+ZPressor</th><th>论文标注 Δ</th><th>手算 Δ</th><th>结论</th></tr></thead>
+<tbody>
+<tr class="fail"><td>Table 1 · 16 视角</td><td>LPIPS</td><td>0.195</td><td>0.147</td><td>−0.047</td><td><b>−0.048</b></td><td>❌ 论文错</td></tr>
+<tr class="fail"><td>Table 1 · 12 视角</td><td>PSNR</td><td>23.32</td><td>24.30</td><td>+0.97</td><td><b>+0.98</b></td><td>❌ 论文错</td></tr>
+<tr class="fail"><td>Table 1 · 12 视角</td><td>LPIPS</td><td>0.162</td><td>0.146</td><td>−0.017</td><td><b>−0.016</b></td><td>❌ 论文错</td></tr>
+<tr class="best"><td colspan="4">其余 54 处</td><td colspan="2">全部吻合</td><td>✅</td></tr>
+</tbody>
+</table>
+<p style="font-size:13.5px;color:var(--text-dim)">三处错误都发生在 <b>Δ 绝对值最小的格子上</b>(0.016–0.048),应是四舍五入链式误差,而非理解错误:<code>0.162 − 0.146 = 0.016</code> 被写成 0.017;<code>24.30 − 23.32 = 0.98</code> 被写成 0.97;<code>0.195 − 0.147 = 0.048</code> 被写成 0.047。<b>不影响任何结论</b>,但说明论文的 Δ 列是排版时另行填写的,并非从表格自动计算——引用这些 Δ 时应回到原始值自己算。</p>
+
+<div class="callout tip">
+<b>复核方法说明</b>:论文 HTML 表格里 Δ 数值用 <code>ltx_phantom</code>(不可见占位)对齐,直接提取文本会把占位符 <code>+0.01</code> <code>+0.001</code> 混进数值里。本笔记用正则剔除 <code>class="ltx_phantom"</code> 的 span 后再取数,避免把占位符误读成数值。这也是本库首次遇到 LaTeX phantom 污染表格的情况(DeSplat 笔记曾遇到同类问题在 FPS 列)。
+</div>
+
+<h3>10.4 ACID 跨数据集泛化(论文 Table A)</h3>
+<p>在 RE10K 上训练的模型直接零样本测 ACID(户外自然场景),检验泛化:</p>
+<table>
+<thead><tr><th>视角</th><th>方法</th><th>PSNR↑</th><th>SSIM↑</th><th>LPIPS↓</th><th>Δ PSNR</th></tr></thead>
+<tbody>
+<tr><td rowspan="2">36</td><td>MVSplat</td><td>24.89</td><td>0.812</td><td>0.179</td><td>—</td></tr>
+<tr class="best"><td>MVSplat + ZPressor</td><td><b>28.16</b></td><td><b>0.853</b></td><td><b>0.145</b></td><td><b>+3.27</b></td></tr>
+<tr><td rowspan="2">24</td><td>MVSplat</td><td>25.46</td><td>0.829</td><td>0.167</td><td>—</td></tr>
+<tr class="best"><td>MVSplat + ZPressor</td><td><b>28.33</b></td><td><b>0.856</b></td><td><b>0.142</b></td><td><b>+2.87</b></td></tr>
+<tr><td rowspan="2">16</td><td>MVSplat</td><td>26.08</td><td>0.844</td><td>0.156</td><td>—</td></tr>
+<tr class="best"><td>MVSplat + ZPressor</td><td><b>28.42</b></td><td><b>0.858</b></td><td><b>0.141</b></td><td><b>+2.34</b></td></tr>
+<tr><td rowspan="2">8</td><td>MVSplat</td><td>27.89</td><td><b>0.864</b></td><td><b>0.140</b></td><td>—</td></tr>
+<tr><td>MVSplat + ZPressor</td><td><b>28.60</b></td><td class="fail">0.860</td><td class="fail">0.140</td><td>+0.71</td></tr>
+</tbody>
+</table>
+<p style="font-size:13.5px;color:var(--text-dim)">pixelSplat 在 ≥16 视角仍 OOM,加 ZPressor 后 ACID 36 视角可达 27.78。<b>8 视角时 MVSplat+Zp 的 SSIM 反而从 0.864 降到 0.860</b>(Δ −0.004),LPIPS 持平(Δ −0.000,论文标注为 −0.000 略显奇怪,实际是完全相等)。跨数据集增益比 RE10K 内更大(36 视角 +3.27 vs +3.15),说明压缩带来的鲁棒性在分布外更有价值。</p>
+
+<h3>10.5 效率分析:Fig. 5 数值反解</h3>
+<div class="callout key">
+<b>为什么需要反解</b>:论文 Fig. 5(efficiency.svg)与瓶颈分析图(bottleneck.svg)是 <b>matplotlib 导出的 SVG,文字全部转成了字形路径(319 个 path、144 个 <code>&lt;use&gt;</code>,零 <code>&lt;text&gt;</code> 节点)</b>。直接读 SVG 拿不到任何数值;arXiv PDF 版也没有配套数据表。本笔记的做法是:<b>① 从 <code>&lt;use data-text="..."&gt;</code> 属性重建坐标轴刻度标签;② 从 <code>stroke="#cccccc"</code> 网格线路径取得精确刻度像素位置做线性标定;③ 从 <code>fill="#c28f8d"/"#6a8a9d"</code> 的数据点 path transform 取得精确坐标;④ 反解数值后用 Table 3 交叉验证</b>。验证结果:12 视角耗时比 1.4130(Table 3)vs 1.4139(反解),显存比 1.7895 vs 1.7932——<b>吻合到小数点后两位</b>,证明反解方法可靠。
+</div>
+
+<div class="figure">
+  <img src="images/2505.23734/efficiency.svg" alt="Fig.5 效率分析:高斯数、推理耗时、峰值显存随视角数变化" loading="lazy">
+  <div class="caption"><b>图5</b>(论文 Fig. 5)480P 下 DepthSplat 与 DepthSplat+ZPressor 的效率对比。基线(红)三项指标随视角线性增长,ZPressor(蓝)保持平稳。本图无文本节点,下表数值为本笔记从路径几何反解。</div>
+</div>
+
+<table>
+<thead><tr><th>视角</th><th>高斯数(K)<br>基线 / +Zp</th><th>高斯比</th><th>推理耗时(ms)<br>基线 / +Zp</th><th>耗时比</th><th>峰值显存(GB)<br>基线 / +Zp</th><th>显存比</th></tr></thead>
+<tbody>
+<tr><td>8</td><td>918 / 688</td><td>1.33×</td><td>192.8 / 174.4</td><td>1.11×</td><td>4.41 / 3.53</td><td>1.25×</td></tr>
+<tr><td>10</td><td>1,147 / 688</td><td>1.67×</td><td>226.3 / 180.1</td><td>1.26×</td><td>5.37 / 3.53</td><td>1.52×</td></tr>
+<tr><td>12</td><td>1,376 / 688</td><td>2.00×</td><td>259.3 / 183.4</td><td>1.41×</td><td>6.33 / 3.53</td><td>1.79×</td></tr>
+<tr><td>16</td><td>1,835 / 688</td><td>2.67×</td><td>324.2 / 187.3</td><td>1.73×</td><td>8.25 / 3.54</td><td>2.33×</td></tr>
+<tr><td>24</td><td>2,753 / 688</td><td>4.00×</td><td>470.0 / 193.7</td><td>2.43×</td><td>12.09 / 3.56</td><td>3.40×</td></tr>
+<tr class="best"><td>36</td><td>4,129 / <b>688</b></td><td><b>6.00×</b></td><td>692.3 / <b>204.7</b></td><td><b>3.38×</b></td><td>17.84 / <b>3.59</b></td><td><b>4.97×</b></td></tr>
+</tbody>
+</table>
+<p style="font-size:13px;color:var(--text-dim)">数值来源:本笔记从 <code>images/2505.23734/efficiency.svg</code> 反解,标定精度约 ±0.5%(高斯数 ±2K、耗时 ±0.5ms、显存 ±0.01GB)。8 视角一行为 36 视角索引反推补入。</p>
+
+<div class="callout tip">
+<b>交叉验证揭示的两个硬事实</b>:<br>
+① <b>基线高斯数严格线性</b>:918/8 = 114.75、1376/12 = 114.67、1835/16 = 114.69、2753/24 = 114.71、4129/36 = 114.69 K/视角,极差仅 0.08%。而 $256\times448 = 114,688$ 像素 × <code>gaussians_per_pixel=1</code> 恰好 = <b>114.688 K</b>——<b>完全吻合,证实反解精度</b>。<br>
+② <b>ZPressor 高斯数恒定 688 K = 6 × 114.688 K</b>,即严格等于「6 个视角的像素对齐高斯」。压缩比恒为 $K/6$——这不是「减少高斯」,而是<b>把视角数硬钳到 6</b>。这也说明 ZPressor 与 FreeSplat/GGN 那类「合并高斯」在机制上完全不同:它根本不为 support 视角生成高斯。
+</div>
+
+<div class="mermaid">
+flowchart TD
+    subgraph BASE["DepthSplat 基线:像素对齐,高斯数 ∝ 视角数"]
+        B8["8 视角<br/>918K 高斯<br/>4.41 GB"] --> B12["12 视角<br/>1376K<br/>6.33 GB"] --> B24["24 视角<br/>2753K<br/>12.09 GB"] --> B36["36 视角<br/>4129K<br/>17.84 GB"]
+    end
+    subgraph ZP["+ZPressor:高斯数恒定 = 6 锚点"]
+        Z8["8 视角<br/>688K 高斯<br/>3.53 GB"] --> Z12["12 视角<br/>688K<br/>3.53 GB"] --> Z24["24 视角<br/>688K<br/>3.56 GB"] --> Z36["36 视角<br/>688K<br/>3.59 GB"]
+    end
+    B36 -.->|"36 视角:6.00× 高斯<br/>4.97× 显存<br/>3.38× 耗时"| Z36
+    style B36 fill:#fee2e2,stroke:#ef4444,color:#7f1d1d
+    style Z36 fill:#dcfce7,stroke:#22c55e,color:#14532d
+    style B8 fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style Z8 fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+</div>
+
+<h3>10.6 「100 视角」宣称的核查</h3>
+<div class="callout red">
+<b>⚠️ 摘要宣称无实验支撑</b>:摘要写 <i>「ZPressor enables existing feed-forward 3DGS models to scale to over 100 input views at 480P resolution on an 80GB GPU」</i>。本笔记全量检索论文正文、附录、表格、图注,以及仓库的评测索引与测试脚本:<b>最大视角数一律是 36</b>(<code>context_nums = [36]</code>;评测索引只有 8/12/16/24/36 五档;Fig. 5 横轴止于 36)。<br>
+<b>推断是否成立</b>:按 Fig. 5,36 视角时 ZPressor 峰值显存仅 3.59 GB,线性外推 100 视角约 <b>3.7–4.0 GB</b>(因为高斯数恒定 688K,只有 attention 的 K/V 序列长度增长)。所以「100 视角在 80GB 上跑得动」在<b>显存层面</b>是可信的,但<b>质量层面完全未验证</b>——论文 Limitations 也承认 1000 视角压到 50 视角后仍「significant computational challenges」。引用「100 视角」时应标注为<b>外推宣称,非实验结果</b>。
+</div>
+</section>
+
+<section class="section" id="s11">
+<h2><span class="num">11</span>消融实验</h2>
+
+<h3>11.1 架构组件消融(论文 Table 3,DepthSplat,DL3DV,12 视角)</h3>
+<table>
+<thead><tr><th>配置</th><th>PSNR↑</th><th>SSIM↑</th><th>LPIPS↓</th><th>耗时(s)</th><th>峰值显存(GB)</th><th>Δ PSNR</th><th>解读</th></tr></thead>
+<tbody>
+<tr class="best"><td>DepthSplat + ZPressor(完整)</td><td><b>24.30</b></td><td><b>0.821</b></td><td><b>0.146</b></td><td>0.184</td><td>3.80</td><td>基准</td><td>—</td></tr>
+<tr><td>w/o multi-blocks(单 block)</td><td>24.18</td><td>0.817</td><td>0.149</td><td><b>0.140</b></td><td>3.79</td><td>−0.12</td><td>堆叠 6 层只值 0.12 dB,但耗时 +31%</td></tr>
+<tr><td>w/o self-attention</td><td>23.85</td><td>0.810</td><td>0.156</td><td>0.183</td><td>3.80</td><td><b>−0.45</b></td><td>self-attn 是最值钱的组件</td></tr>
+<tr class="fail"><td>DepthSplat(基线)</td><td>23.32</td><td>0.808</td><td>0.162</td><td>0.260</td><td>6.80</td><td>−0.98</td><td>—</td></tr>
+</tbody>
+</table>
+<div class="callout warn">
+<b>三个值得注意的效应量对比</b>:<br>
+① <b>multi-blocks 的性价比最差</b>:6 层 → 1 层,PSNR 只掉 0.12 dB,耗时却从 0.140 涨到 0.184 s(<b>+31%</b>)。也就是说 <b>85% 的 PSNR 增益来自单层</b>(24.18 vs 23.32 = +0.86 dB),后 5 层只贡献 0.12 dB。如果显存/延迟敏感,<code>num_zpressor_layers=1</code> 是明显更优的工程选择——<b>论文没有讨论这个性价比权衡</b>。<br>
+② <b>self-attention 是最值钱的单组件</b>(−0.45 dB),而且<b>几乎不花时间</b>(0.183 vs 0.184 s,显存相同)。它在 <code>zpressor.py:219-225</code> 里是对 $N$ 个锚点做 batch 维拼接的 self-attention——参数量 181,376/层(占每 block 的 73%),是模块的参数主力。<br>
+③ <b>「w/o self-attention」时 cross-attention 自带 FFN</b>:<code>zpressor.py:23-35</code> 里 <code>cross_ffn = True</code> 仅在 <code>no_self_attn</code> 时成立——即去掉 self-attention 后,FFN 挪到 cross-attention 里以保持参数量可比。<b>这个补偿设计论文没提</b>,但对消融的可比性很重要。
+</div>
+
+<h3>11.2 信息融合有效性验证</h3>
+<table>
+<thead><tr><th>融合策略</th><th>PSNR↑</th><th>SSIM↑</th><th>LPIPS↓</th><th>说明</th></tr></thead>
+<tbody>
+<tr class="best"><td>default(support → anchor)</td><td><b>24.30</b></td><td><b>0.821</b></td><td><b>0.146</b></td><td>本文做法:support 信息注入锚点</td></tr>
+<tr><td>fuse anchors(重复锚点互相融)</td><td>24.23</td><td>0.817</td><td>0.148</td><td>对照组:不引入新信息,只融自己</td></tr>
+<tr class="fail"><td>w/o fusion(只筛锚点,不做融合)</td><td>23.80</td><td>0.810</td><td>0.162</td><td>退化成「只挑 6 帧」</td></tr>
+</tbody>
+</table>
+<p><b>这是本论文最有说服力的一组对照</b>。逻辑链是:<code>w/o fusion</code>(23.80)→ <code>fuse anchors</code>(24.23)→ <code>default</code>(24.30)。</p>
+<ul>
+<li><code>w/o fusion</code> vs <code>fuse anchors</code> 的 +0.43 dB,来自<b>融合操作本身</b>(参数化注意力带来额外容量),与是否引入新信息无关。</li>
+<li><code>fuse anchors</code> vs <code>default</code> 的 +0.07 dB,才是<b>support 视角真正带来新信息</b>的贡献。</li>
+</ul>
+<div class="callout warn">
+<b>但要注意效应量</b>:「引入 support 视角的信息」这一核心卖点,在 12 视角(压缩比 2×)下<b>只值 0.07 dB</b>。而「注意力机制本身的容量」值 0.43 dB。<b>也就是说在 12 视角时,ZPressor 的收益主要来自「多了一个 1.49M 参数的注意力模块」,而不是「把 support 视角的信息压缩进来了」</b>。这个结论与论文「we effectively fuse complementary information from support views」的表述有明显落差。<br>
+<b>为什么论文仍能得到 36 视角 +4.65 dB?</b>因为 36 视角时 <code>w/o fusion</code> 等价于「从 36 帧里只挑 6 帧」,丢失的信息远多于 12 视角。论文<b>没有在 36 视角下重复这组对照</b>——那才是这组消融真正应该做的设置。本笔记认为这是一个<b>实验设计的缺口</b>。
+</div>
+
+<h3>11.3 锚点选择策略对比(论文 Table B,DepthSplat,DL3DV,36 视角)</h3>
+<table>
+<thead><tr><th>选择策略</th><th>PSNR↑</th><th>SSIM↑</th><th>LPIPS↓</th><th>Δ PSNR<br>(vs 基线)</th><th>Δ PSNR<br>(vs FPS)</th><th>开源实现</th></tr></thead>
+<tbody>
+<tr class="fail"><td>DepthSplat(无压缩)</td><td>19.23</td><td>0.666</td><td>0.286</td><td>—</td><td>−4.65</td><td>—</td></tr>
+<tr><td>+ Ours(overlap-based)</td><td>21.49</td><td>0.727</td><td>0.194</td><td>+2.26</td><td>−2.39</td><td class="fail">❌ 未实现</td></tr>
+<tr><td>+ Ours(pose-free)</td><td>22.81</td><td>0.791</td><td>0.174</td><td>+3.58</td><td>−1.07</td><td>✅ <code>clust_token_kmeans</code></td></tr>
+<tr><td>+ Ours(K-Means-based)</td><td>22.84</td><td>0.789</td><td>0.175</td><td>+3.61</td><td>−1.04</td><td>✅ <code>kmeans_cluster_view_positions</code></td></tr>
+<tr class="best"><td>+ Ours(FPS,默认)</td><td><b>23.88</b></td><td><b>0.815</b></td><td><b>0.150</b></td><td><b>+4.65</b></td><td>基准</td><td>✅ <code>farthest_point_sample</code></td></tr>
+</tbody>
+</table>
+<p>三种替代策略的机制差异:</p>
+<ul>
+<li><b>overlap-based</b>:算两两视角的<b>重叠矩阵</b>(把稠密像素射线从一视角投到另一视角,取落在图像平面内的像素比例,双向取 min),再贪心选「与已选集合平均重叠最低」的视角。<b>最符合「最大化覆盖」的目标</b>,但结果最差(21.49)。</li>
+<li><b>pose-free</b>:不用位姿,对<b>学习到的 per-view token</b> 做 K-Means,取离簇中心最近的 token 作锚点。为无位姿数据集提供替代方案。</li>
+<li><b>K-Means-based</b>:直接对相机中心 3D 位置做 K-Means,取离质心最近的视角作锚点。<code>random_state=42, n_init=10</code>(<code>zpressor.py:140</code>),给定种子完全确定。</li>
+</ul>
+<div class="callout warn">
+<b>反直觉的发现</b>:overlap-based 理论上最贴近「覆盖最大化」,实测却比 FPS <b>差 2.39 dB</b>。作者没有解释原因。本笔记的推测<span class="uncertain">⚠️【推测】</span>:overlap 矩阵是对<b>视锥重叠</b>的度量,而 FPS 是对<b>相机位置</b>的度量;当相机沿直线平移(视频常见)时,视锥重叠与位置距离并不等价——近处的视角可能重叠少(朝向不同),远处的视角可能重叠多(朝向相同)。FPS 强制空间分散,反而给了注意力更多样的几何线索。此外 overlap 计算需要「稠密像素射线投影」,成本也高得多。<br>
+<b>pose-free 的实用价值</b>:22.81 vs 23.88,只差 1.07 dB,却<b>完全不需要相机位姿</b>。对无 COLMAP 位姿的随手拍数据,这是很实用的降级方案——论文把它放在附录而非正文,低估了它的价值。
+</div>
+
+<h3>11.4 与置信度剪枝的对比(论文 Table C,MVSplat,RE10K,24 视角)</h3>
+<table>
+<thead><tr><th>方法</th><th>PSNR↑</th><th>SSIM↑</th><th>LPIPS↓</th><th>Δ PSNR</th><th>高斯数</th></tr></thead>
+<tbody>
+<tr><td>MVSplat</td><td>25.00</td><td>0.871</td><td>0.137</td><td>—</td><td>24 × 65.5K</td></tr>
+<tr class="fail"><td>+ CP(prune_ratio=0.75)</td><td>21.15</td><td>0.816</td><td>0.190</td><td><b>−3.85</b></td><td>≈6 视角量</td></tr>
+<tr><td>+ CP(prune_ratio=0.5)</td><td>26.94</td><td>0.886</td><td>0.130</td><td>+1.94</td><td>12 视角量</td></tr>
+<tr class="best"><td>+ ZPressor</td><td><b>27.49</b></td><td><b>0.895</b></td><td><b>0.111</b></td><td><b>+2.49</b></td><td>6 锚点量</td></tr>
+</tbody>
+</table>
+<p>这是<b>对「压缩 vs 丢弃」最直接的辩护</b>。同等高斯预算下:</p>
+<ul>
+<li><b>CP 0.75</b>(剪到与 ZPressor 相同高斯数)直接<b>崩掉 3.85 dB</b>——激进丢弃视角导致多视角支撑不足。</li>
+<li><b>CP 0.5</b>(作者手动调到最优)能 +1.94 dB,但保留的子集<b>不保证空间覆盖</b>,增益受限。</li>
+<li><b>ZPressor</b> +2.49 dB,在更少的高斯预算下仍最优——因为它<b>不丢弃信息,而是把信息压进锚点</b>。</li>
+</ul>
+<p style="font-size:13.5px;color:var(--text-dim)">注意实验条件:<b>所有模型都是重新训练的</b>(「All models are re-trained」),所以这不是把剪枝硬套到已有权重上,而是给剪枝一个公平的训练机会——这个对照做得很干净。</p>
+
+<h3>11.5 IB 压缩项消融(论文 Table D,DepthSplat,DL3DV,36 视角)</h3>
+<table>
+<thead><tr><th>配置</th><th>PSNR↑</th><th>SSIM↑</th><th>LPIPS↓</th><th>Δ PSNR<br>(vs 基线)</th><th>Δ PSNR<br>(vs β=1e-5)</th></tr></thead>
+<tbody>
+<tr class="fail"><td>DepthSplat</td><td>19.23</td><td>0.666</td><td>0.286</td><td>—</td><td>−4.65</td></tr>
+<tr><td>+ Ours(β=0,无压缩项)</td><td>23.43</td><td>0.806</td><td>0.165</td><td>+4.20</td><td>−0.45</td></tr>
+<tr class="best"><td>+ Ours(β=1e-5)</td><td><b>23.88</b></td><td><b>0.815</b></td><td><b>0.150</b></td><td><b>+4.65</b></td><td>基准</td></tr>
+</tbody>
+</table>
+<div class="callout key">
+<b>这张表是整篇论文的「诚实之处」</b>:作者自己用数据说明了<b>架构贡献 90% 的增益</b>(+4.20 / +4.65 = 90.3%),IB 压缩项只贡献 0.45 dB(9.7%)。论文也明确写道:<i>「ZPressor still improves significantly over the baseline DepthSplat, confirming that the architectural design alone provides strong benefits」</i>。<br>
+<b>但叙述重心是错配的</b>:标题、摘要、引言都以 Information Bottleneck 为核心卖点(「through the lens of the IB principle」「a principled perspective grounded in representation learning」),而实测的 IB 损失贡献不到 10%,且如 §9.4 第 3 条所述,<b>该损失在代码里约束的还不是 ZPressor 的输出</b>。<br>
+<b>公允的评价</b>:IB 在本文更像是<b>一个好的叙事框架与设计灵感</b>(它正确指出了「冗余存在」并导出了「沿视角维压缩」这个设计),而不是一个被验证有效的技术组件。这与 VIB 类工作「损失函数是核心贡献」的定位有本质区别。
+</div>
+
+<h3>11.6 瓶颈约束分析:CG50 / CG100(本笔记从 SVG 反解)</h3>
+<p>论文用「帧间距(context gap)」作为场景信息量的代理变量:CG100(帧间距 100)比 CG50 含更多信息。图为<b>双 y 轴</b>柱状图,横轴是锚点数 7/8/9。</p>
+
+<div class="figure">
+  <img src="images/2505.23734/bottleneck.svg" alt="瓶颈约束分析:CG50 与 CG100 在 7/8/9 锚点下的 PSNR" loading="lazy">
+  <div class="caption"><b>图6</b>(论文 §4.2 内嵌图)瓶颈约束分析。<b>双 y 轴</b>:CG50(蓝)用左轴 24.30–24.44,CG100(红)用右轴 21.6–22.4——<b>两组柱子视觉上高度相近但绝对值差约 2 dB</b>,本图不读数极易误判。本笔记已从路径几何反解出真实数值。</div>
+</div>
+
+<table>
+<thead><tr><th>锚点数 N</th><th>CG50(左轴)<br>PSNR</th><th>Δ vs N=7</th><th>CG100(右轴)<br>PSNR</th><th>Δ vs N=7</th></tr></thead>
+<tbody>
+<tr><td>7</td><td><b>24.420</b></td><td>基准</td><td>21.990</td><td>基准</td></tr>
+<tr><td>8</td><td>24.400</td><td>−0.020</td><td>22.180</td><td>+0.190</td></tr>
+<tr class="best"><td>9</td><td>24.370</td><td><b>−0.050</b></td><td><b>22.310</b></td><td><b>+0.320</b></td></tr>
+</tbody>
+</table>
+<p style="font-size:13px;color:var(--text-dim)">数值来源:本笔记从 <code>bottleneck.svg</code> 的柱体 path 几何 + 左右双轴网格线反解,标定精度约 ±0.005 dB。</p>
+
+<div class="callout warn">
+<b>效应量与视觉印象严重不符</b>:图上两根柱子(CG50 蓝 / CG100 红)在 9 锚点时<b>视觉高度几乎一样</b>(柱顶像素差极小),但实际数值是 24.370 vs 22.310——<b>差 2.06 dB</b>。原因就是双 y 轴:CG50 的轴跨度只有 0.14 dB,CG100 有 0.80 dB,视觉上把 5.7 倍的量程差异抹平了。这是<b>图表设计上的误导</b>,读图者极易以为「两组场景下 ZPressor 表现相当」。<br>
+<b>更关键的效应量</b>:论文据此论证「information bottleneck is critical in balancing compression and information preservation」,但看数值——CG50 从 7→9 锚点只掉 <b>0.050 dB</b>,CG100 只涨 <b>0.320 dB</b>。<b>0.05 dB 完全在评测噪声范围内</b>(同表 DepthSplat 基线 12 视角 SSIM 是 0.807 而 Table 1 写 0.807、Table 3 写 0.808,本身就有 ±0.001 抖动)。<b>用 0.05 dB 的差异支撑「瓶颈宽度是关键」这个结论,证据强度不足</b>。
+</div>
+</section>
+
+<section class="section" id="s12">
+<h2><span class="num">12</span>🔄 同类方法对比分析</h2>
+
+<h3>12.1 横向对比表(固定 11 维)</h3>
+<table>
+<thead><tr><th>方法</th><th>年份</th><th>输入假设</th><th>场景表示</th><th>监督信号</th><th>训练数据</th><th>训练时长</th><th>推理耗时</th><th>显存</th><th>关键指标</th><th>开源</th></tr></thead>
+<tbody>
+<tr class="best"><td><b>ZPressor</b></td><td>2025-05<br>NeurIPS'25</td><td>已知位姿<br>多视角(8–36)</td><td>像素对齐 3DGS<br>+ 视角维压缩模块</td><td>RGB 渲染<br>+ 深度(基线)<br>+ IB KL</td><td>RE10K 67K<br>DL3DV 9896</td><td>≈2 天<br>(100K×2, A800)</td><td>36v 205 ms<br>12v 184 ms<br><b>(480P / 256×448)</b></td><td>36v 3.59 GB<br>12v 3.80 GB</td><td>DL3DV 36v <b>23.88</b><br>(基线 19.23)</td><td>✅ 完整<br>+ 6 权重</td></tr>
+<tr><td>DepthSplat<br>(基线)</td><td>2024-09</td><td>已知位姿<br>多视角</td><td>像素对齐 3DGS<br>+ 单目深度特征</td><td>RGB + 深度</td><td>RE10K + DL3DV</td><td>≈2 天</td><td>36v 692 ms<br>12v 260 ms</td><td>36v 17.84 GB<br>12v 6.80 GB</td><td>DL3DV 36v 19.23<br>12v 23.32</td><td>✅</td></tr>
+<tr><td>MVSplat<br>(基线)</td><td>2024<br>ECCV'24</td><td>已知位姿<br>多视角</td><td>像素对齐 3DGS<br>+ cost volume</td><td>RGB</td><td>RE10K</td><td>—</td><td>—</td><td>—</td><td>RE10K 36v 24.19<br>8v 26.94</td><td>✅</td></tr>
+<tr><td>pixelSplat<br>(基线)</td><td>2024<br>CVPR'24</td><td>已知位姿<br>图像对</td><td>像素对齐 3DGS<br>+ epipolar transformer</td><td>RGB</td><td>RE10K</td><td>—</td><td>—</td><td>≥16v <b>OOM</b><br>(80G)</td><td>RE10K 8v 26.19</td><td>✅</td></tr>
+<tr><td>FreeSplat</td><td>2024<br>NeurIPS'24</td><td>已知位姿<br>多视角</td><td>像素对齐 3DGS<br>+ <b>跨视角投影检查合并</b></td><td>RGB</td><td>RE10K / ScanNet</td><td>—</td><td>—</td><td>—</td><td>减高斯(合并式)</td><td>✅</td></tr>
+<tr><td>GGN</td><td>2024</td><td>已知位姿<br>多视角</td><td>像素对齐 3DGS<br>+ 高斯合并</td><td>RGB</td><td>—</td><td>—</td><td>—</td><td>—</td><td>减高斯(合并式)</td><td>—</td></tr>
+<tr><td>StreamGS</td><td>2024</td><td>图像流<br>已知位姿</td><td><b>优化式</b> 3DGS<br>+ 跨帧特征聚合</td><td>RGB 逐帧优化</td><td>—</td><td>逐场景优化</td><td>—</td><td>—</td><td>流式重建</td><td>—</td></tr>
+<tr><td>VolSplat<br>(同组后续)</td><td>2025-09</td><td>已知位姿<br>多视角</td><td><b>体素对齐</b>预测<br>(非像素对齐)</td><td>RGB</td><td>RE10K / DL3DV</td><td>—</td><td>—</td><td>—</td><td>多视角一致性<br>+ 几何精度</td><td>✅</td></tr>
+<tr><td><a href="3D-20260603-ZipSplat.html" style="color:var(--accent)">ZipSplat</a></td><td>2026-06</td><td>已知位姿<br>多视角(至 64)</td><td><b>场景 token</b><br>(spherical k-means<br>合并 geometry token)</td><td>RGB + cone loss<br>+ GeoCE</td><td>DL3DV</td><td>—</td><td>—</td><td>—</td><td>DL3DV 64v <b>28.99 dB</b><br>664K 高斯<br>(r 可调)</td><td>✅</td></tr>
+<tr><td><a href="3D-20261018-FineSplat.html" style="color:var(--accent)">FineSplat</a></td><td>2026-10</td><td>已知位姿<br>少视角(6)</td><td>4×4 细 patch<br>+ 4 高斯/token<br>+ 三维空间分组</td><td><b>零深度监督</b><br>(仅 RGB)</td><td>DL3DV</td><td>—</td><td>—</td><td>—</td><td>DL3DV 6v <b>27.325</b><br>75K 高斯<br>(4× 更少)</td><td>✅</td></tr>
+<tr><td><a href="3D-20260713-AsySplat.html" style="color:var(--accent)">AsySplat</a></td><td>2026-07</td><td>已知位姿<br>32 视角 960P</td><td><b>非对称双流</b><br>几何粗 token 跨帧<br>外观细 token 帧内</td><td>RGB</td><td>DL3DV</td><td>—</td><td>—</td><td>—</td><td>DL3DV 24.00<br>98M / 16.2 TFLOPs<br>4M 高斯</td><td>❌</td></tr>
+<tr><td><a href="3D-20261014-InfiniSplat-v2.html" style="color:var(--accent)">InfiniSplat v2</a></td><td>2026-10</td><td>已知位姿<br>多视角</td><td>冻结 DA3 几何<br>+ 可学属性</td><td>RGB + 大角度监督</td><td>多数据集</td><td>—</td><td>—</td><td>—</td><td>六数据集 LPIPS<br>较 ReSplat <b>−25.8%</b></td><td>✅</td></tr>
+<tr><td><a href="3D-20261112-SplatAnything.html" style="color:var(--accent)">SplatAnything</a></td><td>2026-11</td><td>已知位姿<br>4–64 视角</td><td>WorldMirror 2.0 几何<br>+ voxel merging</td><td>RGB</td><td>7 数据集</td><td>—</td><td>411 ms @N=4</td><td>—</td><td>7 数据集 13/14 列<br>进 top-2</td><td>✅</td></tr>
+</tbody>
+</table>
+<p style="font-size:13px;color:var(--text-dim)">缺失值写 <code>—</code>(论文未报或非同类对比)。耗时/显存口径已标注:ZPressor / DepthSplat 的 36v 行是 480P,12v 行是 256×448,不可跨行相加。</p>
+
+<h3>12.2 对比结论:它为什么强、为什么弱</h3>
+<div class="grid-2">
+<div class="card">
+<h4>强在哪里(机制原因)</h4>
+<ol>
+<li><b>把「线性增长」变成「常数」</b>:高斯数、显存、耗时三项都从 $O(K)$ 变成 $O(N)$(N=6 固定)。这不是渐近复杂度的改善,而是<b>对 K 的完全脱钩</b>——36 视角 3.59 GB 与 8 视角 3.53 GB 几乎相同。</li>
+<li><b>改的是「输入侧」,不是「输出侧」</b>:FreeSplat / GGN 合并已生成的高斯,省的是渲染开销;ZPressor 让 support 视角<b>根本不产生高斯</b>,省的是整条下游(cost volume、epipolar 采样、跨视角 transformer 全都只在 6 个视角上跑)。</li>
+<li><b>架构无关性是真的</b>:三个 baseline 的接入点都在「图像特征已抽出、跨视角推理未开始」这个共性位置,且 <code>center_filter</code> 把配套的 images/内外参/near/far 一并筛过去,所以<b>下游代码一行不改</b>。这是它比「换 backbone」类方法更容易落地的原因。</li>
+<li><b>对照实验做得干净</b>:与置信度剪枝(§11.4)同高斯预算对比且全部重训,与「fuse anchors」(§11.2)做信息量对照,与四种锚点策略(§11.3)对比——这三组设计都很扎实。</li>
+</ol>
+</div>
+<div class="card">
+<h4>弱在哪里(机制原因)</h4>
+<ol>
+<li><b>绝对质量不如后来者</b>:DL3DV 36v 23.88,同期 <a href="3D-20260603-ZipSplat.html" style="color:var(--accent)">ZipSplat</a> 64v 达 28.99(不同协议,但差 5 dB 以上)。ZPressor 是<b>补丁</b>而非新框架,它最好的结果是「恢复到基线 12 视角的水平」(24.30),<b>并没有超越</b>。</li>
+<li><b>容量天花板硬</b>:压缩比恒为 $K/6$,锚点数 N 是硬编码的。要在 36 视角下保留更多信息,只能加大 N,而 N 加大就失去了压缩意义。这是 IB 硬约束的固有代价。</li>
+<li><b>8 视角下净负</b>:RE10K 8 视角时 LPIPS / SSIM 反而变差(§10.2)。视角数少于约 10 时,ZPressor 不如不加。</li>
+<li><b>IB 叙事与实现脱节</b>(§9.4 第 2、3 条):IB 损失只在一个 baseline 存在,且约束对象不是 $\mathcal{Z}$;架构贡献 90% 增益。</li>
+<li><b>依赖已知位姿</b>:FPS 在相机中心上做。pose-free 变体差 1.07 dB,是可用的降级但不是等价替代。</li>
+</ol>
+</div>
+</div>
+
+<h3>12.3 演进定位表</h3>
+<table>
+<thead><tr><th>范式</th><th>代表方法</th><th>核心先验 / 机制</th><th>局限</th></tr></thead>
+<tbody>
+<tr><td>逐场景优化 3DGS</td><td>3DGS、2DGS、GOF</td><td>逐场景梯度优化,密度控制启发式</td><td>分钟级优化,无法规模化</td></tr>
+<tr><td>像素对齐前馈 3DGS</td><td>pixelSplat、MVSplat、DepthSplat</td><td>encoder 一次前向 + 像素对齐高斯</td><td><b>高斯数 ∝ 视角数</b>,稠密视角退化/OOM</td></tr>
+<tr class="best"><td><b>视角维压缩(补丁式)</b></td><td><b>ZPressor</b></td><td><b>IB 视角:锚点 + cross-attn 把 support 压进锚点</b></td><td><b>容量天花板 = N;不提升基线上限</b></td></tr>
+<tr><td>高斯合并式减量</td><td>FreeSplat、GGN、StreamGS</td><td>跨视角投影检查后合并高斯</td><td>后处理、启发式、无理论框架</td></tr>
+<tr><td>体素/场景 token 对齐</td><td>VolSplat、<a href="3D-20260603-ZipSplat.html" style="color:var(--accent)">ZipSplat</a></td><td>解耦像素与高斯:token 空间预测</td><td>需重训整个框架,非即插即用</td></tr>
+<tr><td>细 patch + 空间分组</td><td><a href="3D-20261018-FineSplat.html" style="color:var(--accent)">FineSplat</a></td><td>4×4 子块绑点 + 三维邻域注意力</td><td>面向少视角,稠密视角未验证</td></tr>
+<tr><td>非对称计算分配</td><td><a href="3D-20260713-AsySplat.html" style="color:var(--accent)">AsySplat</a></td><td>几何粗 token 跨帧 / 外观细 token 帧内</td><td>需专门架构,未开源</td></tr>
+<tr><td>几何基座 + 冻结</td><td><a href="3D-20261014-InfiniSplat-v2.html" style="color:var(--accent)">InfiniSplat v2</a>、<a href="3D-20261112-SplatAnything.html" style="color:var(--accent)">SplatAnything</a></td><td>冻结 DA3 / WorldMirror 几何,只学属性</td><td>依赖强几何基座</td></tr>
+<tr><td>token 空间补全</td><td><a href="3D-20261006-DensiTok.html" style="color:var(--accent)">DensiTok</a></td><td>「缺的不是像素而是 token」,flow matching 补 token</td><td>只做插值不外推</td></tr>
+</tbody>
+</table>
+<div class="callout key">
+<b>演进定位</b>:ZPressor 处在<b>「像素对齐前馈 3DGS 的补丁层」</b>——它没有取代 pixel-aligned 范式,而是给这个范式装了一个视角维的容量控制器。这个定位决定了它的历史价值:<b>它第一次系统性地论证了「稠密视角反而变差」是架构容量问题而非工程问题</b>,并给出了最小代价的解法。后续工作(VolSplat、ZipSplat、FineSplat)走的是<b>更彻底的路线</b>——直接解耦像素与高斯,让高斯数不再由视角数决定。<br>
+<b>本笔记的判断</b>:ZPressor 作为<b>过渡性技术</b>价值很高(它把问题定义清楚了),作为<b>最终方案</b>不够(容量天花板 = N 固定)。但它有两个特性仍然不可替代:① <b>架构无关即插即用</b>(适合已有 pipeline 的快速改造);② <b>对已有 checkpoint 的兼容</b>(只需微调而非从头训练)。在 <a href="3D-20261015-前馈式高斯重建2026下半年调研.html" style="color:var(--accent)">前馈式高斯重建 2026 下半年调研</a> 的三条主线里,它属于「去像素耦合」的前驱工作。
+</div>
+
+<h3>12.4 与库内兄弟笔记的具体差异</h3>
+<ul>
+<li><b>与 <a href="3D-20260603-ZipSplat.html" style="color:var(--accent)">ZipSplat</a> 的差异</b>:两者都做「压缩」,但 ZipSplat 压的是 <b>patch → scene token</b>(空间维,用 spherical k-means 合并 geometry token,压缩比 $r$ <b>推理时可调</b>),ZPressor 压的是<b>视角 → 锚点</b>(视角维,压缩比 $K/N$ <b>训练时固定</b>)。ZipSplat 的可调压缩比是明显更灵活的设计;ZPressor 的即插即用性则更好。</li>
+<li><b>与 <a href="3D-20261018-FineSplat.html" style="color:var(--accent)">FineSplat</a> 的差异</b>:FineSplat 用 4×4 细 patch + 4 高斯/token 把高斯数<b>降到 1/4</b> 同时<b>提升</b>质量(27.325 vs MVP 24.314);ZPressor 减高斯的目的是<b>止损</b>(避免退化),质量上限受限于基线。两者动机相反:FineSplat 是「更少高斯更高质量」,ZPressor 是「稠密视角别崩」。</li>
+<li><b>与 <a href="3D-20260713-AsySplat.html" style="color:var(--accent)">AsySplat</a> 的差异</b>:两者都直面「32 视角算力爆炸」,AsySplat 走<b>计算重新分配</b>(几何粗 token 跨帧拿走 90% 参数,外观细 token 帧内),ZPressor 走<b>容量压缩</b>。AsySplat 保留了全部视角的细粒度外观信息,ZPressor 直接把视角数砍到 6——前者更精细,后者更省。</li>
+<li><b>与 <a href="3D-20241129-DeSplat.html" style="color:var(--accent)">DeSplat</a> 的差异</b>:DeSplat 拆的是<b>场景内容</b>(全局静态 + 逐视角干扰两套高斯),ZPressor 拆的是<b>视角集合</b>(锚点 + support)。DeSplat 解决遮挡物,ZPressor 解决冗余——正交问题,可组合。</li>
+<li><b>与 <a href="3D-20261014-InfiniSplat-v2.html" style="color:var(--accent)">InfiniSplat v2</a> 的差异</b>:InfiniSplat v2 冻结几何分支防止「位置补偿属性」的旁路,ZPressor 压缩输入防止「冗余 token 过载」。前者治<b>属性学习退化</b>,后者治<b>输入容量过载</b>——两条独立的退化机制。</li>
+</ul>
+</section>
+
+<section class="section" id="s13">
+<h2><span class="num">13</span>🎯 应用场景与落地适配性</h2>
+
+<h3>13.1 对 vggt_human / 数字人 pipeline 的适配性</h3>
+<table>
+<thead><tr><th>维度</th><th>评估</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td>能否进我们的 pipeline</td><td>⚠️ <b>部分可用,需改造</b></td><td>ZPressor 是<b>前馈 3DGS 专用</b>的(依赖 encoder 输出的像素对齐特征 + <code>center_filter</code> 筛视角)。我们的 COLMAP → 3DGS → HYPIR → SAM3 链路里,COLMAP 阶段是传统 SfM、3DGS 是逐场景优化——<b>都不是前馈式</b>,ZPressor 无处可插。</td></tr>
+<tr><td>对 8 阶段人脸 pipeline</td><td>❌ <b>不适用</b></td><td>3DMM 对齐、ExpTracker landmarks、SAM3 mask 这些环节与「多视角特征压缩」无关。ZPressor 压缩的是<b>图像 encoder 特征</b>,不是几何或语义。</td></tr>
+<tr><td>如果我们引入前馈重建</td><td>✅ <b>高价值</b></td><td>若后续用 DepthSplat / MVSplat / <a href="3D-20251011-Gesplat.html" style="color:var(--accent)">Gesplat</a> 这类前馈模型做多视角人体初始化,ZPressor 可以直接装上:12 视角以上时防止退化与 OOM。</td></tr>
+<tr><td>显存收益(单卡 3090 24GB)</td><td>✅ <b>显著</b></td><td>36 视角 480P 峰值 3.59 GB vs 基线 17.84 GB。3090 的 24GB 跑基线 36 视角 480P 已很紧,<b>加上 ZPressor 后 24GB 完全宽裕</b>。这是对我们最直接的收益。</td></tr>
+<tr><td>多视角人体场景</td><td>⚠️ <b>需验证</b></td><td>ZPressor 在<b>静态场景 + 视频帧序列</b>上验证(DL3DV/RE10K 都是静态场景的视频)。我们的多视角人体是<b>同步采集的相机阵列</b>——相机分布更均匀、视角更分散,与视频的「相邻帧高度冗余」模式不同。<b>FPS 在均匀相机阵列上的行为可能与论文场景不同</b>。<span class="uncertain">⚠️【待核实】</span>均匀环形阵列下 6 个锚点是否足以覆盖 36 个视角的环,论文无此实验。</td></tr>
+<tr><td>是否依赖 GT depth</td><td>✅ <b>不依赖</b></td><td>ZPressor 本身只用 RGB + 位姿。DepthSplat 的单目深度是基线自带的(用 DINOv2/DA2 权重推理),不需要 GT。</td></tr>
+<tr><td>是否依赖 GT 位姿</td><td>❌ <b>依赖</b></td><td>FPS 在相机中心上做。我们有 COLMAP 位姿,满足此条件。pose-free 变体(22.81 vs 23.88)可作降级。</td></tr>
+<tr><td>与 head/body/scene 拆分</td><td>❌ <b>无关</b></td><td>ZPressor 压的是<b>视角维</b>,不区分前景/背景。我们的 3DGS 拆分是<b>语义/空间维</b>的,两者正交。</td></tr>
+</tbody>
+</table>
+
+<h3>13.2 硬件门槛与数据成本</h3>
+<div class="grid-2">
+<div class="card">
+<h4>硬件</h4>
+<ul>
+<li><b>推理</b>:36 视角 480P 峰值 3.59 GB,12 视角 256×448 峰值 3.80 GB。<b>单卡 3090(24GB)完全够用</b>。</li>
+<li><b>训练</b>:论文用 A800(80GB),batch_size=1,约两天。<b>3090 训练需降分辨率或视角数</b>——12 context 视角 × 256×448 在 24GB 上能否跑通需实测。<span class="uncertain">⚠️【待核实】</span></li>
+<li><b>依赖</b>:xformers 0.0.28.post3 + torch 2.5.1 + cu118,WSL2 下装 cu118 轮子有成熟经验。</li>
+</ul>
+</div>
+<div class="card">
+<h4>数据成本</h4>
+<ul>
+<li><b>训练数据</b>:RE10K(67,477 场景)+ DL3DV(9,896 场景),均为公开数据集。</li>
+<li><b>预处理</b>:DL3DV 需跑作者改过的脚本(3 步),RE10K/ACID 官方链接常失效,用 HF 版本。</li>
+<li><b>权重</b>:6 个 HF 权重(<code>lhmd/ZPressor</code>),覆盖 3 baseline × {基线, +Zp}。</li>
+<li><b>我们的数据</b>:多视角人体数据集有 COLMAP 位姿,可直接套用已训练权重做<b>零样本推理</b>(但域差异大,人体场景 vs 室内/户外静态场景,质量需实测)。</li>
+</ul>
+</div>
+</div>
+
+<h3>13.3 落地建议(按优先级)</h3>
+<ol>
+<li><b>[高] 直接拿官方权重做零样本推理验证</b>:用 <code>depthsplat-dl3dv-zpressor-n50-256x448.ckpt</code> 在我们已有的多视角人体数据上跑 12/16/24/36 视角,对比是否复现「稠密视角不退化」。这是成本最低的信息增益——<b>一次推理就能判断这个方向值不值得投入</b>。需要先按 <code>depthsplat/README.md</code> 装环境 + 下 DA2/GMFlow 权重。</li>
+<li><b>[高] 若引入前馈重建,优先考虑 ZPressor 而非重训新框架</b>:它是<b>唯一即插即用</b>的方案,已有三个成熟 baseline 的 fork + 权重,改造代价最小。</li>
+<li><b>[中] 验证均匀相机阵列下的 FPS 行为</b>:我们的相机是环形/面阵均匀分布,与论文的视频帧序列模式不同。可先写一个脚本,对我们自己的位姿跑一遍 <code>farthest_point_sample</code>,可视化 6 个锚点在阵列中的分布是否合理。</li>
+<li><b>[中] 评估 <code>num_zpressor_layers=1</code> 的性价比</b>:§11.1 显示 6 层→1 层只掉 0.12 dB 却省 31% 耗时。若我们显存紧张,这是免费的优化。</li>
+<li><b>[低] 不要在 <10 视角的场景用 ZPressor</b>:§10.2 已证明 8 视角时 LPIPS/SSIM 反而变差。我们的多视角人体若是 12–16 视角,收益处在「+0.97 ~ +2.18 dB」的区间,值得用;若是 8 视角以下,<b>不要加</b>。</li>
+</ol>
+</section>
+
+<section class="section" id="s14">
+<h2><span class="num">14</span>可改进方向分析</h2>
+
+<div class="card" style="border-left:4px solid var(--red);margin-bottom:16px">
+<h4>[高优先级] 方法层面:锚点数 N 是硬编码的,压缩比无法按场景自适应</h4>
+<p><b>问题</b>:论文把压缩项实现为「把 N 设成训练可接受的值」,$N=6$(pixelSplat 4)在整个训练与评测中固定。这意味着<b>压缩比恒为 $K/6$</b>:8 视角时只压 1.33×(几乎没压,还白付 1.49M 参数与注意力开销,§10.2 显示此时 LPIPS/SSIM 反而变差),36 视角时压 6×(可能压掉真信息)。</p>
+<p><b>代码佐证</b>:<code>depthsplat/config/model/encoder/depthsplat.yaml:55-57</code> 已有 <code>min_cluster_num</code> / <code>max_cluster_num</code> / <code>cluster_group</code> 三个参数,<code>encoder_depthsplat.py:212-218</code> 也实现了随机采样逻辑:</p>
+<pre><code>if self.cfg.min_cluster_num != 0 and self.cfg.max_cluster_num != 0:
+    self.cfg.cluster_num = random.randint(self.cfg.min_cluster_num, self.cfg.max_cluster_num)
+if self.cfg.cluster_group != []:
+    self.cfg.cluster_num = random.choice(self.cfg.cluster_group)</code></pre>
+<p><b>但默认配置全部为 0 / 空列表,即这条路径从未被启用</b>。作者写了随机化训练的能力却没有用它做实验——这是最可惜的一处「半成品」。</p>
+<p><b>改进建议</b>:启用 <code>cluster_group: [4, 6, 8]</code> 做随机锚点数训练,推理时按场景信息量自适应选 N(论文 §11.6 的 CG50/CG100 已经给出了「信息量 → 瓶颈宽度」的正确方向,只是没做成自适应)。这能同时解决 8 视角的负收益和 36 视角的信息丢失。</p>
+</div>
+
+<div class="card" style="border-left:4px solid var(--red);margin-bottom:16px">
+<h4>[高优先级] 数据与评估:「100 视角」宣称无实验;稠密视角是「加密采样」而非「扩大覆盖」</h4>
+<p><b>问题 1</b>:摘要宣称支持 >100 视角,但全文、附录、仓库索引、测试脚本最大都是 36(§10.6)。Fig. 5 的 36 视角显存 3.59 GB 支持「显存够」的外推,但<b>质量未验证</b>。</p>
+<p><b>问题 2</b>:本笔记分析评测索引发现,DL3DV 的 12 视角与 36 视角<b>帧跨度中位数都是 49</b>(§9.6)——36 视角是在同一时间窗内<b>加密采样</b>,<b>没有新增场景覆盖</b>。这正是 ZPressor 能靠去冗余大幅获益的场景。但若换成「拉长基线 + 增加覆盖」的稠密设置,压缩掉的信息可能是真信息,收益会缩水。<b>论文没有做这种对照</b>。</p>
+<p><b>代码佐证</b>:<code>depthsplat/assets/dl3dv_evaluation/dl3dv_ctx_{12,36}v_tgt_8v_n50.json</code> 的 context 帧跨度统计:12v 中位 49 / 36v 中位 49。</p>
+<p><b>改进建议</b>:① 补 48/64/100 视角的实测(至少报显存与耗时,质量可只报几个场景);② 补一组「固定 36 视角但拉长帧跨度」的对照,把「冗余密度」与「场景覆盖」两个变量分离。这两个实验都能用现有代码跑,只是要生成新的评测索引(<code>generate_evaluation_index</code> 脚本已提供)。</p>
+</div>
+
+<div class="card" style="border-left:4px solid var(--orange);margin-bottom:16px">
+<h4>[中优先级] 方法层面:IB 损失约束错了对象,且只在一个 baseline 存在</h4>
+<p><b>问题</b>:§9.4 第 2、3 条——<code>latent_z</code> 取自 <code>feature_upsampler</code> 的输出(CNN + mv-transformer + 单目 DINO 三路融合特征),<b>不是 ZPressor 的输出 $\mathcal{Z}$</b>;且 <code>loss_ib.py</code> 只在 depthsplat 存在。</p>
+<p><b>代码佐证</b>:<code>encoder_depthsplat.py:314-317</code>(features 来源)与 <code>:481</code>(<code>ret["latent_z"] = rearrange(features, ...)</code>);mvsplat/pixelsplat 全量 grep 无 <code>latent_z</code> / <code>LossIB</code>。</p>
+<p><b>改进建议</b>:把 <code>latent_z</code> 改为 ZPressor 的真实输出 <code>clustered_features</code>(<code>mv_unimatch.py:340</code>),这样 IB 损失才真正在正则压缩隐状态;并给 mvsplat/pixelsplat 也接上 IB 损失,验证「三个 baseline 都能从 IB 获益」。<b>这是一个改动很小但能验证论文核心叙事的实验</b>——如果改完后 Table D 的 β 收益消失,说明当前实现才是对的;如果收益变大,说明论文的 IB 叙事成立。</p>
+</div>
+
+<div class="card" style="border-left:4px solid var(--orange);margin-bottom:16px">
+<h4>[中优先级] 方法层面:support 融合的真实增益只有 0.07 dB,且消融没在 36 视角下做</h4>
+<p><b>问题</b>:§11.2 的三档对照显示,12 视角下「引入 support 视角的新信息」只值 <b>0.07 dB</b>(24.23 → 24.30),而「注意力机制本身的容量」值 0.43 dB。也就是说 12 视角时 ZPressor 的收益主要来自「多加了一个注意力模块」。<b>而 36 视角(压缩比 6×)才是这组消融真正应该做的设置</b>,论文却只在 12 视角(2×)下做。</p>
+<p><b>代码佐证</b>:论文 Table 3 与 §4.2 的融合分析表都标注「using 12 input views」。</p>
+<p><b>改进建议</b>:在 36 视角下重做 default / fuse anchors / w/o fusion 三档。若 36 视角下 support 信息的增益显著放大,论文的「effective fusion」叙事才站得住;若仍只有 0.1 dB 级,则应重新表述为「压缩 = 挑选 + 轻量增强」。</p>
+</div>
+
+<div class="card" style="border-left:4px solid var(--orange);margin-bottom:16px">
+<h4>[中优先级] 工程实用性:6 层堆叠性价比差,单层足够</h4>
+<p><b>问题</b>:§11.1 显示 6 层 → 1 层,PSNR 只掉 0.12 dB,耗时却 +31%(0.140 → 0.184 s)。<b>85% 的增益来自单层</b>,后 5 层只贡献 0.12 dB。论文完全没有讨论这个性价比权衡。</p>
+<p><b>代码佐证</b>:<code>depthsplat/config/model/encoder/depthsplat.yaml:58</code> <code>num_zpressor_layers: 6</code>,<code>train.sh</code> 未覆盖(吃默认),<code>test.py:32</code> 显式设 6。</p>
+<p><b>改进建议</b>:对延迟敏感场景直接用 <code>num_zpressor_layers=1</code>;或做 2/3/6 层的完整扫描给出「dB-per-millisecond」曲线。顺带说明:self-attention(−0.45 dB)几乎不花时间,比堆叠 cross-attn 划算得多——<b>资源应该优先给 self-attention 而不是层数</b>。</p>
+</div>
+
+<div class="card" style="border-left:4px solid var(--accent);margin-bottom:16px">
+<h4>[中优先级] 方法层面:FPS 在相机中心空间做,假设「距离远 ⇒ 互补」有失效场景</h4>
+<p><b>问题</b>:§4.1 已分析——纯旋转视频(相机中心不动,FPS 退化成随机选帧)与长焦拍摄(移动小但覆盖变化大)都会让这个假设失效。论文附录 A.2 的 overlap-based 策略正是为此设计,但<b>它既没进代码,实测还比 FPS 差 2.39 dB</b>(§11.3),且作者没解释原因。</p>
+<p><b>代码佐证</b>:<code>zpressor.py:48-87</code> 只用 <code>extrinsics[:, :, :3, -1]</code>(相机中心);grep <code>overlap</code> 于 <code>zpressor/</code> 无结果。</p>
+<p><b>改进建议</b>:① 补一个「视锥重叠 + 位置距离」的混合度量,或直接在<b>特征空间</b>做最远点采样(用 <code>features_cnn_pos</code> 的全局池化向量算距离),这样天然不依赖位姿,可能同时解决 pose-free 与旋转失效两个问题;② 解释 overlap-based 为何最差——如果能说清「视锥重叠 ≠ 几何互补」,反而是个有价值的负面结论。</p>
+</div>
+
+<div class="card" style="border-left:4px solid var(--accent);margin-bottom:16px">
+<h4>[低优先级] 工程实用性:overlap-based 与 fuse-anchors 两个消融无法复现</h4>
+<p><b>问题</b>:§9.4 第 6、7 条——附录 A.2 的 overlap-based 策略、§4.2 的 fuse anchors 对照,代码里都没有对应实现。</p>
+<p><b>代码佐证</b>:grep <code>overlap</code> / <code>fuse_anchor</code> 于全仓库无结果;<code>zpressor.py:246</code> 的 <code>x_original = x[i].clone()</code> 是死代码(很可能是 fuse-anchors 实验遗留)。</p>
+<p><b>改进建议</b>:补上这两个开关(各约 20 行),让 Table B 的 overlap 行与 §4.2 的对照可复现。<code>x_original</code> 的存在暗示作者原本就有相关实验代码,只是清理时删掉了。</p>
+</div>
+
+<div class="card" style="border-left:4px solid var(--accent);margin-bottom:16px">
+<h4>[低优先级] 方法层面:双 y 轴柱状图误导,瓶颈分析的效应量在噪声范围内</h4>
+<p><b>问题</b>:§11.6——bottleneck.svg 用双 y 轴(CG50 跨度 0.14 dB / CG100 跨度 0.80 dB),视觉上把 2.06 dB 的绝对差抹平成「两组差不多高」;而论文据此论证的关键效应量是 <b>CG50 从 7→9 锚点只掉 0.050 dB</b>,这在评测噪声范围内(同表 DepthSplat 12 视角 SSIM 在 Table 1 是 0.807、Table 3 是 0.808,自身就有 ±0.001 抖动)。</p>
+<p><b>改进建议</b>:改成单轴或明确标注双轴 + 数值标签;补充多次训练/多随机种子的方差,证明 0.05 dB 的差异不是噪声。这是<b>图表设计</b>与<b>统计严谨性</b>两个层面的问题,都很容易修。</p>
+</div>
+
+<h3>14.1 优先级总览</h3>
+<table>
+<thead><tr><th>优先级</th><th>改进点</th><th>维度</th><th>改动代价</th><th>预期收益</th></tr></thead>
+<tbody>
+<tr class="fail"><td><b>[高]</b></td><td>锚点数 N 自适应(启用已有的 <code>cluster_group</code> 随机训练)</td><td>方法</td><td><b>极小</b>(配置已存在)</td><td>解决 8 视角负收益 + 36 视角信息丢失</td></tr>
+<tr class="fail"><td><b>[高]</b></td><td>补 &gt;36 视角实测 + 「加密采样 vs 扩大覆盖」对照</td><td>数据/评估</td><td>小(生成新索引即可)</td><td>验证摘要宣称 + 厘清收益来源</td></tr>
+<tr><td>[中]</td><td>IB 损失改为约束 ZPressor 真实输出,并接入另两个 baseline</td><td>方法</td><td>小(改 3 处代码)</td><td><b>验证或证伪论文核心叙事</b></td></tr>
+<tr><td>[中]</td><td>36 视角下重做 fusion 三档消融</td><td>方法</td><td>小(改评测视角数)</td><td>验证 support 融合的真实价值</td></tr>
+<tr><td>[中]</td><td>层数扫描,给 dB-per-ms 曲线</td><td>工程</td><td>极小</td><td>延迟敏感场景直接省 31% 耗时</td></tr>
+<tr><td>[中]</td><td>特征空间 FPS / 混合覆盖度量</td><td>方法</td><td>中</td><td>解决旋转失效 + pose-free 依赖</td></tr>
+<tr><td>[低]</td><td>补 overlap-based 与 fuse-anchors 实现</td><td>工程</td><td>小(各约 20 行)</td><td>让两个消融可复现</td></tr>
+<tr><td>[低]</td><td>瓶颈图改单轴 + 补方差</td><td>评估</td><td>极小</td><td>统计严谨性</td></tr>
+</tbody>
+</table>
+
+<h3>14.2 个人认为最关键的三点</h3>
+<div class="callout key">
+<b>1. 锚点数自适应是最高性价比的改进,而代码已经准备好了。</b><code>min_cluster_num</code> / <code>max_cluster_num</code> / <code>cluster_group</code> 三个参数和对应的随机化逻辑都在 <code>encoder_depthsplat.py:212-218</code>,但默认配置全是 0/空列表——<b>作者写了能力却没做实验</b>。启用 <code>cluster_group: [4,6,8]</code> 就能同时解决论文自己在 §10.2 暴露的「8 视角净负」问题。这是我认为最值得做的第一步。<br><br>
+<b>2. IB 损失约束错了对象,这个发现比论文的任何数字都重要。</b>论文的整个叙事建在「IB 原则 → 压缩隐状态」上,但 <code>latent_z</code> 实际是 <code>feature_upsampler</code> 的三路融合特征输出,<b>不是 ZPressor 的 $\mathcal{Z}$</b>;而且这个损失只在三个 baseline 中的一个存在。Table D 自己承认架构贡献 90% 的增益。所以<b>「IB 是 principled framework」这个定位需要修正为「IB 是好的设计灵感与叙事框架」</b>。这个改动只需 3 行代码就能验证——如果改成约束真实 $\mathcal{Z}$ 后 β 的收益变大,论文叙事成立;如果收益消失,当前实现才是对的。<b>这是一个能证伪论文核心卖点的实验,做出来很有价值。</b><br><br>
+<b>3. 论文最有价值的部分不是 IB,而是「稠密视角退化是架构容量问题」这个诊断。</b>Fig. 1 与 Table 1 的失败曲线(12→36 视角掉 4.09 dB,且单调无拐点)是本领域少见的清晰问题定义。后续 <a href="3D-20260603-ZipSplat.html" style="color:var(--accent)">ZipSplat</a>(场景 token)、<a href="3D-20261018-FineSplat.html" style="color:var(--accent)">FineSplat</a>(细 patch + 空间分组)、<a href="3D-20260713-AsySplat.html" style="color:var(--accent)">AsySplat</a>(非对称分配)都在解同一个问题,但只有 ZPressor 把「为什么」讲清楚了。<b>读这篇论文的正确姿势是:学它的问题诊断与对照实验设计(§11.2 / §11.4 那两组对照尤其漂亮),而不是照搬它的 IB 损失。</b>
+</div>
+</section>
+
+<section class="section" id="s15">
+<h2><span class="num">15</span>总结与演进定位</h2>
+
+<h3>15.1 这篇论文做对了什么</h3>
+<ol>
+<li><b>把一个被误诊的问题重新诊断</b>。稠密视角退化此前多被当作工程问题(显存不够、注意力太慢),本文用 Table 1 的单调退化曲线 + 「联合熵 &lt; 熵之和」的信息论论证,指明根因是<b>网络容量有限导致的 representation overload</b>,并明确指出工程优化救不了质量。</li>
+<li><b>把「压缩」放在正确的位置</b>:沿<b>视角维</b>、在<b>特征空间</b>、在<b>预测之前</b>。这个选择同时解释了为什么它架构无关(不碰 backbone)、为什么省的是整条下游(不只是渲染)、为什么参数代价小(1.49M)。</li>
+<li><b>三组对照实验设计扎实</b>:① <code>w/o fusion</code> / <code>fuse anchors</code> / <code>default</code> 把「机制容量」与「新信息」分离;② 与置信度剪枝<b>同高斯预算、全部重训</b>对比;③ 四种锚点策略横向对比。这三组都很有说服力,尤其是 ②。</li>
+<li><b>诚实地报告了 β=0 的结果</b>(Table D),自己承认架构贡献 90% 增益。这是论文里最值得尊重的一处。</li>
+<li><b>开源完整</b>:独立 pip 包 + 三个 baseline fork + 6 个权重 + MIT 协议 + 预处理数据 HF 备份,工程可用性很高。</li>
+</ol>
+
+<h3>15.2 这篇论文的边界</h3>
+<ol>
+<li><b>IB 叙事与实现脱节</b>(§9.4 第 2、3 条):IB 损失只在一个 baseline 存在,且约束对象不是 ZPressor 输出;架构贡献 90% 增益。IB 是好的<b>设计灵感</b>,不是被验证的<b>技术组件</b>。</li>
+<li><b>它不提升基线上限,只止损</b>。最好的结果是 36 视角恢复到基线 12 视角水平(24.30 vs 23.32),<b>并未超越</b>。同期 <a href="3D-20260603-ZipSplat.html" style="color:var(--accent)">ZipSplat</a> 64v 达 28.99 dB。</li>
+<li><b>容量天花板 = N 硬编码</b>(§14 第一条),而自适应的代码已经存在却未启用。</li>
+<li><b>8 视角净负</b>(§10.2),论文正文「consistently improves across all settings and metrics」与表格不符。</li>
+<li><b>「100 视角」无实验支撑</b>(§10.6);<b>稠密视角是加密采样而非扩大覆盖</b>(§9.6),收益来源未被分离。</li>
+
+<div class="figure">
+  <img src="images/2505.23734/limit.png" alt="局限性:极稠密输入视角下的可视化结果,表现略差" loading="lazy">
+  <div class="caption"><b>图7</b>(论文 Fig. A)局限性展示。论文自述:<i>「Our ZPressor may be less effective in extremely dense view settings」</i>——极稠密输入视角下可视化结果<b>略差</b>。这与 §14 的判断一致:压缩比恒为 $K/6$,视角密度超过某个阈值后,被压掉的信息开始变成真信息。论文没有给出这个阈值是多少。</div>
+</div>
+
+<li><b>0.05 dB 级效应量支撑关键结论</b>(§11.6),瓶颈分析的统计强度不足。</li>
+</ol>
+
+<h3>15.3 演进定位</h3>
+<p>ZPressor 是<b>「像素对齐前馈 3DGS」范式的最后一个补丁,也是「后像素对齐」范式的第一个诊断</b>。</p>
+<p>它站在分水岭上:往前看,pixelSplat / MVSplat / DepthSplat 建立了「encoder 一次前向 → 像素对齐高斯」的标准范式,代价是高斯数与视角数绑定;ZPressor 用最小改动松开了这个绑定(压缩比 $K/6$),但保留了范式本身。往后看,VolSplat(体素对齐)、<a href="3D-20260603-ZipSplat.html" style="color:var(--accent)">ZipSplat</a>(场景 token,压缩比可调)、<a href="3D-20261018-FineSplat.html" style="color:var(--accent)">FineSplat</a>(细 patch + 空间分组)、<a href="3D-20260713-AsySplat.html" style="color:var(--accent)">AsySplat</a>(非对称分配)都选择<b>直接换掉「像素对齐」这个假设</b>,让高斯数从结构上不再由视角数决定。</p>
+<p>所以本笔记的判断是:<b>ZPressor 的技术方案会被后来的「token/体素对齐」路线取代,但它的问题诊断会被长期引用</b>。「稠密视角反而变差是架构容量问题,不是工程问题」——这句话配上 Table 1 那条单调退化曲线,是本文留给领域最持久的资产。</p>
+
+<div class="callout tip">
+<b>给后来者的三条实践结论</b>:<br>
+① <b>12 视角以上才考虑 ZPressor</b>,8 视角及以下不要加(§10.2 已证明净负)。<br>
+② <b><code>num_zpressor_layers=1</code> 是延迟敏感场景的最优选</b>(−0.12 dB 换 −31% 耗时),把资源留给 self-attention(−0.45 dB 且几乎免费)。<br>
+③ <b>要复用 ZPressor,别照论文的 IB 叙述写代码</b>——照源码写,它的 IB 损失约束的不是 $\mathcal{Z}$,而且 mvsplat/pixelsplat 分支里根本没有这个损失。
+</div>
+</section>
+
+<section class="section" id="s16">
+<h2><span class="num">16</span>👥 研究团队 + 🔗 资源链接</h2>
+
+<h3>16.1 作者与机构</h3>
+<table>
+<thead><tr><th>作者</th><th>机构</th><th>备注</th></tr></thead>
+<tbody>
+<tr><td>Weijie Wang</td><td>ZIP Lab, Zhejiang University</td><td>一作兼通讯(wangweijie@zju.edu.cn);<a href="https://lhmd.top" target="_blank" rel="noopener" style="color:var(--accent)">lhmd.top</a></td></tr>
+<tr><td>Donny Y. Chen</td><td>Monash University</td><td>通讯(donny.chen@outlook.sg);<b>论文脚注:本工作完成时他隶属 Monash</b>,项目页与 arXiv 均标 Monash。MVSplat 一作。</td></tr>
+<tr><td>Zeyu Zhang</td><td>Monash University</td><td>—</td></tr>
+<tr><td>Duochao Shi</td><td>ZIP Lab, Zhejiang University</td><td>—</td></tr>
+<tr><td>Akide Liu</td><td>Monash University</td><td>—</td></tr>
+<tr><td>Bohan Zhuang</td><td>ZIP Lab, Zhejiang University</td><td><a href="https://bohanzhuang.github.io" target="_blank" rel="noopener" style="color:var(--accent)">主页</a></td></tr>
+</tbody>
+</table>
+<p style="font-size:13.5px;color:var(--text-dim)"><b>团队脉络</b>:ZIP Lab(浙大)+ Monash 是 MVSplat / DepthSplat / VolSplat / ZPressor / TriSplat 同一系谱的延续。MVSplat(ECCV 2024)与 DepthSplat 的作者与本文高度重叠,所以「架构无关、即插即用」不只是卖点,也是这个团队的自然研究路径——<b>他们手里有全部三个 baseline 的官方实现</b>。这也是为什么三个 baseline 的集成 fork 质量都很高。</p>
+
+<h3>16.2 资源链接</h3>
+<div class="tag-row">
+  <a class="tag" href="https://arxiv.org/abs/2505.23734" target="_blank" rel="noopener">📄 arXiv abs 2505.23734</a>
+  <a class="tag" href="https://arxiv.org/html/2505.23734v4" target="_blank" rel="noopener">🌐 arXiv HTML v4 全文</a>
+  <a class="tag" href="https://arxiv.org/pdf/2505.23734" target="_blank" rel="noopener">📥 PDF</a>
+  <a class="tag" href="https://github.com/ziplab/ZPressor" target="_blank" rel="noopener">💻 GitHub ziplab/ZPressor</a>
+  <a class="tag" href="https://lhmd.top/zpressor" target="_blank" rel="noopener">🌐 项目主页</a>
+  <a class="tag" href="https://huggingface.co/lhmd/ZPressor" target="_blank" rel="noopener">🤗 权重(6 个)</a>
+  <a class="tag" href="https://huggingface.co/datasets/lhmd/re10k_torch" target="_blank" rel="noopener">🗂 RE10K 预处理数据</a>
+  <a class="tag" href="https://huggingface.co/datasets/lhmd/acid_torch" target="_blank" rel="noopener">🗂 ACID 预处理数据</a>
+  <a class="tag" href="https://github.com/ziplab/VolSplat" target="_blank" rel="noopener">🔗 VolSplat(同组后续)</a>
+</div>
+
+<h3>16.3 会议信息(已回 abs 页核实)</h3>
+<pre><code>@inproceedings{wang2025zpressor,
+  title     = {ZPressor: Bottleneck-Aware Compression for Scalable Feed-Forward 3DGS},
+  author    = {Wang, Weijie and Chen, Donny Y. and Zhang, Zeyu and Shi, Duochao and
+               Liu, Akide and Zhuang, Bohan},
+  booktitle = {Advances in Neural Information Processing Systems},
+  volume    = {38},
+  pages     = {113407--113436},
+  year      = {2025},
+  publisher = {Curran Associates, Inc.},
+  doi       = {10.52202/085713-3782}
+}</code></pre>
+<p style="font-size:13.5px;color:var(--text-dim)">arXiv abs 页 comments 字段原文:<code>NeurIPS 2025, Project Page: https://lhmd.top/zpressor, Code: https://github.com/ziplab/ZPressor</code>。<b>版本历史</b>:v1 2025-05-29 / v2 2025-05-30 / v3 2025-11-05 / <b>v4 2025-11-17</b>(本笔记依据)。</p>
+
+<h3>16.4 库内交叉引用</h3>
+<div class="grid-2">
+<div class="card">
+<h4>同范式(前馈 3DGS)</h4>
+<ul>
+<li><a href="3D-20231110-前馈3D重建模型综述.html" style="color:var(--accent)">前馈 3D 重建模型综述</a> — 范式起点</li>
+<li><a href="3D-20260603-ZipSplat.html" style="color:var(--accent)">ZipSplat</a> — 场景 token 压缩,压缩比可调</li>
+<li><a href="3D-20261018-FineSplat.html" style="color:var(--accent)">FineSplat</a> — 细 patch + 空间分组,更少高斯更高质</li>
+<li><a href="3D-20260713-AsySplat.html" style="color:var(--accent)">AsySplat</a> — 非对称计算分配,32 视角 960P</li>
+<li><a href="3D-20261015-前馈式高斯重建2026下半年调研.html" style="color:var(--accent)">前馈式高斯重建 2026 下半年调研</a> — 三条主线全景</li>
+</ul>
+</div>
+<div class="card">
+<h4>相关机制</h4>
+<ul>
+<li><a href="3D-20241129-DeSplat.html" style="color:var(--accent)">DeSplat</a> — 全局静态 + 逐视角干扰两套高斯(正交问题)</li>
+<li><a href="3D-20261014-InfiniSplat-v2.html" style="color:var(--accent)">InfiniSplat v2</a> — 冻结几何分支治属性退化</li>
+<li><a href="3D-20261112-SplatAnything.html" style="color:var(--accent)">SplatAnything</a> — GSNorm 高斯间距归一化</li>
+<li><a href="3D-20261006-DensiTok.html" style="color:var(--accent)">DensiTok</a> — token 空间补全未观测视角</li>
+<li><a href="3D-20260814-三维重建质量速度Pareto全谱调研.html" style="color:var(--accent)">三维重建质量速度 Pareto 全谱调研</a> — 速度/质量定位</li>
+</ul>
+</div>
+</div>
+
+<h3>16.5 本笔记的核验记录</h3>
+<table>
+<thead><tr><th>核验项</th><th>方法</th><th>结果</th></tr></thead>
+<tbody>
+<tr><td>会议信息</td><td>回 arXiv abs 页 comments 字段</td><td>✅ NeurIPS 2025(vol.38, pp.113407–113436, doi 10.52202/085713-3782)</td></tr>
+<tr><td>开源状态</td><td>解项目页 Code 按钮 href + 实际下载仓库</td><td>✅ 真实仓库,MIT,含 318 个 .py + 77 个 .yaml + 6 个 HF 权重</td></tr>
+<tr><td>57 处论文 delta</td><td>逐格手算「ours − baseline」</td><td>⚠️ 54 处吻合,<b>3 处论文算术错误</b>(§10.3)</td></tr>
+<tr><td>Fig. 5 效率数值</td><td>SVG 路径几何 + 网格线标定反解,与 Table 3 交叉验证</td><td>✅ 比值吻合到小数点后两位(耗时 1.4130/1.4139,显存 1.7895/1.7932);基线高斯数 114.69K/视角 = 256×448/1000 精确吻合</td></tr>
+<tr><td>瓶颈图 CG50/CG100</td><td>SVG 柱体几何 + 双轴网格线反解</td><td>✅ 反解出 6 个数值(§11.6),发现双轴导致的视觉误导</td></tr>
+<tr><td>论文-实现差异</td><td>逐行核对 <code>zpressor/*.py</code> + 三个 baseline 的集成点</td><td>⚠️ <b>8 条差异</b>(§9.4),含 IB 损失只在一个 baseline、约束对象不是 $\mathcal{Z}$、FPS 首个锚点确定性</td></tr>
+<tr><td>参数量</td><td>按 <code>attention.py</code> 逐层累加</td><td>✅ 247,552/block × 6 = 1,485,312 ≈ 1.49M(论文未给)</td></tr>
+<tr><td>评测索引统计</td><td>解析 <code>assets/*_evaluation/*.json</code></td><td>✅ DL3DV 12v/36v 帧跨度中位都是 49(加密采样而非扩大覆盖)</td></tr>
+<tr><td>配图</td><td>按 <code>&lt;figure&gt;</code> 块提 img src + figcaption,下载后双向 diff</td><td>✅ 7 张全部完整(5 PNG IEND 校验通过 + 2 SVG)</td></tr>
+<tr><td>「100 视角」宣称</td><td>全文 + 附录 + 仓库索引 + 测试脚本检索</td><td>⚠️ <b>无任何 &gt;36 视角实验</b>,属外推宣称(§10.6)</td></tr>
+</tbody>
+</table>
+
+</section>
+
+<div class="footer">
+📝 阅读笔记 · 生成于 2026-12-21 · 领域:3D 重建 / 前馈 3DGS / 信息瓶颈压缩<br>
+<span style="font-size:12px">本笔记依据 arXiv:2505.23734v4(2025-11-17)全文 + <code>ziplab/ZPressor</code> 源码逐行核对撰写。所有数字均可回原文表格/图或源码 file:line 核对。</span>
+</div>
+
+</div>
+
+<script>mermaid.initialize({startOnLoad:true, theme:'default', flowchart:{curve:'basis', useMaxWidth:true}});</script>
+</body>
+</html>

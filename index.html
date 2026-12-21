@@ -257,8 +257,8 @@ tr:nth-child(even) { background: var(--code-bg); }
 <div class="container">
 <div class="filter-bar" id="filterBar">
     <input type="search" id="q" placeholder="搜索标题 / 标签 / 摘要…">
-    <div class="chips"><span class="chip active" data-k="kind" data-v="all">全部类型 </span><span class="chip" data-k="kind" data-v="note">论文笔记 100</span><span class="chip" data-k="kind" data-v="survey">调研综述 14</span><span class="chip" data-k="kind" data-v="pipeline">工程方案 4</span><span class="chip" data-k="kind" data-v="methodology">方法论 1</span></div>
-    <div class="chips"><span class="chip active" data-k="depth" data-v="all">全部深度 </span><span class="chip" data-k="depth" data-v="deep">深度 67</span><span class="chip" data-k="depth" data-v="standard">标准 40</span><span class="chip" data-k="depth" data-v="brief">速览 12</span></div>
+    <div class="chips"><span class="chip active" data-k="kind" data-v="all">全部类型 </span><span class="chip" data-k="kind" data-v="note">论文笔记 101</span><span class="chip" data-k="kind" data-v="survey">调研综述 14</span><span class="chip" data-k="kind" data-v="pipeline">工程方案 4</span><span class="chip" data-k="kind" data-v="methodology">方法论 1</span></div>
+    <div class="chips"><span class="chip active" data-k="depth" data-v="all">全部深度 </span><span class="chip" data-k="depth" data-v="deep">深度 68</span><span class="chip" data-k="depth" data-v="standard">标准 40</span><span class="chip" data-k="depth" data-v="brief">速览 12</span></div>
     <select id="topic"><option value="all">全部主题</option><option value="微动与非刚性人体重建">微动与非刚性人体重建</option><option value="人体先验与参数化模型">人体先验与参数化模型</option><option value="数字人 Pipeline 工程">数字人 Pipeline 工程</option><option value="人脸手部细节与增强">人脸手部细节与增强</option><option value="稀疏与少视角重建">稀疏与少视角重建</option><option value="前馈式大重建模型">前馈式大重建模型</option><option value="表面与几何重建">表面与几何重建</option><option value="3D 生成">3D 生成</option><option value="视频扩散先验用于 3D">视频扩散先验用于 3D</option><option value="质量速度权衡与实时">质量速度权衡与实时</option><option value="鲁棒性与干扰过滤">鲁棒性与干扰过滤</option><option value="相机控制与位姿条件">相机控制与位姿条件</option><option value="几何与时序一致性">几何与时序一致性</option><option value="视频生成模型谱系">视频生成模型谱系</option></select>
     <button type="button" class="chip chip-clear" id="clear">✕ 清除筛选</button>
     <span class="result-count" id="cnt"></span>
@@ -3350,6 +3350,39 @@ tr:nth-child(even) { background: var(--code-bg); }
             <a href="https://github.com/zhongyingji/asysplat" target="_blank">💻 GitHub</a>
         </div>
 
+        <div class="note-card" data-file="3D-20250529-ZPressor.html" data-kind="note" data-depth="deep"
+              data-topics="前馈式大重建模型|质量速度权衡与实时|相机控制与位姿条件" data-search="ZPressor:用信息瓶颈把多视角压成 6 个锚点,前馈 3DGS 在 36 视角下反超自己 4.65 dB Feed-forward 3DGS Information Bottleneck 锚点视图选择 FPS 最远点采样 Cross-Attention 融合 视角维压缩 架构无关模块 稠密视角鲁棒性 DL3DV-10K RealEstate10K 高斯预算恒定 用信息瓶颈(IB)重新诊断「稠密视角反而变差」这一长期被当成工程问题的现象:DepthSplat 在 DL3DV 从 12 视角 23.32 dB 单调掉到 36 视角 19.23 dB(−4.09 dB,无拐点),根因是网络容量有限导致 representation overload,而非显存不足。ZPressor 是架构无关的轻量模块:先用 FPS 在相机中心上选 N=6 个锚点视角,其余 support 视角按最近邻归簇,再用 6 层 [cross-attn(Q=锚点,K/V=support)+ self-attn + MLP] 把 support 信息压进锚点。DL3DV 36 视角 23.88 dB(较基线 +4.65),且 12/16/24/36 四档 PSNR 极差仅 0.05 dB;pixelSplat 原本 ≥16 视角直接 OOM,加后 36 视角可跑。效率上高斯数/显存/耗时三项全部从 O(K) 变成常数:36 视角 688K 高斯(vs 4129K,6.00×)、3.59 GB(vs 17.84 GB,4.97×)、205 ms(vs 692 ms,3.38×)。笔记含 57 处论文 delta 手算复核(发现 3 处论文算术错误)、从无文本 matplotlib SVG 路径几何反解出 Fig.5 与瓶颈图全部数值(并用 Table 3 交叉验证,比值吻合到小数点后两位)、8 条论文-实现差异(IB 损失只存在于 DepthSplat 一个 baseline、且 latent_z 实际取自 feature_upsampler 三路融合特征而非 ZPressor 输出、FPS 首个锚点论文写随机而源码是确定性取离质心最远点、overlap-based 与 fuse-anchors 消融无法复现)、以及「100 视角」属外推宣称无任何 &gt;36 视角实验的核查。">
+            <h3>116. ZPressor:用信息瓶颈把多视角压成 6 个锚点,前馈 3DGS 在 36 视角下反超自己 4.65 dB</h3>
+            <div class="meta">
+                <span>📄 arXiv: 2505.23734 (v4)</span>
+                <span>📅 2025-05-29 (v1) / v4 2025-11-17</span>
+                <span>🏢 ZIP Lab, Zhejiang University · Monash University</span>
+                <span>🏆 NeurIPS 2025 (vol.38, pp.113407–113436)</span>
+                <span>✅ 已开源(MIT · zpressor 独立 pip 包 + 3 个 baseline fork + 6 个权重)</span>
+            </div>
+            <div class="tags">
+                <span class="tag tag-kind">论文笔记</span>
+                <span class="tag tag-depth">深度</span>
+                <span class="tag">Feed-forward 3DGS</span>
+                <span class="tag">Information Bottleneck</span>
+                <span class="tag">锚点视图选择</span>
+                <span class="tag">FPS 最远点采样</span>
+                <span class="tag">Cross-Attention 融合</span>
+                <span class="tag">视角维压缩</span>
+                <span class="tag">架构无关模块</span>
+                <span class="tag">稠密视角鲁棒性</span>
+                <span class="tag">DL3DV-10K</span>
+                <span class="tag">RealEstate10K</span>
+                <span class="tag">高斯预算恒定</span>
+            </div>
+            <p>用<strong>信息瓶颈(IB)</strong>重新诊断「稠密视角反而变差」这一长期被当成工程问题的现象:DepthSplat 在 DL3DV 从 12 视角 23.32 dB 单调掉到 36 视角 <strong>19.23 dB</strong>(−4.09 dB,无拐点),根因是网络容量有限导致 representation overload,而非显存不足。ZPressor 是<strong>架构无关</strong>的轻量模块:先用 FPS 在相机中心上选 <strong>N=6 个锚点视角</strong>,其余 support 视角按最近邻归簇,再用 6 层 [cross-attn(Q=锚点,K/V=support)+ self-attn + MLP] 把 support 信息压进锚点。DL3DV 36 视角 <strong>23.88 dB(较基线 +4.65)</strong>,且 12/16/24/36 四档 PSNR 极差仅 0.05 dB;pixelSplat 原本 ≥16 视角直接 OOM,加后 36 视角可跑。<strong>效率上高斯数/显存/耗时三项全部从 O(K) 变成常数</strong>:36 视角 688K 高斯(vs 4129K,<strong>6.00×</strong>)、3.59 GB(vs 17.84 GB,<strong>4.97×</strong>)、205 ms(vs 692 ms,<strong>3.38×</strong>)。笔记含 <strong>57 处论文 delta 手算复核(发现 3 处论文算术错误)</strong>、从<strong>无文本 matplotlib SVG 路径几何反解</strong>出 Fig.5 与瓶颈图全部数值(并用 Table 3 交叉验证,比值吻合到小数点后两位)、<strong>8 条论文-实现差异</strong>(IB 损失只存在于 DepthSplat 一个 baseline、且 <code>latent_z</code> 实际取自 feature_upsampler 三路融合特征<strong>而非 ZPressor 输出</strong>、FPS 首个锚点论文写随机而源码是确定性取离质心最远点、overlap-based 与 fuse-anchors 消融<strong>无法复现</strong>)、以及「100 视角」属外推宣称<strong>无任何 >36 视角实验</strong>的核查。</p>
+            <a href="3D-20250529-ZPressor.html">📖 阅读笔记</a>
+            <a href="https://arxiv.org/abs/2505.23734" target="_blank">📄 arXiv</a>
+            <a href="https://github.com/ziplab/ZPressor" target="_blank">💻 GitHub</a>
+            <a href="https://lhmd.top/zpressor" target="_blank">🌐 项目主页</a>
+            <a href="https://huggingface.co/lhmd/ZPressor" target="_blank">🤗 权重</a>
+        </div>
+
     </div>
 
 <div class="section" data-sid="3d-compare" data-static="1">
@@ -3428,7 +3461,7 @@ tr:nth-child(even) { background: var(--code-bg); }
 
         <div class="note-card" data-file="SR-20260629-RealISR-Evolution.html" data-kind="note" data-depth="standard"
               data-topics="人脸手部细节与增强" data-search="Real-ISR 技术演进调研：从 ESRGAN 到 OSEDiff 及未来方向 Super-Resolution GAN → Diffusion → One-Step Blind SR DiT 从 ESRGAN (2018) 到 OSEDiff (2024) 及最新方法 (TEASR/SANA-SR/FRAMER/ODTSR, 2025-2026) 的完整技术演进路线。三大范式转变：GAN→Diffusion、多步→单步、U-Net→DiT。涵盖退化建模、扩散先验利用、语义感知、频率对齐等核心方向。">
-            <h3>116. Real-ISR 技术演进调研：从 ESRGAN 到 OSEDiff 及未来方向</h3>
+            <h3>117. Real-ISR 技术演进调研：从 ESRGAN 到 OSEDiff 及未来方向</h3>
             <div class="meta">
                 <span>📄 综述: ESRGAN → BSRGAN → Real-ESRGAN → StableSR → DiffBIR → SeeSR → OSEDiff → TEASR</span>
                 <span>📅 2018-2026</span>
@@ -3451,7 +3484,7 @@ tr:nth-child(even) { background: var(--code-bg); }
 
         <div class="note-card" data-file="SR-20250728-HYPIR.html" data-kind="note" data-depth="standard"
               data-topics="人脸手部细节与增强" data-search="HYPIR: Harnessing Diffusion-Yielded Score Priors for Image Restoration Image Restoration Diffusion Prior Score Distillation One-Step GAN Discriminator 利用预训练扩散模型 yielded 的 score priors 进行通用图像复原（去模糊/去噪/超分等）。一步推理即可达到多步扩散方法的质量，并引入判别器提升感知质量。支持用户控制复原强度，理论分析给出 score distillation 的误差界。覆盖三类方法定位与消融实验。">
-            <h3>117. HYPIR: Harnessing Diffusion-Yielded Score Priors for Image Restoration</h3>
+            <h3>118. HYPIR: Harnessing Diffusion-Yielded Score Priors for Image Restoration</h3>
             <div class="meta">
                 <span>📄 arXiv: 2507.20590</span>
                 <span>📅 2025-07-28</span>
@@ -3474,7 +3507,7 @@ tr:nth-child(even) { background: var(--code-bg); }
 
         <div class="note-card" data-file="SR-20240220-RetouchFormer.html" data-kind="note" data-depth="standard"
               data-topics="人脸手部细节与增强" data-search="RetouchFormer: 半监督高质量人脸修图 Transformer Face Retouching Semi-Supervised Prior-Based Selective Self-Attention Inpainting Semi-Supervised High-Quality Face Retouching Transformer with Prior-Based Selective Self-Attention。人脸修图是在保留图像内容的前提下美化人脸——去除痘印、斑点、皱纹等瑕疵并用正常皮肤填充。RetouchFormer 将其视为图像修复（inpainting）的广义「软」版本，在单一网络中联合完成瑕疵定位与内容合成，不同于先检测后修复的两阶段硬修复方案。">
-            <h3>118. RetouchFormer: 半监督高质量人脸修图 Transformer</h3>
+            <h3>119. RetouchFormer: 半监督高质量人脸修图 Transformer</h3>
             <div class="meta">
                 <span>📅 2024-02-20</span>
                 <span>🏆 AAAI 2024</span>
@@ -3500,7 +3533,7 @@ tr:nth-child(even) { background: var(--code-bg); }
 
         <div class="note-card" data-file="Meta-20260813-用AI做论文调研经验分享.html" data-kind="methodology" data-depth="deep"
               data-topics="" data-search="用 AI 做论文调研：从链接到深度分析笔记的工作流 5 步调研工作流 AGENTS.md 规范 统一高端格式 子代理协作 框图演进 知识资产 基于本知识库真实协作沉淀的方法论文档，讲清楚怎么把「读论文」从一次性消耗战变成可累积、可检索、可复用的知识资产。核心定位：AI 是知识资产的「生产线」，人是「产品经理 + 质检员」——你不必逐字读论文，但必须决定调研什么、产出什么形态、什么质量算合格。涵盖 5 步调研工作流、AGENTS.md 规范编写、子代理协作、框图演进与真实案例剖析。">
-            <h3>119. 用 AI 做论文调研：从链接到深度分析笔记的工作流</h3>
+            <h3>120. 用 AI 做论文调研：从链接到深度分析笔记的工作流</h3>
             <div class="meta">
                 <span>📅 2026-08-13</span>
                 <span>📂 方法论 / 元文档</span>
@@ -3543,7 +3576,7 @@ tr:nth-child(even) { background: var(--code-bg); }
 
 </div>
 <div class="footer">
-    📝 调研索引 · 更新于 2026-12-16 · 涵盖 119 篇笔记 · 由 build_index.py 从 papers.json 生成(勿手改本文件)
+    📝 调研索引 · 更新于 2026-12-21 · 涵盖 120 篇笔记 · 由 build_index.py 从 papers.json 生成(勿手改本文件)
 </div>
 <script>
 (function(){
