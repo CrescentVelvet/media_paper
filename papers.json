@@ -6239,6 +6239,86 @@
         "s15",
         "s16"
       ]
+    },
+    {
+      "title": "PM-Loss:用点图当伪真值,在 3D 空间里把前馈 3DGS 的边界高斯拉回表面",
+      "meta": [
+        "📄 arXiv: 2506.05327 (v1)",
+        "📅 2025-06-05 (v1)",
+        "🏢 Zhejiang University · Monash University · MBZUAI · GigaAI",
+        "🏆 3DV 2026 (pp. 1071–1080, IEEE · 依据仓库标题与 Scholar,abs comments 未写会议)",
+        "✅ 已开源(MIT · aim-uofa/PM-Loss 训练框架 + dc-walker/pmloss 独立 pip 包 + 2 个权重)"
+      ],
+      "tags": [
+        "Feed-forward 3DGS",
+        "Pointmap 先验",
+        "单双向 Chamfer",
+        "Umeyama 闭式对齐",
+        "深度不连续",
+        "物体边界几何",
+        "训练期正则",
+        "零推理开销",
+        "DepthSplat",
+        "MVSplat",
+        "VGGT",
+        "DL3DV-10K",
+        "RealEstate10K",
+        "DTU"
+      ],
+      "summary": "把「点图 vs 深度图」这场表示之争转化成一项<strong>不碰架构、不改推理、只加一个 loss 项</strong>的训练期正则。PM-Loss 把预训练点图模型(VGGT / Fast3R / DA3)预测的 pointmap 当<strong>伪真值点云</strong>,先用 <strong>Umeyama 闭式算法</strong>对齐到预测点云坐标系(0.9 ms,比 ICP 的 238.3 ms 快 265×),再用<strong>单向 Chamfer</strong> 在 3D 空间惩罚预测高斯中心。关键洞察是<strong>重新算 3D 最近邻</strong>而非沿用天然逐像素对应 —— 后者在数学上会退化成 2D 深度损失。DL3DV 外推 <strong>20.77 PSNR(+2.31)</strong>、RE10K <strong>22.48(+2.05)</strong>,MVSplat 亦全指标提升;典型配置每步仅 <strong>65 ms</strong>(Chamfer 占 98.6%),离线 pointmap 预处理后训练显存 <strong>+0.96 GB</strong>,<strong>推理零额外开销</strong>。笔记含<strong>全部表格逐格手算复核</strong>(发现 Table 2 有 2 处变差 + 1 处持平、Table 3 有 1 处变差,<strong>全部集中在 Acc Median</strong>,与论文「consistently improves」表述不符)、<strong>4 处正文引用编号错位</strong>订正、以及<strong>7 条论文-实现差异</strong> —— 其中两条最关键:① 论文反复强调的离线 pointmap 预处理<strong>代码里根本没实现</strong>(实际走 +6.09 GB 那档);② 训练脚本强制 <code>offset_mode=unconstrained</code> 去掉 offset 的 sigmoid 限幅,源码注释直言「因为 chamfer loss 会约束 offset」,即<strong>这是一处配套架构改动</strong>,而对照组用的是 <code>ori</code> 模式,<strong>导致 +2 dB 的增益归因不纯</strong>。",
+      "links": [
+        {
+          "href": "3D-20250605-PM-Loss.html",
+          "text": "📖 阅读笔记"
+        },
+        {
+          "href": "https://arxiv.org/abs/2506.05327",
+          "text": "📄 arXiv"
+        },
+        {
+          "href": "https://github.com/aim-uofa/PM-Loss",
+          "text": "💻 GitHub"
+        },
+        {
+          "href": "https://github.com/dc-walker/pmloss",
+          "text": "💻 loss 包"
+        },
+        {
+          "href": "https://aim-uofa.github.io/PMLoss",
+          "text": "🌐 项目主页"
+        },
+        {
+          "href": "https://huggingface.co/dc-walker/PM-Loss",
+          "text": "🤗 权重"
+        }
+      ],
+      "file": "3D-20250605-PM-Loss.html",
+      "section": "3d",
+      "kind": "note",
+      "depth": "deep",
+      "topics": [
+        "前馈式大重建模型",
+        "质量速度权衡与实时",
+        "表面与几何重建"
+      ],
+      "anchors": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8",
+        "s9",
+        "s10",
+        "s11",
+        "s12",
+        "s13",
+        "s14",
+        "s15",
+        "s16"
+      ]
     }
   ]
 }

@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PM-Loss:用点图当伪真值,在 3D 空间里把前馈 3DGS 的边界高斯拉回表面</title>
+<script>MathJax={tex:{inlineMath:[['$','$'],['\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}}</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+:root{
+  --bg:#0f1419; --panel:#1a2029; --panel2:#222a36; --accent:#60a5fa; --accent2:#a78bfa;
+  --green:#34d399; --orange:#fb923c; --red:#f87171; --yellow:#fbbf24; --code-bg:#0d1117;
+  --text:#e6edf3; --text-dim:#9aa4b2; --border:#2d3748; --tag-bg:#252f3d;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;line-height:1.7;font-size:16px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px 80px}
+.hero{background:linear-gradient(135deg,#1e3a5f 0%,#2d1b4e 50%,#1a2029 100%);border-bottom:3px solid var(--accent);padding:56px 0 44px;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 85% 15%,rgba(96,165,250,.18),transparent 55%),radial-gradient(circle at 10% 90%,rgba(167,139,250,.14),transparent 50%)}
+.hero .inner{max-width:1080px;margin:0 auto;padding:0 24px;position:relative;z-index:1}
+.badge{display:inline-block;background:rgba(96,165,250,.15);color:var(--accent);border:1px solid rgba(96,165,250,.4);padding:5px 14px;border-radius:20px;font-size:13px;font-weight:600;margin-bottom:18px}
+h1{font-size:30px;font-weight:800;letter-spacing:-.5px;margin-bottom:10px;line-height:1.25}
+.subtitle{color:var(--text-dim);font-size:17px;margin-bottom:20px}
+.authors{color:#c2cad6;font-size:14px;margin-bottom:8px}
+.org{color:var(--accent);font-size:14px;margin-bottom:22px}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+.links a{display:inline-block;background:var(--panel);color:var(--text);border:1px solid var(--border);padding:7px 15px;border-radius:8px;font-size:14px;text-decoration:none;transition:.2s}
+.links a:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-1px)}
+.toc{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px 28px;margin:28px 0}
+.toc h3{font-size:14px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px}
+.toc ol{columns:2;column-gap:40px;padding-left:20px}
+.toc li{margin-bottom:5px;break-inside:avoid}
+.toc a{color:#a9b4c0;text-decoration:none;font-size:14.5px}
+.toc a:hover{color:var(--accent)}
+.section{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:30px 32px;margin:24px 0}
+.section h2{font-size:22px;font-weight:700;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+.num{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#0f1419;border-radius:8px;font-size:15px;font-weight:800;flex-shrink:0}
+.section h3{font-size:17px;font-weight:600;color:#d4dbe6;margin:22px 0 12px;padding-left:12px;border-left:3px solid var(--accent)}
+.section h4{font-size:15px;font-weight:600;color:var(--accent2);margin:16px 0 8px}
+p{margin-bottom:12px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin:18px 0}
+.card{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:18px}
+.card h4{margin-top:0}
+.callout{background:var(--panel2);border-left:4px solid var(--accent);border-radius:8px;padding:14px 18px;margin:16px 0}
+.callout.key{border-left-color:var(--accent)}
+.callout.warn{border-left-color:var(--orange)}
+.callout.tip{border-left-color:var(--green)}
+.callout.red{border-left-color:var(--red)}
+.callout b{color:var(--accent)}
+.callout.warn b{color:var(--orange)}
+.callout.tip b{color:var(--green)}
+.callout.red b{color:var(--red)}
+.equation{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px 20px;margin:14px 0;overflow-x:auto;position:relative}
+.equation .tag{float:right;color:var(--text-dim);font-size:13px;margin-top:4px}
+.stat-row{display:flex;gap:14px;margin:18px 0;flex-wrap:wrap}
+.stat{flex:1;min-width:120px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:16px;text-align:center}
+.stat .v{font-size:26px;font-weight:800;color:var(--accent)}
+.stat .l{font-size:12.5px;color:var(--text-dim);margin-top:3px}
+.tag-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.tag{background:var(--tag-bg);border:1px solid var(--border);color:#b8c2d0;padding:3px 10px;border-radius:14px;font-size:12.5px}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+th{background:var(--panel2);color:#cfd6e0;text-align:left;padding:9px 11px;border-bottom:2px solid var(--border);font-weight:600}
+td{padding:8px 11px;border-bottom:1px solid var(--border);color:#c2cad6}
+tr.best{background:rgba(52,211,153,.10);font-weight:600}
+tr.best td{color:#a7f3d0}
+tr.fail{background:rgba(248,113,113,.08)}
+tr.fail td{color:#fca5a5}
+tr.sub td:first-child{padding-left:26px;color:var(--text-dim)}
+.mermaid{background:#f8fafc;border-radius:10px;padding:20px;margin:16px 0;text-align:center}
+.figure{margin:18px 0;text-align:center}
+.figure img{max-width:100%;border-radius:10px;border:1px solid var(--border)}
+.figure .caption{font-size:13px;color:var(--text-dim);margin-top:8px;text-align:left;background:var(--panel2);padding:10px 14px;border-radius:8px;border-left:3px solid var(--accent)}
+code{background:var(--code-bg);color:#c9d1d9;padding:1.5px 6px;border-radius:4px;font-family:'SF Mono',Consolas,monospace;font-size:13px}
+pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:14px;overflow-x:auto;font-size:13px;line-height:1.5}
+pre code{background:none;padding:0}
+ul,ol{padding-left:22px;margin-bottom:12px}
+li{margin-bottom:6px}
+.refs{font-size:13px;color:var(--text-dim)}
+.refs a{color:var(--accent);text-decoration:none}
+.refs a:hover{text-decoration:underline}
+.footer{text-align:center;color:var(--text-dim);font-size:13px;padding:40px 0 0;border-top:1px solid var(--border);margin-top:40px}
+.note{font-size:13.5px;color:var(--text-dim);background:var(--code-bg);border-radius:8px;padding:12px 16px;margin:12px 0;border-left:3px solid var(--accent2)}
+.uncertain{display:inline-block;background:rgba(251,191,36,.12);border-left:3px solid var(--yellow);color:#fcd34d;padding:2px 8px;border-radius:4px;font-size:13.5px}
+.hdiag{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap;margin:16px 0}
+.hbox{flex:1;min-width:150px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;text-align:center}
+.hbox b{color:var(--accent);display:block;margin-bottom:4px;font-size:14px}
+.hbox small{color:var(--text-dim);font-size:12px}
+.harrow{align-self:center;color:var(--accent2);font-size:20px;font-weight:700}
+@media(max-width:760px){.grid-2,.grid-3{grid-template-columns:1fr}.toc ol{columns:1}.hero{padding:36px 0 28px}h1{font-size:24px}}
+</style>
+</head>
+<body>
+<div class="hero"><div class="inner">
+  <span class="badge">arXiv 2506.05327v1 · 2025-06-05 · 📊 deep · 前馈 3DGS · 训练期几何正则</span>
+  <h1>PM-Loss:用点图当伪真值,在 3D 空间里把前馈 3DGS 的边界高斯拉回表面</h1>
+  <div class="subtitle">Revisiting Depth Representations for Feed-Forward 3D Gaussian Splatting</div>
+  <div class="authors">Duochao Shi* · Weijie Wang* · Donny Y. Chen · Zeyu Zhang · Jia-Wang Bian · Bohan Zhuang · Chunhua Shen</div>
+  <div class="org">🏛 Zhejiang University &nbsp;|&nbsp; Monash University &nbsp;|&nbsp; MBZUAI &nbsp;|&nbsp; GigaAI &nbsp;|&nbsp; 🏆 3DV 2026 (pp. 1071–1080, IEEE)</div>
+  <div class="links">
+    <a href="https://arxiv.org/abs/2506.05327" target="_blank" rel="noopener">📄 arXiv abs</a>
+    <a href="https://arxiv.org/html/2506.05327v1" target="_blank" rel="noopener">🌐 arXiv HTML 全文</a>
+    <a href="https://arxiv.org/pdf/2506.05327" target="_blank" rel="noopener">📥 PDF</a>
+    <a href="https://github.com/aim-uofa/PM-Loss" target="_blank" rel="noopener">💻 GitHub(训练框架)</a>
+    <a href="https://github.com/dc-walker/pmloss" target="_blank" rel="noopener">💻 GitHub(loss 独立包)</a>
+    <a href="https://aim-uofa.github.io/PMLoss" target="_blank" rel="noopener">🌐 项目主页</a>
+    <a href="https://huggingface.co/dc-walker/PM-Loss" target="_blank" rel="noopener">🤗 权重</a>
+  </div>
+  <div class="note" style="margin-top:16px;background:rgba(13,17,23,.55)">
+    📌 <b>会议信息核实路径</b>:arXiv abs 页 <code>comments</code> 字段<b>只有</b> <code>Project page: https://aim-uofa.github.io/PMLoss</code>,<b>未写会议</b>。3DV 2026 来自两处外部证据:① GitHub 仓库 <code>aim-uofa/PM-Loss</code> 的仓库描述原文为 <code>[3DV 2026] Revisiting Depth Representations for Feed-Forward 3D Gaussian Splatting</code>;② Google Scholar 条目记为 <code>2026 International Conference on 3D Vision (3DV), pp. 1071–1080, IEEE, 2026/3/20</code>。按本库规范(会议信息必须回 abs 页 comments 核实),<b>badge 依据为仓库标题 + Scholar,非 abs comments</b>,特此说明。<br>
+    ✅ <b>开源状态已解 href 核实</b>:项目页 <code>Code</code> 链接 href = <code>https://github.com/aim-uofa/PM-Loss</code>(真实仓库,非个人主页占位)。仓库 <b>MIT License</b>,含 <code>config/</code>(13 个 yaml)+ <code>src/</code>(130 个文件)+ <code>assets/</code>(5 个评测索引 json)+ <code>pmloss/</code> 子模块(指向 <code>dc-walker/pmloss</code>)。HF 提供 <code>pmloss.ckpt</code> 与 <code>ori_depthsplat_tuned.ckpt</code> 各 1.42 GB(后者是对照组权重,用于公平对比)。<br>
+    🔬 <b>本笔记的原创工作</b>:① 逐行核对 <code>pmloss/metric.py</code> + <code>utils.py</code> + <code>loss_pcd.py</code>,给出 <b>7 条论文-实现差异</b>(§9.4),其中「论文反复强调的离线 pointmap 预处理,<b>发布的代码里根本没有实现</b>」最关键;② 发现 <code>encoder_depthsplat.py:542</code> 的注释 <i>"Since the chamfer loss will constrain the offset, no need to limit the range here"</i> —— 揭示 PM-Loss 实际上<b>解锁了一个更激进的架构改动</b>(§5.3),这是论文正文完全没提的因果方向;③ 全部表格逐格手算复核,发现 <b>Table 3 的 Acc Med. 一列 PM-Loss 反而更差</b>,与论文"consistently outperforms"的表述不符(§11.2);④ 论文正文两处引用编号错位(Table 5/Table 7 实际指向别处),已订正(§11.3)。
+  </div>
+</div></div>
+
+<div class="wrap">
+
+<nav class="toc">
+  <h3>目录</h3>
+  <ol>
+    <li><a href="#s1">论文摘要</a></li>
+    <li><a href="#s2">研究背景与动机</a></li>
+    <li><a href="#s3">算法总体框架</a></li>
+    <li><a href="#s4">前置:深度反投影与点图回归</a></li>
+    <li><a href="#s5">Step 1:高效点云对齐(Umeyama)</a></li>
+    <li><a href="#s6">Step 2:单向 Chamfer 损失</a></li>
+    <li><a href="#s7">损失函数总表</a></li>
+    <li><a href="#s8">逻辑流程图:训练与推理</a></li>
+    <li><a href="#s9">⚙️ 工程实现细节</a></li>
+    <li><a href="#s10">实验结果</a></li>
+    <li><a href="#s11">消融实验</a></li>
+    <li><a href="#s12">🔄 同类方法对比分析</a></li>
+    <li><a href="#s13">🎯 应用场景与落地适配性</a></li>
+    <li><a href="#s14">可改进方向分析</a></li>
+    <li><a href="#s15">总结与演进定位</a></li>
+    <li><a href="#s16">👥 研究团队 + 🔗 资源链接</a></li>
+  </ol>
+</nav>
+
+<section class="section" id="s1">
+<h2><span class="num">1</span>论文摘要</h2>
+
+<p>前馈式 3DGS(pixelSplat / MVSplat / DepthSplat 一类)的标准做法是:<b>逐像素预测深度 → 用已知相机内外参反投影成 3D 点 → 每个点挂一个高斯</b>。这条路线训练高效、能吃精确位姿、几何精度也够用,但有一个长期被当成"正常现象"的缺陷:<b>深度图在物体边界处的不连续,会被原样搬到 3D 表示里</b>,形成碎片化、稀疏、带漂浮物的点云,进而在新视角渲染出黑边与模糊。</p>
+
+<p>本文提出 <b>PM-Loss</b> —— 一项<b>只在训练期生效</b>的正则损失。它把预训练点图回归模型(VGGT / Fast3R / Depth Anything 3)预测的<b>点图(pointmap)</b>当作<b>伪真值点云</b>,先用 <b>Umeyama 闭式算法</b>把伪真值对齐到预测点云的坐标系,再用<b>单向 Chamfer 距离</b>在 <b>3D 空间</b>里惩罚预测高斯中心。关键在于:点图本身在纹理丰富区域的绝对精度<b>不如</b>深度图,但它在边界处的<b>几何平滑性与结构完整性</b>更好 —— 论文要的正是这个"平滑性先验",而不是"更准的深度"。</p>
+
+<p>效果:在 DL3DV 与 RealEstate10K 上,MVSplat / DepthSplat 两个 backbone 加 PM-Loss 后<b>全部指标一致提升,PSNR 至少 +2 dB</b>(DepthSplat 在 DL3DV 从 18.46 → 20.77,RE10K 从 20.43 → 22.48)。DTU 几何评测(Acc / Comp / Overall)同步改善。开销:典型配置下每步 <b>65 ms</b>(Umeyama 0.9 ms + Chamfer 64.1 ms),离线预处理 pointmap 后训练显存仅 <b>+0.96 GB</b>,<b>推理零额外开销</b>。</p>
+
+<div class="callout key">
+<b>一句话核心贡献</b>:把「点图 vs 深度图」这场表示之争,转化成一项<b>不碰架构、不改推理、只加一个 loss 项</b>的训练期正则 —— 让深度图路线继续享受"已知位姿 + 高效训练"的红利,同时借点图补上它在物体边界处丢掉的几何平滑性。
+</div>
+
+<div class="stat-row">
+  <div class="stat"><div class="v">+2.31</div><div class="l">dB · DL3DV DepthSplat<br>(18.46 → 20.77)</div></div>
+  <div class="stat"><div class="v">+2.66</div><div class="l">dB · MVSplat RE10K<br>(19.52 → 22.18)</div></div>
+  <div class="stat"><div class="v">65.0</div><div class="l">ms / 步 额外开销<br>(458,752 个高斯)</div></div>
+  <div class="stat"><div class="v">+0.96</div><div class="l">GB 训练显存<br>(离线 pointmap)</div></div>
+  <div class="stat"><div class="v">0</div><div class="l">推理额外开销<br>(纯训练期正则)</div></div>
+</div>
+<p style="font-size:13px;color:var(--text-dim)">↑ 前两项为本笔记按 Table 1 逐格手算(20.77−18.46=2.31;22.18−19.52=2.66)。论文正文的表述是「a consistent gain of <b>at least 2 dB</b> in PSNR」,本笔记核对四组数字(2.31 / 2.05 / 2.46 / 2.66)全部 ≥2,表述成立。65.0 ms / 458,752 高斯来自论文 Table 5 与 §4.2;+0.96 GB 来自附录 Table B(52.75 − 51.79)。详见 §10、§11。</p>
+</section>
+
+<section class="section" id="s2">
+<h2><span class="num">2</span>研究背景与动机</h2>
+
+<h3>2.1 此前方法的具体失败模式</h3>
+<p>论文的失败模式描述是可定位的,不是"效果不好"这种空话:<b>深度图在物体边界处的不连续 → 反投影后产生碎片化/错位高斯 → 渲染视图在边界处出现黑区与模糊</b>。三处具体证据:</p>
+
+<div class="figure">
+  <img src="images/2506.05327/teaser.png" alt="PM-Loss teaser:DepthSplat 反投影深度形成的点云在物体边界处扭曲(左上)、渲染出现黑边(左下);加 PM-Loss 后几何更干净(右上)、渲染更完整(右下)" loading="lazy">
+  <div class="caption"><b>图1</b>(论文 Fig. 1)论文的动机图。上排为 3D 点云,下排为对应新视角渲染。<b>左列</b>是 DepthSplat 原样:边界处点云扭曲断裂,渲染出现黑区;<b>右列</b>加 PM-Loss:点云边界连贯,渲染完整。这张图要说明的是「深度表示的不连续会一路传导到渲染」,而不是「精度不够」。</div>
+</div>
+
+<ul>
+<li><b>深度图是标量、点图是向量</b>:深度图每像素存 $d\in\mathbb{R}^1$(相机系 Z 值),点图每像素存 $p\in\mathbb{R}^3$(世界系 XYZ)。深度不连续是<b>表示层面固有的</b> —— 物体边界处前景与背景深度差一个量级,逐像素回归必然在边界处给出撕裂的中间值。</li>
+<li><b>已有的深度先验方案监督在 2D 空间</b>:DepthSplat 等方法确实引入了单目深度先验(Depth Anything / DA v2),但论文指出这些先验「typically derived and supervised in 2D image space, which may not translate effectively into consistent 3D geometry」。单目深度<b>逐帧独立估计</b>,天然缺乏多视角一致性,跨视角错位。</li>
+<li><b>渲染上的可见后果</b>:论文 §4.2 原文:<i>「baseline models render central regions of the scenes reasonably well, they often fail to reconstruct scene boundaries due to discontinuities rooted in the depth representation, resulting in black regions in the rendered views」</i> —— 中心区域没问题,<b>边界区域直接黑掉</b>。这解释了为什么必须用「外推(extrapolation)」评测:内插视角看不到这个缺陷。</li>
+</ul>
+
+<div class="callout warn">
+<b>作者的关键假设</b>:点图<b>在边界处比深度图更平滑、更完整</b>,尽管它整体精度可能更低。因此把点图当伪真值做 3D 正则,能把边界处的高斯"拉回"合理位置。<br>
+<b>假设的失效条件</b>(论文 Limitations 自述 + 本笔记判断):① <b>点图模型自身的错误会经 loss 传导进 3DGS</b> —— 论文附录 Figure A 直接给了失败案例(VGGT 在天空区域出错 → DepthSplat+PM 的高斯把错误一并学进来);② 论文明确写道 <i>「poor pointmap quality in challenging regions constrains our PM-Loss's performance」</i>;③ 隐含前提是<b>预测点云与点图之间存在逐像素一一对应</b>(Umeyama 依赖它),若 backbone 改成非像素对齐的高斯预测(如 latents / token 化高斯),该对齐不再平凡 —— 这是本笔记的判断,见 §14。
+</div>
+
+<h3>2.2 核心洞察:为什么"不换表示"而是"加一个损失"</h3>
+<p>点图(DUSt3R / VGGT / Fast3R 一系)在重建精度上确实更强,但直接拿它替换深度图会遇到一个绕不开的<b>位姿困境(pose dilemma)</b>,论文把三条路都堵了一遍:</p>
+
+<table>
+<thead><tr><th>路线</th><th>代表</th><th>论文给出的具体代价</th></tr></thead>
+<tbody>
+<tr><td>给点图 backbone 挂 Gaussian head</td><td>Splatt3R / NoPoSplat</td><td>引入位姿困境:要么评测必须用点图模型见过的特定数据集(Splatt3R 只在 ScanNet 上评测),要么需要<b>测试期慢速位姿对齐</b>(NoPoSplat 每实例 2.84 s)。附录 Table C 用数字量化:NoPoSplat <b>611M 参数</b> vs MVSplat <b>12M</b>;无位姿对齐时 PSNR 24.70 <b>低于</b> MVSplat 的 26.39。</td></tr>
+<tr><td>把相机位姿注入点图模型</td><td>Plücker ray embedding 之类</td><td>论文判定 suboptimal:需要<b>昂贵的重训练</b>去重新对齐点图里隐含的位姿分布,且<b>不提升场景细节质量</b>。</td></tr>
+<tr><td>改用 pose-free 设定</td><td>NoPoSplat 等</td><td>「avoids the pose issue by ignoring it」—— 回避而非解决,真实可用性受限。</td></tr>
+<tr class="best"><td><b>把点图先验蒸馏成一个训练损失</b></td><td><b>PM-Loss(本文)</b></td><td>不碰架构、不引入 Gaussian head、<b>推理期完全不涉及点图模型</b>,因此位姿问题被彻底绕开。</td></tr>
+</tbody>
+</table>
+
+<p>这个洞察的价值在于<b>解耦了两件事</b>:点图模型负责提供"几何长什么样"的先验,前馈 3DGS 负责"怎么从图像高效预测";两者只在<b>训练期的损失项</b>上交汇一次。论文的表述是:<i>「Our approach is plug-and-play and avoids pose issues entirely」</i>。</p>
+
+<h3>2.3 与库内相关笔记的定位差异</h3>
+<div class="grid-3">
+  <div class="card"><h4>ZPressor(同组,前作)</h4>与本文<b>同一批作者</b>(Wang / Chen / Zhang / Shi / Zhuang),都属"前馈 3DGS 的即插即用改进"。但 ZPressor 治的是<b>稠密视角退化</b>(架构侧,压缩视角维),本文治的是<b>边界深度不连续</b>(损失侧,不改架构)。二者正交,可叠加 —— PM-Loss 仓库 README 的 News 栏直接推荐了 ZPressor。<a href="3D-20250529-ZPressor.html" style="color:var(--accent)">→ 笔记</a></div>
+  <div class="card"><h4>VGGT</h4>本文<b>默认的点图来源</b>就是 VGGT-1B。值得注意的是本文把 VGGT 当<b>教师</b>(伪真值生成器)而非骨干,这是"大重建模型作为先验源"这一范式的典型用法。<a href="3D-20250314-VGGT.html" style="color:var(--accent)">→ 笔记</a></div>
+  <div class="card"><h4>Depth Anything 3</h4><code>dc-walker/pmloss</code> 在 2025-11-21 的提交里<b>新增了 DA3 作为可选点图源</b>(<code>model="depthanything"</code>),默认 variant 是 <code>DA3NESTED-GIANT-LARGE</code>。这说明该 loss 包在论文发表后仍在演进,且已对齐到更新的几何基础模型。<a href="3D-20251113-Depth-Anything-3.html" style="color:var(--accent)">→ 笔记</a></div>
+</div>
+</section>
+<section class="section" id="s3">
+<h2><span class="num">3</span>算法总体框架</h2>
+
+<h3>3.1 输入 / 输出定义</h3>
+<ul>
+<li><b>输入</b>:$n_{\text{img}}$ 张上下文视角图像 $I_j$(分辨率 $H\times W$),以及它们<b>已知</b>的相机内参 $K$ 与外参 $T_{cw}=[R_{\text{ext}}|t_{\text{ext}}]$(前馈 3DGS 的标准设定,位姿由数据集给出)。</li>
+<li><b>前馈 3DGS 网络输出</b>:$N$ 个 3D 高斯,每像素 $N_{\text{spp}}=1$ 个(DepthSplat / MVSplat 配置),参数为 $\{\mu_i,\Sigma_i,\alpha_i,c_i\}_{i=1}^N$。其中高斯中心 $\mu$ 由深度反投影得到。</li>
+<li><b>点图模型输出</b>:同分辨率的点图 $X_{\text{PM}}$,基数与 $X_{\text{3DGS}}$ <b>完全相同</b>:$N_{\text{total\_pts}}=n_{\text{img}}\times H\times W$。</li>
+<li><b>PM-Loss 输出</b>:一个标量损失 $L_{\text{PM}}$,乘权重 $\lambda_{\text{PM}}=0.005$ 后加进总损失。</li>
+</ul>
+
+<h3>3.2 符号表</h3>
+<table>
+<thead><tr><th>符号</th><th>含义</th><th>形状 / 取值</th></tr></thead>
+<tbody>
+<tr><td>$I$ / $I_j$</td><td>输入上下文图像 / 第 $j$ 张</td><td>$[B,V,3,H,W]$,取值 $[0,1]$</td></tr>
+<tr><td>$n_{\text{img}}$</td><td>输入视角数(代码中为 $V$)</td><td>标量,训练时 2–6 随机</td></tr>
+<tr><td>$H\times W$</td><td>训练分辨率</td><td>DepthSplat: $256\times448$;MVSplat: $256\times256$</td></tr>
+<tr><td>$K$</td><td>相机内参矩阵</td><td>$[3,3]$</td></tr>
+<tr><td>$T_{cw}=[R_{\text{ext}}|t_{\text{ext}}]$</td><td>相机到世界变换</td><td>$R_{\text{ext}}\in\mathbb{R}^{3\times3}$,$t_{\text{ext}}\in\mathbb{R}^3$</td></tr>
+<tr><td>$d(u,v)$</td><td>像素 $(u,v)$ 的预测深度</td><td>标量 $\in\mathbb{R}^1$</td></tr>
+<tr><td>$\mu_{uv}$ / $\mu_k$</td><td>高斯中心(世界系),即 $X_{\text{3DGS}}$ 的元素</td><td>$\mathbb{R}^3$</td></tr>
+<tr><td>$p'_{uv}$ / $p'_k$</td><td>点图预测的 3D 点(世界系),即 $X_{\text{PM}}$ 的元素</td><td>$\mathbb{R}^3$</td></tr>
+<tr><td>$X_{\text{3DGS}}$</td><td>预测高斯中心点云</td><td>$[B, N_{\text{total\_pts}}, 3]$</td></tr>
+<tr><td>$X_{\text{PM}}$ / $X'_{\text{PM}}$</td><td>点图参考点云 / Umeyama 对齐后的版本</td><td>$[B, N_{\text{total\_pts}}, 3]$</td></tr>
+<tr><td>$(s^*,R^*,t^*)$</td><td>最优相似变换(尺度/旋转/平移)</td><td>$s^*\in\mathbb{R}^+$,$R^*\in SO(3)$,$t^*\in\mathbb{R}^3$</td></tr>
+<tr><td>$\mathcal{R}_{\text{pm}}$</td><td>点图回归模型</td><td>VGGT-1B / Fast3R / DA3</td></tr>
+<tr><td>$\lambda_{\text{PM}}$</td><td>PM-Loss 权重</td><td><b>0.005</b>(源码 <code>config/loss/pcd.yaml:2</code>)</td></tr>
+<tr><td>$\lambda_{\text{MSE}}$ / $\lambda_{\text{LPIPS}}$</td><td>渲染损失权重</td><td>1.0 / 0.05</td></tr>
+</tbody>
+</table>
+
+<h3>3.3 阶段划分与总体数据流</h3>
+<p>PM-Loss 本身只有<b>两个计算步骤</b>(对齐 + Chamfer),但要理解它必须先把三条数据流画清楚:① 前馈网络如何产出 $X_{\text{3DGS}}$;② 点图模型如何产出 $X_{\text{PM}}$;③ 两者如何被拉进同一坐标系并度量。</p>
+
+<div class="mermaid">
+flowchart TD
+    subgraph FF["前馈 3DGS 网络(训练中,参数可导)"]
+        I["输入: n_img 张上下文图像<br/>[B,V,3,H,W] + 已知位姿 K, T_cw"] --> ENC["Encoder<br/>特征 F = Encoder(I)"]
+        ENC --> FUSE["Fuse(F, P_cam, S_aux)<br/>融合位姿信息"]
+        FUSE --> DEP["深度头: 逐像素深度 d(u,v)<br/>[B,V,H,W,1]"]
+        DEP --> UNP["反投影: μ = R_ext·(d·K⁻¹[u,v,1]ᵀ) + t_ext<br/>→ X_3DGS [B,N,3]"]
+    end
+    subgraph PM["点图回归模型(冻结,no_grad)"]
+        I --> VGGT["VGGT-1B / Fast3R / DA3<br/>ℛ_pm(I)"]
+        VGGT --> XPM["点图 X_PM<br/>[B,V,H,W,3] → [B,N,3]"]
+    end
+    UNP --> AL["步骤1: Umeyama 对齐<br/>解 (s*,R*,t*) 使 s·R·p'+t ≈ μ<br/>(闭式,0.9 ms)"]
+    XPM --> AL
+    AL --> XPM2["对齐后点图 X'_PM<br/>= {s*R*p'_k + t*}"]
+    UNP --> CD["步骤2: 单向 Chamfer<br/>L_PM = (1/N)Σ_μ min_p' ‖μ-p'‖²<br/>(3D 最近邻,64.1 ms)"]
+    XPM2 --> CD
+    CD --> TOT["L_total = L_render + λ_PM·L_PM<br/>λ_PM = 0.005"]
+    TOT -.->|"梯度只回流到前馈网络"| ENC
+    style VGGT fill:#fde68a,stroke:#d97706,color:#78350f
+    style AL fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style CD fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style TOT fill:#dcfce7,stroke:#16a34a,color:#14532d
+    style I fill:#ede9fe,stroke:#7c3aed,color:#3b0764
+</div>
+
+<p>三点值得强调:</p>
+<ul>
+<li><b>梯度路径单一</b>:点图模型全程 <code>eval()</code> + <code>requires_grad=False</code>(<code>metric.py:31-33</code>),只作为常数伪真值;梯度只经 Chamfer 回流到 $X_{\text{3DGS}}$ → 深度头 → encoder。</li>
+<li><b>Umeyama 对齐是可导的</b>:源码里特意实现了「gradient-preserving Umeyama」(<code>utils.py:7</code> 注释),SVD 与矩阵乘都留在计算图里。但注意 $X'_{\text{PM}}$ 是<b>被对齐到</b> $X_{\text{3DGS}}$ 的 —— 即目标侧含梯度,这是有意的设计(见 §5.3 的分析)。</li>
+<li><b>推理期完全不涉及</b>:点图模型与 Chamfer 都不进推理图,论文强调 <i>「does not introduce any additional cost during testing」</i>。</li>
+</ul>
+
+<div class="figure">
+  <img src="images/2506.05327/pipeline.png" alt="PM-Loss 总览:预训练模型估计稠密点图,作为 3D 监督训练前馈 3DGS" loading="lazy">
+  <div class="caption"><b>图2</b>(论文 Fig. 2)PM-Loss 总览。流程从「用预训练模型估计场景的稠密点图」开始,该点图随后作为<b>直接的 3D 监督</b>训练前馈 3DGS 模型。论文 caption 强调的对比点是:<i>「unlike conventional methods relying predominantly on 2D supervision, our approach leverages explicit 3D geometric cues, leading to enhanced 3D shape fidelity」</i> —— 监督信号发生在 <b>3D 空间</b>而非图像面,这是与 DepthSplat 等单目深度先验方法的根本区别。</div>
+</div>
+</section>
+
+<section class="section" id="s4">
+<h2><span class="num">4</span>前置:深度反投影与点图回归</h2>
+
+<h3>4.1 深度反投影(前馈 3DGS 的标准路径)</h3>
+<p>前馈 3DGS 的总体结构是 encoder–decoder:先提特征,再融位姿,最后 Gaussian head 出参数。PM-Loss 只关心其中<b>高斯均值</b>怎么来 —— 它不预测 $\mu$,而是把深度反投影上去:</p>
+
+<div class="equation">$$F=\text{Encoder}(I)\qquad\text{(式 1)}$$</div>
+<div class="equation">$$\big(\{\mu_i,\Sigma_i,\alpha_i,c_i\}_{i=1}^{N}\big)=G_{\text{head}}\big(\text{Fuse}(F,P_{\text{cam}},S_{\text{aux}})\big)\qquad\text{(式 2)}$$</div>
+<div class="equation">$$\mathbf{p}_{\text{cam}}(u,v)=d(u,v)\cdot K^{-1}\begin{pmatrix}u\\v\\1\end{pmatrix}\qquad\text{(式 3)}$$</div>
+<div class="equation">$$\mu_{uv}=R_{\text{ext}}\cdot\mathbf{p}_{\text{cam}}(u,v)+t_{\text{ext}}\qquad\text{(式 4)}$$</div>
+
+<p><b>为什么这条路径有边界问题</b>:$d(u,v)$ 是一个<b>逐像素独立的标量</b>回归结果。物体边界处,前景深度(如 2 m)与背景深度(如 30 m)相邻,深度图在这个交界上必然给出<b>突变</b>;反投影后,相邻像素对应的 $\mu$ 在 3D 空间里会<b>相距很远</b>,于是形成"前景高斯与背景高斯之间出现空洞 / 中间夹着错位高斯"的碎片结构。论文原文:<i>「Depth maps inherently struggle with discontinuities, particularly around object boundaries. These discontinuities, when unprojected, lead to fragmented or misplaced Gaussians」</i>。</p>
+
+<div class="callout tip">
+<b>机制解释</b>:深度图是<b>相机系的一维表示</b>,它在相机系里"看起来"只是数值跳变;但反投影这个操作把跳变<b>放大成 3D 空间里的真实距离</b>。1 个像素的深度跳变 × 焦距 × 深度 → 世界系里可能是几十厘米到几米的空隙。这就是为什么一个"2D 上看起来只是边缘模糊"的问题,在 3D 里会变成结构性的空洞。
+</div>
+
+<h3>4.2 点图回归(PM-Loss 的先验源)</h3>
+<p>点图给每个像素一个<b>世界系</b>的 3D 点:</p>
+<div class="equation">$$\{p'_{j,u,v}\in\mathbb{R}^3\mid (u,v)\text{ are pixel coordinates in }I_j\}=\mathcal{R}_{\text{pm}}(I_j,P_{\text{cam},j})\qquad\text{(式 5)}$$</div>
+<p>各视角点图聚合后得到全局参考点云 $X_{\text{PM}}=\{p'_k\}_{k=1}^{N_{\text{total\_pts}}}$,$N_{\text{total\_pts}}=n_{\text{img}}\times H\times W$。</p>
+
+<h3>4.3 两者的一一对应是整个方法的地基</h3>
+<p>论文反复强调这一点:<b>$X_{\text{3DGS}}$ 与 $X_{\text{PM}}$ 基数相同,且存在天然的逐像素一一对应</b>(同一个像素 $(u,v)$ 既有 $\mu_{uv}$ 也有 $p'_{uv}$)。这个性质被<b>两处</b>用到:</p>
+<ol>
+<li><b>Umeyama 对齐</b>需要对应关系才能闭式求解(§5);没有对应关系就只能上 ICP,论文实测 ICP 要 238.3 ms(Umeyama 仅 0.9 ms,快 <b>265×</b>)。</li>
+<li><b>训练数据加载</b>:因为点图可以从图像直接算出,离线预处理后能当作普通训练输入喂进 dataloader。</li>
+</ol>
+
+<div class="callout warn">
+<b>这条地基的隐含前提</b>:$X_{\text{3DGS}}$ 必须是<b>像素对齐</b>的高斯(每像素恰好 1 个高斯)。本笔记判断:若 backbone 改成 token 化 / latent 化的高斯预测(例如库内 <a href="3D-20261006-DensiTok.html" style="color:var(--accent)">DensiTok</a> 这类在 token 空间补全的路线),点数不再等于 $n_{\text{img}}\times H\times W$,Umeyama 的闭式对齐就失效,整个方法需要重新设计。<span class="uncertain">⚠️【推测】这是本笔记基于「一一对应是前提」这一论文自述推出的适用边界,论文本身未讨论非像素对齐 backbone 的情形。</span>
+</div>
+</section>
+
+<section class="section" id="s5">
+<h2><span class="num">5</span>Step 1:高效点云对齐(Umeyama)</h2>
+
+<h3>5.1 为什么必须对齐</h3>
+<p>虽然 $X_{\text{3DGS}}$ 和 $X_{\text{PM}}$ 名义上都在世界系,但论文指出它们<b>实际是错位的</b>,来源有两个:</p>
+<ul>
+<li><b>点图模型自带的隐式坐标系</b>:点图模型不看数据集给的位姿,自己回归出的点云自带一套<b>粗粒度位姿与尺度</b>(论文原文 <i>「pointmaps implicitly encode coarse camera poses」</i>)。</li>
+<li><b>位姿本身的不精确</b>:前馈 3DGS 用的是数据集位姿,点图模型用的是自己推断的位姿,两套位姿有偏差。</li>
+</ul>
+<p>不对齐就直接做逐点监督会<b>引入误导性梯度</b>(论文:<i>「Without addressing these discrepancies, point-wise supervision can introduce misleading gradients」</i>)。</p>
+
+<h3>5.2 Umeyama 闭式解</h3>
+<p>Umeyama 算法求解最优<b>相似变换</b>(尺度 + 旋转 + 平移),让 $X_{\text{PM}}$(源)对齐到 $X_{\text{3DGS}}$(目标):</p>
+<div class="equation">$$(s^*,R^*,t^*)=\underset{s,R,t}{\text{argmin}}\ \frac{1}{N_{\text{total\_pts}}}\sum_{k=1}^{N_{\text{total\_pts}}}\big\|sRp'_k+t-\mu_k\big\|^2\qquad\text{(式 7)}$$</div>
+<p>得到变换后施加到点图上:</p>
+<div class="equation">$$X'_{\text{PM}}=\{s^*R^*p'_k+t^*\}_{k=1}^{N_{\text{total\_pts}}}\qquad\text{(式 7')}$$</div>
+
+<h3>5.3 网络结构表:对齐模块</h3>
+<table>
+<thead><tr><th>步骤</th><th>输入形状</th><th>算子</th><th>输出形状</th><th>可导性</th></tr></thead>
+<tbody>
+<tr><td>转置</td><td>源 $[N,3]$ / 目标 $[N,3]$</td><td><code>transpose(0,1)</code></td><td>$[3,N]$ / $[3,N]$</td><td>—</td></tr>
+<tr><td>质心</td><td>$[3,N]$ ×2</td><td><code>mean(dim=1)</code></td><td>$[3,1]$ ×2</td><td>可导</td></tr>
+<tr><td>源协方差</td><td>$\sigma_x=\frac{1}{n}(X-\mu_x)(X-\mu_x)^\top$</td><td>matmul + trace</td><td>$[3,3]$ → 标量 $\text{var}_x$</td><td>可导</td></tr>
+<tr><td>互协方差</td><td>$\sigma_{xy}=\frac{1}{n}(Y-\mu_y)(X-\mu_x)^\top$</td><td>matmul</td><td>$[3,3]$</td><td>可导</td></tr>
+<tr><td>SVD</td><td>$[3,3]$</td><td><code>torch.linalg.svd</code></td><td>$U,D,V_H$ 各 $[3,3]$</td><td>可导(SVD 反向)</td></tr>
+<tr><td>反射修正</td><td>$\det(U)\det(V_H)<0$</td><td>$S=\text{diag}(1,1,-1)$</td><td>$[3,3]$</td><td>离散分支</td></tr>
+<tr><td>尺度</td><td>$c=\text{tr}(\text{diag}(D)S)/\text{var}_x$</td><td>trace + 除法</td><td>标量</td><td>可导</td></tr>
+<tr><td>旋转</td><td>$R=USV_H$</td><td>matmul ×2</td><td>$[3,3]$</td><td>可导</td></tr>
+<tr><td>平移</td><td>$t=\mu_y-cR\mu_x$</td><td>matmul + 减法</td><td>$[3,1]$</td><td>可导</td></tr>
+<tr><td>施加变换</td><td>$cR X + t$</td><td>matmul + 广播加</td><td>$[3,N]$ → 转置回 $[N,3]$</td><td>可导</td></tr>
+</tbody>
+</table>
+<p style="font-size:13px;color:var(--text-dim)">对应源码:<code>pmloss/utils.py:5-45</code>(<code>umeyama</code>)、<code>utils.py:89-112</code>(<code>_align_single_point_cloud</code>)。批处理是<b>逐 batch 循环</b>(<code>utils.py:74-77</code> 的 <code>for b in range(batch_size)</code>),不是批量 SVD。</p>
+
+<h3>5.4 前向流程(逐步)</h3>
+<ol>
+<li>取 <code>gt_points</code>(点图,源)与 <code>predict_points</code>(高斯中心,目标),均为 $[B,N,3]$。</li>
+<li>逐 batch 取出 $[N,3]$,转置为 $[3,N]$(Umeyama 原实现按列存点)。</li>
+<li>计算两侧质心、去质心后的源协方差与互协方差。</li>
+<li>对互协方差做 SVD;若 $\det(U)\det(V_H)<0$ 则把 $S$ 的最后一项置 $-1$ <b>排除反射解</b>(保证 $R\in SO(3)$ 而非 $O(3)$)。</li>
+<li>尺度 $c=\text{tr}(\text{diag}(D)S)/\text{var}_x$;旋转 $R=USV_H$;平移 $t=\mu_y-cR\mu_x$。</li>
+<li>对源点云施加 $cRX+t$,转置回 $[N,3]$ 作为 $X'_{\text{PM}}$。<b>整个过程保留在计算图里</b>(源码注释明确写 "gradient-preserving")。</li>
+</ol>
+
+<div class="mermaid">
+flowchart LR
+    A["源: 点图 X_PM<br/>[N,3]"] --> T1["转置 → [3,N]"]
+    B["目标: 高斯中心 X_3DGS<br/>[N,3]"] --> T2["转置 → [3,N]"]
+    T1 --> MU["质心 μ_x, μ_y<br/>[3,1]"]
+    T2 --> MU
+    MU --> SIG["σ_x = (X-μ_x)(X-μ_x)ᵀ/n<br/>σ_xy = (Y-μ_y)(X-μ_x)ᵀ/n<br/>[3,3]"]
+    SIG --> SVD["SVD(σ_xy)<br/>U, D, V_H"]
+    SVD --> REFL{"det(U)·det(V_H) < 0 ?"}
+    REFL -->|"是"| S1["S = diag(1,1,-1)<br/>排除反射"]
+    REFL -->|"否"| S2["S = I"]
+    S1 --> C["c = tr(diag(D)S)/tr(σ_x)<br/>R = U·S·V_H<br/>t = μ_y - c·R·μ_x"]
+    S2 --> C
+    C --> APPLY["X'_PM = c·R·X_PM + t<br/>→ [N,3]"]
+    APPLY --> OUT["对齐后点图<br/>送入 Chamfer"]
+    style SVD fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style REFL fill:#fde68a,stroke:#d97706,color:#78350f
+    style APPLY fill:#dcfce7,stroke:#16a34a,color:#14532d
+</div>
+
+<h3>5.5 监督信号</h3>
+<p>对齐模块<b>自身没有监督信号</b> —— 它是一个确定性的几何预处理,目标函数就是式 7 那个最小二乘(闭式解即最优)。它的"正确性"由下游 Chamfer 损失间接检验:对齐越准,Chamfer 值越低、梯度越有用。</p>
+
+<div class="callout key">
+<b>本笔记的一个发现:对齐方向决定了 PM-Loss 到底在约束什么</b><br>
+论文写的是「把点图 $X_{\text{PM}}$ 对齐到 $X_{\text{3DGS}}$」,即<b>目标侧($X_{\text{3DGS}}$)参与了对齐</b>。这带来一个论文没讨论的后果:<b>尺度和旋转的绝对值不受约束</b> —— 如果预测点云整体被放大了 10 倍,Umeyama 会把点图也放大 10 倍来贴合,Chamfer 依然很小。而尺度/旋转的绝对正确性其实由<b>渲染损失</b>($L_{\text{MSE}}+L_{\text{LPIPS}}$,用的是数据集真实位姿)保证。<br>
+所以 PM-Loss 的实际语义是:<b>「形状要对」,而「位姿与尺度的绝对值」交给渲染损失管</b>。这解释了为什么它对位姿误差鲁棒(论文强调的 advantage),但也意味着<b>它不能单独用来做几何度量评估</b>。源码里 <code>utils.py:47-112</code> 的 <code>align_point_clouds_umeyama(source=gt_points, target=predict_points)</code> 确认了这个方向。<span class="uncertain">⚠️【推测】"绝对尺度由渲染损失保证"这一分工是本笔记的推断;论文只说对齐能"把两者放进同一坐标系",未讨论尺度自由度。</span>
+</div>
+</section>
+<section class="section" id="s6">
+<h2><span class="num">6</span>Step 2:单向 Chamfer 损失</h2>
+
+<h3>6.1 数学形式化</h3>
+<p>对齐完成后,PM-Loss 定义为从 $X_{\text{3DGS}}$ <b>指向</b> $X'_{\text{PM}}$ 的<b>单向</b> Chamfer 距离(平方 L2):</p>
+<div class="equation">$$L_{\text{PM}}(X_{\text{3DGS}},X'_{\text{PM}})=\frac{1}{N_{\text{total\_pts}}}\sum_{\mu\in X_{\text{3DGS}}}\ \min_{p'\in X'_{\text{PM}}}\ \|\mu-p'\|_2^2\qquad\text{(式 8)}$$</div>
+
+<p>三点设计:<b>① 单向</b>(只从预测指向参考,不反向);<b>② 平方 L2</b>(不是 L1),论文说这是「a simple mean squared error (MSE) averaged over all 3D Gaussian centers, which promotes stable training and ensures smooth gradient propagation」;<b>③ 3D 最近邻重新匹配</b>,这是全文最关键的一句话。</p>
+
+<h3>6.2 核心机制:为什么必须重新算最近邻</h3>
+<p>论文原文明确定义了「关键洞察」:<i>「A key insight of our proposed PM-Loss is to re-compute the nearest neighbors in 3D space for supervision, rather than directly relying on the natural one-to-one pixel correspondence, which would degenerate to a depth loss.」</i></p>
+
+<p>如果用天然的逐像素对应($\mu_{uv}$ 直接对 $p'_{uv}$),会怎样?</p>
+<div class="equation">$$\|\mu_{uv}-p'_{uv}\|^2=\big\|R_{\text{ext}}(d(u,v)-d'(u,v))K^{-1}[u,v,1]^\top\big\|^2 \propto \big(d(u,v)-d'(u,v)\big)^2\qquad\text{(退化示意)}$$</div>
+<p>也就是说,<b>逐像素对应的 3D 距离在数学上等价于一个 2D 深度损失</b>(差一个与像素射线相关的常数因子),完全失去了「在 3D 空间里重新匹配」的意义。而重新算最近邻后,一个预测高斯可以匹配到点图里<b>任意</b>最近点,不必是自己像素对应的那个 —— 论文的解释是:<i>「This design makes the supervision more robust to pose misalignments and prediction noise」</i>。</p>
+
+<div class="callout tip">
+<b>机制解释:为什么最近邻匹配对位姿误差鲁棒</b><br>
+设位姿有微小偏差 $\delta R$。在逐像素对应下,$\mu_{uv}$ 与 $p'_{uv}$ 的差<b>必然包含</b> $\delta R$ 造成的系统性偏移,梯度会试图"修正位姿"而不是"修正几何",方向是错的。在最近邻匹配下,$\mu_{uv}$ 会找到 $X'_{\text{PM}}$ 里<b>真正最近</b>的那个点 —— 那个点很可能来自相邻像素,但在 3D 里确实离得最近。于是位姿偏差带来的系统性偏移被"<b>换匹配对象</b>"吸收掉了,梯度只保留"把高斯拉向最近表面"这一项。<br>
+<b>代价</b>(本笔记判断):最近邻匹配是<b>非对称</b>的,单向 Chamfer 只会惩罚"预测点离参考表面太远",<b>不会惩罚"预测点云缺了一块"或"多出一块"</b>。这与论文批评单目深度先验时用的「multi-view misalignment」论点其实是一体两面 —— 单向设计换来了鲁棒性,但放弃了对完整性的直接约束。
+</div>
+
+<h3>6.3 网络结构表:Chamfer 模块</h3>
+<table>
+<thead><tr><th>步骤</th><th>输入</th><th>算子</th><th>输出</th><th>出处</th></tr></thead>
+<tbody>
+<tr><td>最近邻搜索</td><td>$X_{\text{3DGS}}$ $[B,N,3]$ 与 $X'_{\text{PM}}$ $[B,N,3]$</td><td>PyTorch3D <code>chamfer_distance</code>(内部 KD-tree / 分块 brute-force)</td><td>每点最近邻索引</td><td><code>metric.py:121-128</code></td></tr>
+<tr><td>距离度量</td><td>配对点</td><td><code>norm=2</code>(即平方 L2)</td><td>每点距离</td><td><code>metric.py:127</code></td></tr>
+<tr><td>点维度归约</td><td>每点距离 $[B,N]$</td><td><code>point_reduction="mean"</code></td><td>$[B]$</td><td><code>metric.py:125</code></td></tr>
+<tr><td>批维度</td><td>$[B]$</td><td><code>batch_reduction=None</code>(<b>不归约</b>,返回每样本 loss)</td><td>$[B]$</td><td><code>metric.py:126</code></td></tr>
+<tr><td>NaN 保护</td><td>$[B]$</td><td><code>torch.nan_to_num(nan=0.0)</code> + 打印警告</td><td>$[B]$</td><td><code>metric.py:131-133</code></td></tr>
+<tr><td>大损失抑制</td><td>$[B]$</td><td><code>torch.where(loss&gt;100, loss*1e-5, loss)</code></td><td>$[B]$</td><td><code>metric.py:136</code></td></tr>
+<tr><td>加权归约</td><td>$[B]$</td><td><code>weight * loss.mean()</code></td><td>标量</td><td><code>loss_pcd.py:59</code></td></tr>
+</tbody>
+</table>
+
+<h3>6.4 前向流程(逐步)</h3>
+<ol>
+<li>拿到对齐后的 $X'_{\text{PM}}$(已与 $X_{\text{3DGS}}$ 同坐标系、同基数)。</li>
+<li>对每个 $\mu\in X_{\text{3DGS}}$,在 $X'_{\text{PM}}$ 全集中找 3D 最近点(注意是<b>全视角全局</b>搜索,不限于同视角同像素)。</li>
+<li>取平方 L2 距离,沿点维求均值 → 得到每个 batch 样本一个标量。</li>
+<li>NaN 置零;超过 <code>ignore_large_loss=100.0</code> 的样本 loss 乘 $10^{-5}$(不是置零,<b>保留极小梯度</b>)。</li>
+<li>乘 $\lambda_{\text{PM}}=0.005$,对 batch 求均值后加进总损失。</li>
+</ol>
+
+<div class="mermaid">
+flowchart TD
+    A["X_3DGS 预测高斯中心<br/>[B,N,3]"] --> NN["3D 最近邻搜索<br/>(全局,不限同像素)"]
+    B["X'_PM 对齐后点图<br/>[B,N,3]"] --> NN
+    NN --> D["每点平方 L2 距离<br/>‖μ - p'_nn‖²"]
+    D --> M["沿点维 mean<br/>point_reduction='mean'"]
+    M --> BR["保留 batch 维<br/>batch_reduction=None → [B]"]
+    BR --> NAN{"含 NaN ?"}
+    NAN -->|"是"| Z["nan_to_num(0.0)<br/>并打印 Warning"]
+    NAN -->|"否"| BIG
+    Z --> BIG{"loss > 100 ?"}
+    BIG -->|"是"| S["× 1e-5<br/>(抑制但保留极小梯度)"]
+    BIG -->|"否"| KEEP["原值"]
+    S --> W["× λ_PM = 0.005<br/>再 batch mean"]
+    KEEP --> W
+    W --> TOT["加入 L_total"]
+    style NN fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style BIG fill:#fde68a,stroke:#d97706,color:#78350f
+    style W fill:#dcfce7,stroke:#16a34a,color:#14532d
+</div>
+
+<h3>6.5 监督信号</h3>
+<p>该模块<b>就是</b>监督信号本身。它约束的对象是<b>高斯中心的三维位置</b>,不涉及颜色、不透明度、协方差 —— 这意味着 PM-Loss 只改善"高斯放在哪",不直接改善"高斯长什么样 / 什么颜色"。论文的因果链是:位置更准 → 渲染更准。<span class="uncertain">⚠️【推测】"不约束外观"是本笔记依据式 8 只含 $\mu$ 得出的判断;论文未讨论 PM-Loss 对 $\Sigma/\alpha/c$ 的间接影响。</span></p>
+
+<h3>6.6 本笔记的一个实现细节观察:分辨率对齐与最近邻上采样</h3>
+<p>源码里有一处论文完全没提的处理 —— 点图模型要求输入边长是 <b>14 的倍数</b>(ViT patch size):</p>
+<pre><code># pmloss/metric.py:71-82
+H_ = (h // 14) * 14
+W_ = (w // 14) * 14
+needs_resize = H_ != h or W_ != w
+if needs_resize:
+    resized_context_images = nn.functional.interpolate(
+        context_images.flatten(0, 1), (H_, W_), mode='bilinear', align_corners=False
+    ).view(b, v, c, H_, W_)</code></pre>
+<p>训练分辨率 $256\times448$ 恰好<b>不是</b> 14 的倍数($256=14\times18+4$,$448=14\times32$),所以 <code>needs_resize</code> 恒为真,实际走的是 $252\times448$。随后点图被<b>最近邻插值</b>回原分辨率:</p>
+<pre><code># pmloss/metric.py:94-101
+if needs_resize:
+    world_points = rearrange(world_points, "b v h w c -> (b v) c h w")
+    world_points = nn.functional.interpolate(world_points, (h, w), mode='nearest')
+    world_points = rearrange(world_points, "(b v) c h w -> b v h w c", b=b, v=v)</code></pre>
+<p><b>影响</b>:$256\to252$ 丢掉 4 行像素,再最近邻放大回 256 行,意味着<b>有 4 行(约 1.6%)的点图是重复值</b>。因为 Chamfer 是最近邻匹配 + 全局搜索,这种局部的重复采样对最终损失影响很小,但它确实意味着<b>伪真值并非处处逐像素一一对应</b>。论文正文与附录均未提及此处理。</p>
+</section>
+
+<section class="section" id="s7">
+<h2><span class="num">7</span>损失函数总表</h2>
+
+<p>总损失只有三项(附录 C 给出完整公式):</p>
+<div class="equation">$$L_{\text{total}}=L_{\text{render}}+\lambda_{\text{PM}}L_{\text{PM}}\qquad\text{(式 9)}$$</div>
+<div class="equation">$$L_{\text{render}}=\lambda_{\text{MSE}}L_{\text{MSE}}+\lambda_{\text{LPIPS}}L_{\text{LPIPS}}\qquad\text{(式 10)}$$</div>
+
+<table>
+<thead><tr><th>损失项</th><th>公式 / 定义</th><th>权重(真值)</th><th>作用</th><th>源码出处</th></tr></thead>
+<tbody>
+<tr><td>$L_{\text{MSE}}$</td><td>渲染图与 GT 图逐像素平方差;支持 <code>clamp_large_error</code> 剔除大误差像素、<code>valid_depth_mask</code> 排除无效深度区</td><td><b>1.0</b></td><td>外观重建的主损失</td><td><code>loss_mse.py:33-47</code></td></tr>
+<tr><td>$L_{\text{LPIPS}}$</td><td>LPIPS(VGG backbone)感知相似度</td><td><b>0.05</b></td><td>提升感知质量,抑制模糊</td><td><code>loss_lpips.py:33,54-59</code>;<code>config/experiment/dl3dv.yaml:45-47</code></td></tr>
+<tr class="best"><td>$L_{\text{PM}}$(本文)</td><td>单向 Chamfer(平方 L2),从预测高斯中心指向 Umeyama 对齐后的点图</td><td><b>0.005</b></td><td>在 3D 空间正则几何,消除边界处深度不连续导致的碎片高斯</td><td><code>config/loss/pcd.yaml:2</code>;<code>metric.py:121-128</code></td></tr>
+</tbody>
+</table>
+
+<p><b>权重比例的量级感</b>:$\lambda_{\text{PM}}=0.005$ 相对 $\lambda_{\text{MSE}}=1.0$ 很小,但注意 $L_{\text{PM}}$ 是<b>平方距离</b>(量纲是长度的平方,数值通常远大于 1),而 $L_{\text{MSE}}$ 是像素值平方差(量纲 $[0,1]^2$,数值远小于 1)。所以 <b>加权后的实际贡献量级不能只看系数</b> —— 这也解释了为什么源码必须配 <code>ignore_large_loss=100.0</code> 来抑制离群样本。<span class="uncertain">⚠️【推测】"加权后两者量级可比"是本笔记依据量纲的推断,论文未报告各项损失的数值大小。</span></p>
+
+<h3>7.1 与基线训练目标的关系</h3>
+<p>论文强调对比的公平性:两组模型<b>都从公开预训练权重出发</b>,在 DL3DV 上用<b>相同 batch size、相同迭代数</b>微调 —— 唯一差别是有无 PM-Loss。原文:<i>「We prepare two versions for each baseline: one fine-tuned with PM-Loss integrated, and a control version fine-tuned strictly following the baseline's original methodology. This isolates the impact of PM-Loss.」</i></p>
+<p>这一点很重要,因为它意味着表 1 里的 "DepthSplat" 行<b>不是</b>原版 DepthSplat 论文的数字,而是"<b>同流程微调过的对照版</b>"。HF 上同时放出 <code>ori_depthsplat_tuned.ckpt</code> 与 <code>pmloss.ckpt</code> 两个权重,正是为了这个对照。</p>
+</section>
+
+<section class="section" id="s8">
+<h2><span class="num">8</span>逻辑流程图:训练与推理</h2>
+
+<h3>8.1 训练流程</h3>
+<div class="mermaid">
+flowchart TD
+    START["一个训练 step"] --> DATA["DataLoader 取 batch<br/>context: [B,V,3,256,448] 归一化到 [0,1]<br/>+ GT 位姿 K / extrinsics"]
+    DATA --> FW["DepthSplat 前向<br/>(offset_mode=unconstrained)"]
+    FW --> GAUSS["高斯中心 X_3DGS<br/>[B, V·H·W, 3]"]
+    DATA --> CROP["h,w → 252,448<br/>(14 的倍数,bilinear)"]
+    CROP --> AMP["torch.cuda.amp.autocast<br/>dtype=bf16(A100/3090) 或 fp16"]
+    AMP --> VGGT["VGGT-1B 前向<br/>eval + requires_grad=False"]
+    VGGT --> WP["world_points [B,V,252,448,3]"]
+    WP --> UP["nearest 插值回 256×448"]
+    UP --> FLAT["rearrange → [B, V·H·W, 3]<br/>= X_PM"]
+    FLAT --> UMEY["Umeyama 逐 batch 对齐<br/>source=X_PM, target=X_3DGS<br/>0.9 ms"]
+    GAUSS --> UMEY
+    UMEY --> CD["单向 Chamfer<br/>single_directional=True<br/>norm=2, 64.1 ms"]
+    CD --> STAB["NaN→0; >100 则 ×1e-5"]
+    STAB --> W["× 0.005 → batch mean"]
+    GAUSS --> REND["光栅化渲染 target 视角<br/>(4 个 target views)"]
+    REND --> MSE["L_MSE × 1.0"]
+    REND --> LP["L_LPIPS × 0.05"]
+    W --> SUM["L_total 求和"]
+    MSE --> SUM
+    LP --> SUM
+    SUM --> BACK["反向: 梯度只回 DepthSplat<br/>(VGGT 无梯度)"]
+    BACK --> OPT["AdamW, lr=2e-4<br/>warm_up 2000, wd 0.01<br/>grad_clip 0.5"]
+    OPT --> START
+    style VGGT fill:#fde68a,stroke:#d97706,color:#78350f
+    style UMEY fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style CD fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style SUM fill:#dcfce7,stroke:#16a34a,color:#14532d
+</div>
+
+<h3>8.2 推理流程(与基线完全一致)</h3>
+<div class="mermaid">
+flowchart LR
+    I["2 张上下文图<br/>[1,2,3,256,448]<br/>+ 位姿"] --> ENC["DepthSplat Encoder<br/>(multiview_trans_nearest_n_views=3<br/>costvolume_nearest_n_views=3<br/>offset_mode=unconstrained)"]
+    ENC --> G["3D 高斯<br/>means/covariances/harmonics/opacities"]
+    G --> R["CUDA 光栅化<br/>渲染目标视角"]
+    R --> OUT["新视角图像<br/>PSNR / SSIM / LPIPS"]
+    NOTE["❌ 推理期不加载 VGGT<br/>❌ 不做 Umeyama<br/>❌ 不算 Chamfer<br/>→ 零额外开销"]
+    NOTE -.-> ENC
+    style NOTE fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
+    style OUT fill:#dcfce7,stroke:#16a34a,color:#14532d
+</div>
+
+<div class="callout key">
+<b>为什么"零推理开销"是这篇文章最重要的工程属性</b><br>
+对比库内 <a href="3D-20250529-ZPressor.html" style="color:var(--accent)">ZPressor</a>(改架构,推理期引入额外 cross-attention 耗时)和 <a href="3D-20250314-VGGT.html" style="color:var(--accent)">VGGT</a>(大模型本身要跑推理),PM-Loss 把全部成本压在训练期。对已部署的前馈 3DGS 推理服务而言,这是<b>免费的精度升级</b> —— 换权重即可,不改 serving 代码、不加显存。
+</div>
+</section>
+<section class="section" id="s9">
+<h2><span class="num">9</span>⚙️ 工程实现细节</h2>
+
+<h3>9.1 环境与依赖</h3>
+<table>
+<thead><tr><th>项</th><th>值</th><th>出处</th></tr></thead>
+<tbody>
+<tr><td>Python</td><td>3.10</td><td><code>README.md:45</code></td></tr>
+<tr><td>PyTorch / torchvision</td><td>2.4.0 / 0.19.0(CUDA 12.4 index)</td><td><code>README.md:48</code></td></tr>
+<tr><td>xformers</td><td>0.0.27.post2</td><td><code>README.md:49</code></td></tr>
+<tr><td>PyTorch3D</td><td>从 git 装(Chamfer 依赖,训练必需)</td><td><code>README.md:50</code>;<code>requirements.txt</code> 无它</td></tr>
+<tr><td>点图后端</td><td><code>facebook/VGGT-1B</code>(默认)或 <code>depth-anything/DA3NESTED-GIANT-LARGE</code></td><td><code>metric.py:30</code>;<code>utils.py:114</code></td></tr>
+<tr><td>光栅化</td><td><code>dcharatan/diff-gaussian-rasterization-modified</code></td><td><code>requirements.txt:17</code></td></tr>
+<tr><td>硬件</td><td>论文实验:单张 <b>A100</b></td><td>论文 §4.1 Implementation Details</td></tr>
+<tr><td>许可证</td><td>MIT</td><td>仓库 <code>LICENSE</code></td></tr>
+</tbody>
+</table>
+
+<h3>9.2 训练超参(源码真值)</h3>
+<table>
+<thead><tr><th>超参</th><th>值</th><th>出处</th></tr></thead>
+<tbody>
+<tr><td>优化器</td><td>AdamW</td><td>论文 §4.1</td></tr>
+<tr><td>learning rate</td><td><b>2e-4</b>(单目深度分支 <code>lr_monodepth</code>=<b>2e-6</b>)</td><td><code>config/main.yaml:38-39</code></td></tr>
+<tr><td>weight decay</td><td>0.01</td><td><code>config/main.yaml:41</code></td></tr>
+<tr><td>warm-up steps</td><td>2000</td><td><code>config/main.yaml:40</code></td></tr>
+<tr><td>gradient clip</td><td>0.5</td><td><code>config/main.yaml:93</code></td></tr>
+<tr><td>总迭代数</td><td><b>100,000</b>(<code>max_steps: 100_001</code>,DL3DV 微调)</td><td>论文 §4.1;<code>config/experiment/dl3dv.yaml:18</code>;<code>scripts/train.sh:12</code></td></tr>
+<tr><td>训练分辨率</td><td><b>256×448</b>(DepthSplat)/ 256×256(MVSplat)</td><td>论文 §4.1;<code>scripts/train.sh:5</code></td></tr>
+<tr><td>batch size</td><td>DepthSplat: <b>1</b>;MVSplat: <b>12</b></td><td>论文附录 C;<code>config/experiment/dl3dv.yaml:15</code></td></tr>
+<tr><td>context views(训练)</td><td>DepthSplat: 从 <b>2–6 随机</b>(<code>min_views=2</code>/<code>max_views=6</code>);MVSplat: 固定 2</td><td>论文附录 C;<code>scripts/train.sh:7-9</code></td></tr>
+<tr><td>target views(训练)</td><td>DepthSplat: 固定 4(<code>scripts/train.sh</code> 覆盖为 8);MVSplat: 固定 4</td><td>论文附录 C;<code>scripts/train.sh:6</code></td></tr>
+<tr><td>context 视角间距</td><td>训练 <code>min/max_distance</code>=<b>20 / 50</b> 帧索引</td><td><code>scripts/train.sh:10-11</code></td></tr>
+<tr><td>每像素高斯数</td><td><code>gaussians_per_pixel: 1</code></td><td><code>config/experiment/dl3dv.yaml:27</code></td></tr>
+<tr><td>LPIPS backbone</td><td>VGG</td><td><code>loss_lpips.py:33</code></td></tr>
+<tr><td>预训练起点</td><td><code>depthsplat-gs-base-dl3dv-256x448-75cc0183.pth</code> + DA-v2 ViT-B + GMFlow</td><td><code>config/experiment/dl3dv.yaml:76-78</code></td></tr>
+<tr><td>加载策略</td><td><code>no_strict_load: true</code></td><td><code>config/experiment/dl3dv.yaml:79</code></td></tr>
+<tr><td><b>PM-Loss 权重</b></td><td><b>0.005</b></td><td><code>config/loss/pcd.yaml:2</code></td></tr>
+<tr><td><b>PM-Loss 启动步</b></td><td><code>apply_after_step: 0</code>(<b>从第 0 步就生效</b>)</td><td><code>config/loss/pcd.yaml:3</code>;<code>loss_pcd.py:42-43</code></td></tr>
+<tr><td><b>大损失阈值</b></td><td><code>ignore_large_loss: 100.0</code></td><td><code>config/loss/pcd.yaml:6</code>;<code>metric.py:136</code></td></tr>
+<tr><td>MSE 大误差剔除</td><td><code>train_ignore_large_loss: 0.2</code></td><td><code>config/main.yaml:68</code></td></tr>
+<tr><td>随机种子</td><td><code>seed: 111123</code></td><td><code>config/main.yaml:88</code></td></tr>
+</tbody>
+</table>
+
+<h3>9.3 资源账</h3>
+<table>
+<thead><tr><th>项</th><th>值</th><th>条件</th><th>出处</th></tr></thead>
+<tbody>
+<tr><td>Umeyama 对齐耗时</td><td><b>0.9 ms</b></td><td>458,752 个高斯(4 视角 × 256×448,像素对齐)</td><td>论文 Table 5 / Table 6</td></tr>
+<tr><td>Chamfer 耗时</td><td><b>64.1 ms</b></td><td>同上</td><td>论文 Table 5</td></tr>
+<tr class="best"><td>PM-Loss 总开销</td><td><b>65.0 ms / step</b></td><td>同上</td><td>论文 Table 5</td></tr>
+<tr><td>ICP 对齐对比</td><td>238.3 ms</td><td>同样点数</td><td>论文 Table 6(Umeyama 快 <b>265×</b>)</td></tr>
+<tr><td>离线 pointmap 生成</td><td><b>≈0.3 s / scene</b>(VGGT)</td><td>预处理,不计入训练</td><td>论文 §4.2</td></tr>
+<tr><td>训练显存(基线 DepthSplat)</td><td>51.79 GB</td><td>max GPU memory</td><td>论文 Table 7 / Table B</td></tr>
+<tr class="best"><td>训练显存 <b>+PM(离线 pointmap)</b></td><td><b>52.75 GB(+0.96)</b></td><td>VGGT 不占训练显存,约 4×10⁶ 个高斯</td><td>论文 Table B</td></tr>
+<tr class="fail"><td>训练显存 +PM(在线 pointmap)</td><td>57.88 GB(<b>+6.09</b>)</td><td>VGGT-1B 常驻显存</td><td>论文 Table 7 / Table B</td></tr>
+<tr><td>推理额外开销</td><td><b>0</b></td><td>—</td><td>论文 §4.2 / §5</td></tr>
+<tr><td>模型参数量</td><td>PM-Loss 本身<b>无新增可训练参数</b>(VGGT 冻结不计入)</td><td>—</td><td><code>metric.py:32-33</code></td></tr>
+</tbody>
+</table>
+
+<h3>9.4 论文-实现差异(逐行核对后给出)</h3>
+
+<div class="callout red">
+<b>差异 1(最关键):论文反复强调的「离线 pointmap 预处理」,发布的代码里<b>没有实现</b>。</b><br>
+论文正文 §4.2 与附录 A 花了整段篇幅论证:pointmap 生成是预处理步骤,可以完全离线,<i>「the VGGT-1B model itself would not need to occupy VRAM during the actual training process; only the resulting pointmap data would be loaded」</i>,并据此给出 Table B 的 +0.96 GB 这个推荐数字。<br>
+<b>但逐行核对源码后:</b><code>src/loss/loss_pcd.py</code> + <code>dc-walker/pmloss</code> 全仓库<b>没有任何</b> pointmap 缓存 / 落盘 / 加载逻辑。全库检索 <code>offline|cache|npz</code> 无相关实现(仅命中 <code>functools.cache</code> 装饰器与 json 索引)。<code>LossPcd.__init__</code>(<code>loss_pcd.py:28-33</code>)直接实例化 <code>PMLoss(model="vggt")</code>,该构造函数在 <code>metric.py:30</code> 立即 <code>VGGT.from_pretrained(...).to(device)</code> —— <b>VGGT 必然常驻训练显存</b>,走的是 Table B 里 <b>57.88 GB(+6.09)</b> 那一档,而不是论文推荐的 52.75 GB。<br>
+<b>影响</b>:复现者拿到的代码<b>无法直接复现论文声称的显存数字</b>;想吃到 +0.96 GB 那一档,需要自己写缓存管线(对 DL3DV 全量场景做 0.3 s/scene 的 VGGT 推理并落盘,存储成本另算)。<span class="uncertain">⚠️【待核实】本笔记核对的是 2026-12-21 抓取的 <code>aim-uofa/PM-Loss</code> main 分支与 <code>dc-walker/pmloss</code> main 分支;不排除后续提交补上该实现。</span>
+</div>
+
+<table>
+<thead><tr><th>#</th><th>论文表述</th><th>源码实际</th><th>出处</th><th>影响</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>pointmap 可离线预处理,训练只加载点图数据,显存 +0.96 GB</td><td><b>无任何缓存实现</b>,VGGT 必常驻,实际走 +6.09 GB 档</td><td><code>loss_pcd.py:28-33</code>;<code>metric.py:30</code></td><td>高:无法复现推荐显存</td></tr>
+<tr><td>2</td><td>Chamfer 用 PyTorch3D 实现(论文 §4.1 明写)</td><td>✅ 一致,<code>single_directional=True, point_reduction="mean", batch_reduction=None, norm=2</code></td><td><code>metric.py:121-128</code></td><td>—</td></tr>
+<tr><td>3</td><td>点图分辨率与图像一致(隐含)</td><td>输入 crop 到 <b>14 的倍数</b>(256→252),点图再 <code>nearest</code> 放大回 256</td><td><code>metric.py:71-82, 94-101</code></td><td>低:约 4 行(1.6%)点图为重复值,论文未提</td></tr>
+<tr><td>4</td><td>对齐用 Umeyama</td><td>✅ 一致,但<b>逐 batch 循环</b>而非批量 SVD;实现里显式处理反射(<code>S[-1,-1]=-1</code>)</td><td><code>utils.py:38-39, 74-77</code></td><td>低:批大时略慢</td></tr>
+<tr><td>5</td><td>PM-Loss 是 plug-and-play,不改架构</td><td>⚠️ <b>训练脚本强制 <code>offset_mode=unconstrained</code></b>,而 baseline 用 <code>ori</code>;该模式<b>去掉了 offset 的 sigmoid 限幅</b>,注释直接写「因为 chamfer loss 会约束 offset」</td><td><code>scripts/train.sh:2</code>;<code>encoder_depthsplat.py:538-544</code></td><td><b>高</b>:见 §5.3 与 §14</td></tr>
+<tr><td>6</td><td>「naive」的无 PM-Loss 对照组</td><td>对照组同样要 <code>offset_mode=unconstrained</code> 才有可比性,但 <code>scripts/test_dl3dv.sh:24</code> 的对照组命令用的是 <code>offset_mode=ori</code> —— 即<b>对照组与实验组在 offset 模式上不同</b></td><td><code>scripts/test_dl3dv.sh:11 vs 24</code></td><td>中:引入额外变量</td></tr>
+<tr><td>7</td><td>只在 DepthSplat(2024-10 版)上开源</td><td>✅ 一致,论文附录 C 说明用的是 2024 年 10 月初始版而非 2025 年 3 月更新版;仓库<b>无 MVSplat 实验配置</b></td><td>论文附录 C;<code>config/experiment/</code> 仅 <code>acid/dl3dv/re10k</code></td><td>中:MVSplat 数字无法用开源代码复现</td></tr>
+</tbody>
+</table>
+
+<h3>9.5 落地坑</h3>
+<ul>
+<li><b>PyTorch3D 是硬依赖</b>:必须从 git 编译安装,官方不提供匹配的 wheel(与 torch 2.4.0 / CUDA 12.4 组合尤其容易编译失败)。这是接入 PM-Loss 的<b>第一道门槛</b>,而且它只为 Chamfer 一个函数。</li>
+<li><b>VGGT-1B 权重需另行下载</b>(<code>facebook/VGGT-1B</code>,约数 GB),首次运行会触发 HF 下载;DA3 后端默认拉 <code>DA3NESTED-GIANT-LARGE</code>,体积更大。</li>
+<li><b>训练分辨率必须能被 14 整除,否则静默丢行</b>:代码会悄悄 <code>//14*14</code> 裁掉边角,不做警告。若你的分辨率是 224×224(16 倍数)则无此问题;$256\times448$ 这类常见配置必然触发。</li>
+<li><b>bf16 依赖 Ampere 及以上</b>:<code>metric.py:42-45</code> 按 <code>torch.cuda.get_device_capability</code> 选 dtype —— <code>major&gt;=8</code> 用 bf16,否则退到 fp16。<b>RTX 3090 是 sm_86,走 bf16 没问题</b>;老卡走 fp16,数值稳定性需自行验证。</li>
+<li><b>大损失抑制是乘 1e-5 而非置零</b>(<code>metric.py:136</code>),理论上保留了极小梯度;若你的场景 loss 量级本来就大(比如未归一化的世界坐标),阈值 100 可能会<b>长期压住整个 batch</b> —— 需要按自己数据的尺度调 <code>ignore_large_loss</code>。</li>
+<li><b>论文只放出了 DepthSplat 的训练/评测代码</b>,MVSplat 的数字(表 1 下半部分)无法用开源仓库复现。</li>
+<li><b>DL3DV 数据准备需要自己跑 <code>src/scripts/convert_dl3dv.py</code></b>,且脚本里的路径是占位符,必须手改。</li>
+</ul>
+</section>
+<section class="section" id="s10">
+<h2><span class="num">10</span>实验结果</h2>
+
+<h3>10.1 评测协议(这部分决定了数字怎么读)</h3>
+<p>论文的主表用的是<b>视角外推(extrapolation)</b>协议,不是常规的内插:</p>
+<ul>
+<li>2 张 context views;<b>target view 取在 context 覆盖的空间范围之外</b>。</li>
+<li>论文的解释:<i>「This setup often results in target views near scene or object boundaries, which are challenging and help to demonstrate enhancements in edge geometry」</i> —— 外推才看得到边界缺陷。</li>
+<li>具体采样(附录 C):<b>RE10K</b> context 间隔 75 帧索引,在第一个 context 之前采 15 张、第二个之后采 15 张(<b>共 30 张外推视角</b>);<b>DL3DV</b> 因帧间视角变化更大,context 间隔 20 索引,前后各 10 张(<b>共 20 张</b>)。</li>
+</ul>
+<div class="callout warn">
+<b>读表注意</b>:表 1 的绝对数值(如 DepthSplat DL3DV 18.46)比 DepthSplat 原论文的内插数字低得多 —— 这是<b>外推协议</b>导致的,不能与其它论文的内插结果横向比较。附录 Table A 另给了内插设置的结果(§10.4),两组数字<b>不可混用</b>。
+</div>
+
+<h3>10.2 主结果:DL3DV / RealEstate10K 外推(论文 Table 1)</h3>
+<table>
+<thead><tr><th>方法</th><th>DL3DV PSNR↑</th><th>DL3DV SSIM↑</th><th>DL3DV LPIPS↓</th><th>RE10K PSNR↑</th><th>RE10K SSIM↑</th><th>RE10K LPIPS↓</th></tr></thead>
+<tbody>
+<tr><td>DepthSplat</td><td>18.46</td><td>0.689</td><td>0.261</td><td>20.43</td><td>0.788</td><td>0.218</td></tr>
+<tr class="best"><td>DepthSplat <b>+PM</b></td><td><b>20.77</b></td><td><b>0.705</b></td><td><b>0.245</b></td><td><b>22.48</b></td><td><b>0.814</b></td><td><b>0.194</b></td></tr>
+<tr><td>MVSplat</td><td>16.79</td><td>0.592</td><td>0.322</td><td>19.52</td><td>0.757</td><td>0.231</td></tr>
+<tr class="best"><td>MVSplat <b>+PM</b></td><td><b>19.25</b></td><td><b>0.615</b></td><td><b>0.291</b></td><td><b>22.18</b></td><td><b>0.787</b></td><td><b>0.199</b></td></tr>
+</tbody>
+</table>
+<p style="font-size:13px;color:var(--text-dim)">数据来源:论文 Table 1。所有 baseline 均为<b>同流程微调的对照版</b>(§7.1),非原论文数字。</p>
+
+<h4>10.2.1 逐格手算复核</h4>
+<table>
+<thead><tr><th>对比</th><th>ΔPSNR</th><th>ΔSSIM</th><th>ΔLPIPS</th><th>论文"至少 +2 dB"是否成立</th></tr></thead>
+<tbody>
+<tr><td>DepthSplat @ DL3DV</td><td>20.77−18.46 = <b>+2.31</b></td><td>0.705−0.689 = +0.016</td><td>0.245−0.261 = −0.016</td><td>✅</td></tr>
+<tr><td>DepthSplat @ RE10K</td><td>22.48−20.43 = <b>+2.05</b></td><td>0.814−0.788 = +0.026</td><td>0.194−0.218 = −0.024</td><td>✅</td></tr>
+<tr><td>MVSplat @ DL3DV</td><td>19.25−16.79 = <b>+2.46</b></td><td>0.615−0.592 = +0.023</td><td>0.291−0.322 = −0.031</td><td>✅</td></tr>
+<tr><td>MVSplat @ RE10K</td><td>22.18−19.52 = <b>+2.66</b></td><td>0.787−0.757 = +0.030</td><td>0.199−0.231 = −0.032</td><td>✅</td></tr>
+</tbody>
+</table>
+<p>论文 §4.2 的表述是 <i>「a consistent gain of at least 2 dB in PSNR」</i> —— 四组全部 ≥2.05 dB,<b>表述成立</b>。本笔记另观察到:MVSplat 的增益(+2.46 / +2.66)普遍大于 DepthSplat(+2.31 / +2.05),且 <b>弱基线受益更多</b>;这与"MVSplat 没有深度先验、几何更差因此改善空间更大"一致。</p>
+
+<div class="figure">
+  <img src="images/2506.05327/render.png" alt="DL3DV(上两行)与 RealEstate10K(下两行)2 视角外推下的渲染对比,加 PM-Loss 后物体边界明显改善" loading="lazy">
+  <div class="caption"><b>图3</b>(论文 Fig. 3)2 视角外推下的渲染对比。<b>上两行 DL3DV,下两行 RealEstate10K</b>。baseline 在物体边界处出现模糊(第 1、3 行)与黑区(第 2、4 行),加 PM-Loss 后明显缓解。这张图与图1 的分工:图1 讲<b>几何</b>层面的点云缺陷,图3 讲<b>渲染</b>层面的后果。</div>
+</div>
+
+<div class="figure">
+  <img src="images/2506.05327/more_render.png" alt="更多渲染对比:DL3DV 上两行与 RealEstate10K 下四行,2 视角外推设置" loading="lazy">
+  <div class="caption"><b>图4</b>(论文附录 Fig. B)补充渲染对比,DL3DV 上两行 + RealEstate10K <b>下四行</b>(比图3 多两行 RE10K 场景)。论文把它与 Fig. 3 并列是为了说明图3 的结论不是挑样 —— 边界改善在更多场景上重复出现。<b>注意</b>:这张图与图3 同题材同协议,看图3 即可,图4 仅作补充证据。</div>
+</div>
+
+<h3>10.3 几何质量:DTU(论文 Table 2)</h3>
+<p>把高斯中心当点云,与 DTU GT 点云比三个指标:<b>Acc</b>(预测点到 GT 的距离)、<b>Comp</b>(GT 点到预测的距离)、<b>Overall</b>(Chamfer),均<b>越低越好</b>,各报 Mean 与 Median。</p>
+<table>
+<thead><tr><th>输入</th><th>方法</th><th>Acc Mean↓</th><th>Acc Med.↓</th><th>Comp Mean↓</th><th>Comp Med.↓</th><th>Overall Mean↓</th><th>Overall Med.↓</th></tr></thead>
+<tbody>
+<tr><td rowspan="2">2-view</td><td>DepthSplat</td><td>0.264</td><td>0.101</td><td>0.182</td><td>0.200</td><td>0.051</td><td>0.125</td></tr>
+<tr class="best"><td>+PM</td><td><b>0.232</b></td><td><b>0.099</b></td><td><b>0.165</b></td><td><b>0.166</b></td><td><b>0.045</b></td><td><b>0.106</b></td></tr>
+<tr><td rowspan="2">4-view</td><td>DepthSplat</td><td>0.169</td><td>0.066</td><td>0.123</td><td>0.117</td><td>0.022</td><td>0.051</td></tr>
+<tr class="best"><td>+PM</td><td><b>0.156</b></td><td>0.069 <span style="color:var(--red)">(↑)</span></td><td><b>0.113</b></td><td><b>0.076</b></td><td>0.022 <span style="color:var(--text-dim)">(持平)</span></td><td><b>0.049</b></td></tr>
+<tr><td rowspan="2">6-view</td><td>DepthSplat</td><td>0.162</td><td>0.048</td><td>0.105</td><td>0.070</td><td>0.017</td><td>0.044</td></tr>
+<tr class="best"><td>+PM</td><td><b>0.150</b></td><td>0.053 <span style="color:var(--red)">(↑)</span></td><td><b>0.102</b></td><td><b>0.068</b></td><td>0.016</td><td><b>0.042</b></td></tr>
+</tbody>
+</table>
+<p style="font-size:13px;color:var(--text-dim)">数据来源:论文 Table 2(已按 <code>&lt;figure&gt;</code> 块核对列结构,确认 Acc/Comp/Overall 各带 Mean/Med. 两列;原 HTML 表格存在 rowspan 缺列,已按行序补齐)。<b>红色标 (↑) 表示该格 PM-Loss 反而更差</b> —— 详见下方复核。</p>
+
+<h4>10.3.1 逐格复核:论文"一致改善"表述的边界</h4>
+<table>
+<thead><tr><th>视角数</th><th>指标</th><th>Δ(PM − baseline)</th><th>方向</th></tr></thead>
+<tbody>
+<tr><td>2-view</td><td>6 个指标全部</td><td>−0.032 / −0.002 / −0.017 / −0.034 / −0.006 / −0.019</td><td>✅ 全部改善</td></tr>
+<tr><td rowspan="3">4-view</td><td>Acc Med.</td><td>0.069 − 0.066 = <b>+0.003</b></td><td class="fail">❌ 变差</td></tr>
+<tr><td>Overall Mean</td><td>0.022 − 0.022 = <b>0.000</b></td><td>⚠️ 持平</td></tr>
+<tr><td>其余 4 项</td><td>−0.013 / −0.010 / −0.041 / −0.002</td><td>✅ 改善</td></tr>
+<tr><td rowspan="2">6-view</td><td>Acc Med.</td><td>0.053 − 0.048 = <b>+0.005</b></td><td class="fail">❌ 变差</td></tr>
+<tr><td>其余 5 项</td><td>−0.012 / −0.003 / −0.002 / −0.001 / −0.002</td><td>✅ 改善</td></tr>
+</tbody>
+</table>
+<div class="callout warn">
+<b>本笔记的发现:Table 2 并非"全部指标一致改善"</b>。<br>
+论文 §4.2 原文写 <i>「The consistent improvements brought by our PM-Loss further confirm its robustness」</i>,Table 2 的 caption 也写 <i>「Adding PM-Loss consistently improves geometry across different numbers of input views」</i>。<br>
+<b>但逐格手算显示</b>:18 个格子里有 <b>2 处变差</b>(4-view Acc Med. +0.003、6-view Acc Med. +0.005)、<b>1 处持平</b>(4-view Overall Mean)。变差的两格都出现在 <b>Acc 的 Median</b> 上。<br>
+<b>机制解释</b>(本笔记判断):<b>Acc(Accuracy)= 预测点到 GT 的距离</b>,它对<b>少数离群点</b>敏感 —— 而 Median 恰恰是抗离群统计量。PM-Loss 把边界处的碎片高斯拉回来了(所以 Mean 改善),但也可能把少量点<b>拉到了略偏的位置</b>(所以 Median 略微变差)。这是一个"整体变好、局部中位数略差"的模式,不是随机噪声。<br>
+<b>结论</b>:论文"consistently improves"的表述<b>在 Mean 层面成立,在 Median 层面不成立</b>。库内引用这组数字时建议按 Mean 说话。
+</div>
+
+<div class="figure">
+  <img src="images/2506.05327/gs_dtu.png" alt="DTU 数据集上反投影高斯的定性对比" loading="lazy">
+  <div class="caption"><b>图5</b>(论文 Fig. 5)DTU 上的 3D 高斯定性对比。DTU 是有 GT 点云与深度图的受控实验室场景,是本文唯一能给出<b>定量几何指标</b>的数据集。</div>
+</div>
+
+<h3>10.4 视角内插设置(附录 Table A)</h3>
+<table>
+<thead><tr><th>方法</th><th>PSNR↑</th><th>SSIM↑</th><th>LPIPS↓</th><th>ΔPSNR(手算)</th></tr></thead>
+<tbody>
+<tr><td>DepthSplat</td><td>19.05</td><td>0.610</td><td>0.313</td><td>—</td></tr>
+<tr class="best"><td>DepthSplat+PM</td><td><b>19.86</b></td><td><b>0.641</b></td><td><b>0.298</b></td><td><b>+0.81</b></td></tr>
+<tr><td>MVSplat</td><td>17.59</td><td>0.514</td><td>0.396</td><td>—</td></tr>
+<tr class="best"><td>MVSplat+PM</td><td><b>17.81</b></td><td><b>0.520</b></td><td><b>0.380</b></td><td><b>+0.22</b></td></tr>
+</tbody>
+</table>
+<p style="font-size:13px;color:var(--text-dim)">数据来源:论文附录 Table A(DepthSplat 官方评测集,DL3DV,2 输入视角,内插设置)。</p>
+<div class="callout tip">
+<b>内插 vs 外推的增益差是本文最有力的自证</b><br>
+内插设置下 PM-Loss 的增益只有 <b>+0.81 / +0.22 dB</b>,而外推设置下是 <b>+2.31 / +2.46 dB</b> —— 差距约 <b>3–11 倍</b>。这恰好<b>验证了论文的核心论点</b>:PM-Loss 改善的是<b>边界几何</b>,而内插视角本来就不太暴露边界缺陷。论文自己也点明:<i>「Extrapolation scenarios more rigorously test the geometric integrity... This focus helps to clearly quantify and showcase improvements in 3D Gaussian geometric quality」</i>。<br>
+<b>反面提醒</b>:这也意味着<b>如果你的下游任务以内插为主</b>(比如固定机位的环绕补帧),PM-Loss 带来的收益会小得多 —— 引用这篇时务必说明任务类型。
+</div>
+
+<h3>10.5 定性几何结果</h3>
+<div class="figure">
+  <img src="images/2506.05327/gs_dl3dv.png" alt="DL3DV 上反投影 3D 高斯的定性对比:DepthSplat 在边界处有漂浮物与噪声,加 PM-Loss 后边界更干净" loading="lazy">
+  <div class="caption"><b>图6</b>(论文 Fig. 4)DL3DV 上未渲染、直接看高斯的对比。DepthSplat 在边界处有明显的漂浮物(floating artifacts)与噪声,加 PM-Loss 后边界更锐利干净。<b>这张图比渲染对比更能说明问题</b>:它直接展示了 loss 作用的对象 —— 高斯位置本身。</div>
+</div>
+
+<div class="figure">
+  <img src="images/2506.05327/more_gs_dl3dv.png" alt="DL3DV 上更多场景的 3D 高斯对比" loading="lazy">
+  <div class="caption"><b>图7</b>(论文附录 Fig. C)DL3DV 上更多场景的 3D 高斯对比。作用同图4 —— 佐证图6 的边界改善结论不是挑样。<b>看图6 即可</b>,图7 仅作补充证据。</div>
+</div>
+</section>
+
+<section class="section" id="s11">
+<h2><span class="num">11</span>消融实验</h2>
+
+<h3>11.1 距离度量方式:3D 最近邻 vs 2D 逐像素对应(论文 Table 3)</h3>
+<table>
+<thead><tr><th>距离度量</th><th>Acc Mean↓</th><th>Acc Med.↓</th><th>Comp Mean↓</th><th>Comp Med.↓</th><th>Overall Mean↓</th><th>Overall Med.↓</th></tr></thead>
+<tbody>
+<tr><td>2D "one-to-one" depth loss</td><td>0.254</td><td>0.096</td><td>0.175</td><td>0.179</td><td>0.048</td><td>0.114</td></tr>
+<tr class="best"><td>3D "nearest-neighbors" chamfer loss</td><td><b>0.232</b></td><td>0.099 <span style="color:var(--red)">(↑)</span></td><td><b>0.165</b></td><td><b>0.166</b></td><td><b>0.045</b></td><td><b>0.106</b></td></tr>
+</tbody>
+</table>
+<p style="font-size:13px;color:var(--text-dim)">数据来源:论文 Table 3(DTU,2-view,与 Table 2 首组同条件)。2D 变体即"用天然逐像素对应",论文说明这是 VGGT / Fast3R 训练时用的点图损失形式(去掉 confidence 分支,因为本文 backbone 不预测置信度掩码)。</p>
+
+<h4>11.1.1 复核:这里的"一致优于"同样有例外</h4>
+<table>
+<thead><tr><th>指标</th><th>Δ(3D − 2D)</th><th>方向</th></tr></thead>
+<tbody>
+<tr><td>Acc Mean</td><td>0.232 − 0.254 = <b>−0.022</b></td><td>✅ 大幅改善(−8.7%)</td></tr>
+<tr><td>Acc Med.</td><td>0.099 − 0.096 = <b>+0.003</b></td><td class="fail">❌ 变差(+3.1%)</td></tr>
+<tr><td>Comp Mean</td><td>0.165 − 0.175 = −0.010</td><td>✅</td></tr>
+<tr><td>Comp Med.</td><td>0.166 − 0.179 = −0.013</td><td>✅</td></tr>
+<tr><td>Overall Mean</td><td>0.045 − 0.048 = −0.003</td><td>✅</td></tr>
+<tr><td>Overall Med.</td><td>0.106 − 0.114 = −0.008</td><td>✅</td></tr>
+</tbody>
+</table>
+<div class="callout warn">
+<b>与 Table 2 完全同型的模式</b>:论文写 3D 变体 <i>「consistently outperforms the 2D alternative across several challenging point cloud metrics」</i> —— 6 项里 <b>5 项改善、1 项(Acc Med.)变差</b>。<br>
+<b>注意这不是巧合</b>:Table 2 的 2-view 行里,PM-Loss 的 Acc Med. 是 0.099,基线是 0.101;Table 3 的 3D 行 Acc Med. 也是 0.099,2D 行是 0.096 —— 数字完全对得上(同一组实验,只是把基线换成了 2D loss 变体)。<br>
+<b>所以真实结论是</b>:3D 最近邻匹配在 <b>Mean(整体误差)</b> 上稳定优于 2D 对应,在 <b>Acc Median</b> 上略差。论文把它概括成"consistently outperforms"是<b>略微过强</b>的表述。本笔记的建议:引用时用"在 5/6 项指标上优于,其中 Acc Mean 改善 8.7% 最显著"。
+</div>
+
+<h3>11.2 点图来源:VGGT vs Fast3R(论文 Table 4)</h3>
+<table>
+<thead><tr><th>点图来源</th><th>DL3DV PSNR↑</th><th>DL3DV SSIM↑</th><th>DL3DV LPIPS↓</th><th>RE10K PSNR↑</th><th>RE10K SSIM↑</th><th>RE10K LPIPS↓</th></tr></thead>
+<tbody>
+<tr><td>w/o pointmap(= baseline)</td><td>18.46</td><td>0.689</td><td>0.261</td><td>20.43</td><td>0.788</td><td>0.218</td></tr>
+<tr><td>Fast3R</td><td>20.51</td><td>0.690</td><td>0.257</td><td>22.43</td><td>0.812</td><td>0.197</td></tr>
+<tr class="best"><td>VGGT</td><td><b>20.77</b></td><td><b>0.705</b></td><td><b>0.245</b></td><td><b>22.48</b></td><td><b>0.814</b></td><td><b>0.194</b></td></tr>
+</tbody>
+</table>
+<p style="font-size:13px;color:var(--text-dim)">数据来源:论文 Table 4。注意 "w/o pointmap" 行与 Table 1 的 DepthSplat 行<b>逐格相同</b>(18.46/0.689/0.261/20.43/0.788/0.218)—— 确认是同一对照组,自洽。</p>
+
+<h4>11.2.1 逐格复核</h4>
+<table>
+<thead><tr><th>对比</th><th>DL3DV ΔPSNR</th><th>RE10K ΔPSNR</th><th>结论</th></tr></thead>
+<tbody>
+<tr><td>Fast3R vs baseline</td><td>20.51−18.46 = <b>+2.05</b></td><td>22.43−20.43 = <b>+2.00</b></td><td>✅ 点图先验本身有效</td></tr>
+<tr><td>VGGT vs baseline</td><td>+2.31</td><td>+2.05</td><td>✅</td></tr>
+<tr><td>VGGT vs Fast3R</td><td>20.77−20.51 = <b>+0.26</b></td><td>22.48−22.43 = <b>+0.05</b></td><td>⚠️ 差距很小</td></tr>
+</tbody>
+</table>
+<p>论文的说法是 <i>「using pointmaps from Fast3R yields slightly lower performance on both datasets, while still significantly outperforming the baseline」</i>,并指出 <i>「a larger gain from VGGT over Fast3R on DL3DV (+0.2dB PSNR) than on RE10K (+0.05dB PSNR)」</i> —— 本笔记复核为 <b>+0.26 dB / +0.05 dB</b>,论文写的 "+0.2dB" 是取整表述,量级吻合。</p>
+
+<div class="callout key">
+<b>这张表最重要的信息不是"VGGT 更好",而是"点图来源可替换"</b><br>
+Fast3R 与 VGGT 的差距只有 <b>0.05–0.26 dB</b>,而两者相对 baseline 的增益都是 <b>+2 dB</b>。也就是说 <b>增益的 90%+ 来自"用了点图先验"这件事本身,而不是"用了最好的点图模型"</b>。<br>
+<b>对本库的工程含义</b>:想复现 PM-Loss 的收益,<b>不必强上 VGGT-1B</b>(显存/下载成本最高)。<code>dc-walker/pmloss</code> 已支持 DA3 全系列(base/small/large/giant/nested),用轻量 variant 换掉 VGGT 是低成本试水路径。<span class="uncertain">⚠️【推测】DA3 后端的效果论文未测(论文只测了 VGGT 与 Fast3R);DA3 支持是 2025-11-21 的仓库提交,晚于论文。</span>
+</div>
+
+<h3>11.3 效率消融:对齐方式与显存(论文 Table 5/6/7)</h3>
+<table>
+<thead><tr><th>表</th><th>项</th><th>值</th><th>结论</th></tr></thead>
+<tbody>
+<tr><td rowspan="3">Table 5<br/>耗时分解</td><td>Alignment(Umeyama)</td><td>0.9 ms</td><td rowspan="3">总开销 65.0 ms / step,<b>Chamfer 占 98.6%</b></td></tr>
+<tr><td>Chamfer Distance</td><td>64.1 ms</td></tr>
+<tr><td><b>Total</b></td><td><b>65.0 ms</b></td></tr>
+<tr><td rowspan="2">Table 6<br/>对齐方法对比</td><td>Umeyama</td><td>0.9 ms</td><td rowspan="2">Umeyama 快 <b>265×</b>(238.3/0.9 = 264.8)</td></tr>
+<tr class="fail"><td>ICP</td><td>238.3 ms</td></tr>
+<tr><td rowspan="3">Table 7 / B<br/>显存</td><td>DepthSplat baseline</td><td>51.79 GB</td><td rowspan="3">离线预处理是推荐路径,<b>但代码未实现</b>(§9.4 差异 1)</td></tr>
+<tr class="best"><td>+PM(离线 pointmap)</td><td>52.75 GB(<b>+0.96</b>)</td></tr>
+<tr class="fail"><td>+PM(在线 pointmap)</td><td>57.88 GB(<b>+6.09</b>)</td></tr>
+</tbody>
+</table>
+
+<div class="callout warn">
+<b>本笔记的发现:论文正文的表格引用编号错位了两处</b><br>
+逐句核对原文后发现:<br>
+① §4.2 写 <i>「our PM-Loss introduces only a minor time overhead of about 60ms... (see Tab. 5)」</i> —— 时间开销确实在 <b>Table 5</b>(Timing breakdown),此处<b>正确</b>;但同段前文写 <i>「e.g., using ICP would take around 250ms for the same number of 3D Gaussians (see Tab. 7)」</i> —— ICP 对比实际在 <b>Table 6</b>,Table 7 是显存表;<br>
+② §4.2 写 <i>「our PM-Loss increases training VRAM by 6.09GB Tab. 7」</i> —— 此处<b>正确</b>;<br>
+③ §4.2 写 <i>「we find that the Umeyama algorithm can efficiently align the two point clouds (see Tab. 5)」</i>(§1 末尾)—— 对齐效率应引 <b>Table 6</b>,Table 5 是耗时分解表;<br>
+④ §4.2 写 <i>「As reported in Tab. 5, using pointmaps from Fast3R yields slightly lower performance」</i> —— 点图对比实际在 <b>Table 4</b>,而 arXiv HTML 里 Table 4 的 <code>figure id</code> 是 <code>S4.T5</code>(与正文 Table 5 的 <code>id</code> 冲突),<b>这是 LaTeXML 转换导致的编号与 id 错位</b>,很可能是排版/宏包层面的小问题而非内容错误。<br>
+<b>影响</b>:纯引用编号错位,不影响结论。本笔记已在各表处标注正确编号。<span class="uncertain">⚠️【推测】"LaTeXML 转换导致 id 错位"是本笔记基于 <code>&lt;figure id="S4.T5"&gt;</code> 实际承载 Table 4 内容这一现象的推断;未对照 PDF 原件。</span>
+</div>
+
+<h3>11.4 附录补充分析</h3>
+<div class="grid-2">
+  <div class="card"><h4>离线 pointmap 的显存分析(附录 A)</h4>原文:<i>「our PM-Loss adds only a modest 0.96GB to DepthSplat's VRAM usage (52.75GB vs. 51.79GB). This small overhead, even when handling a large number of 3D Gaussians (e.g., approximately 4×10⁶), primarily accounts for storing the loaded pointmap data and the computations for our online loss components」</i>。<br><b>关键</b>:4×10⁶ 个高斯 × 3 × fp32 = <b>48 MB</b> 点图数据 —— 0.96 GB 里绝大部分是 Chamfer 的中间张量(KD-tree/距离矩阵),不是点图存储本身。<span class="uncertain">⚠️【推测】"48 MB" 为本笔记按 4×10⁶×3×4 字节手算,论文未给点图数据体积。</span></div>
+  <div class="card"><h4>与 NoPoSplat 的对比(附录 A, Table C)</h4>论文用这张表论证"挂 Gaussian head 的路线代价大":NoPoSplat <b>611M 参数</b> vs MVSplat <b>12M</b>(51×);无位姿对齐时 PSNR <b>24.70</b> <b>低于</b> MVSplat 的 <b>26.39</b>;有位姿对齐才到 26.79,但耗时从 2.8 ms 涨到 <b>2840 ms</b>(1014×)。<br><b>注意口径</b>:这张表的 MVSplat 数字是<b>内插</b>设置(26.39),不能与表 1 的外推数字(16.79)比较。</div>
+</div>
+
+<div class="figure">
+  <img src="images/2506.05327/limitation.png" alt="局限性:VGGT 点图在天空区域的错误(左)会经 PM-Loss 传导到 DepthSplat+PM 的高斯里(右)" loading="lazy">
+  <div class="caption"><b>图8</b>(论文附录 Figure A)<b>失败案例</b>。左:VGGT 点图在天空等区域本身不准;右:DepthSplat+PM 的 3D 高斯里能直接看到这些先验错误。这是论文<b>主动展示</b>的局限,与 §2.1 说的"假设失效条件"完全对应 —— 点图质量是天花板。</div>
+</div>
+</section>
+<section class="section" id="s12">
+<h2><span class="num">12</span>🔄 同类方法对比分析</h2>
+
+<h3>12.1 横向对比表</h3>
+<p>PM-Loss 属于「<b>把几何先验注入前馈 3DGS</b>」这一族。下面按固定维度对比 5 个方法 —— 除论文自己的 baseline(DepthSplat / MVSplat)外,包含 <b>ZPressor(同组前作,架构侧改进)、NoPoSplat(点图 + Gaussian head 路线)、Splatt3R(同上)</b>。</p>
+
+<table>
+<thead><tr><th>方法</th><th>年份</th><th>输入假设</th><th>场景表示</th><th>监督信号</th><th>训练数据</th><th>训练时长</th><th>推理耗时</th><th>显存</th><th>关键指标</th><th>开源</th></tr></thead>
+<tbody>
+<tr class="best"><td><b>PM-Loss(本文)</b></td><td>2025-06<br/>(3DV 2026)</td><td>2–6 张已标定位姿图像</td><td>像素对齐 3DGS<br/>(深度反投影)</td><td>MSE + LPIPS<br/>+ <b>点图 Chamfer</b></td><td>DL3DV 微调<br/>100K iter</td><td>微调 100K 步<br/>(单 A100)</td><td><b>0 额外</b><br/>(纯训练期)</td><td>+6.09 GB(在线)<br/><b>+0.96 GB(离线)</b></td><td>DL3DV 外推<br/><b>20.77</b> PSNR<br/>(+2.31)</td><td>✅ MIT<br/>loss 独立 pip 包</td></tr>
+<tr><td>DepthSplat<br/>(baseline)</td><td>2024-10<br/>(CVPR 2025)</td><td>2–6 张已标定位姿图像</td><td>像素对齐 3DGS<br/>(深度反投影)</td><td>MSE + LPIPS<br/>+ 单目深度先验</td><td>DL3DV / RE10K</td><td>—</td><td>基准</td><td>51.79 GB<br/>(本文微调配置)</td><td>DL3DV 外推<br/>18.46 PSNR</td><td>✅</td></tr>
+<tr><td>MVSplat<br/>(baseline)</td><td>2024<br/>(ECCV 2024)</td><td>2 张已标定位姿图像</td><td>像素对齐 3DGS<br/>(cost volume)</td><td>MSE + LPIPS</td><td>RE10K / DL3DV</td><td>—</td><td>1.4 ms<br/>(Table C,内插)</td><td>—</td><td>RE10K 外推<br/>19.52 PSNR</td><td>✅</td></tr>
+<tr><td>ZPressor<br/>(同组前作)</td><td>2025-05<br/>(NeurIPS 2025)</td><td>多视角(≥12)已标定位姿</td><td>像素对齐 3DGS<br/>+ <b>视角维瓶颈压缩</b></td><td>MSE + LPIPS<br/>(+ IB 损失,仅 DepthSplat)</td><td>DL3DV / RE10K</td><td>—</td><td>36 视角<br/>205 ms</td><td>36 视角<br/>3.59 GB</td><td>DL3DV 36 视角<br/><b>23.88</b> PSNR<br/>(+4.65)</td><td>✅ MIT<br/>独立 pip 包</td></tr>
+<tr><td>NoPoSplat</td><td>2024<br/>(ICLR 2025)</td><td><b>无位姿</b>稀疏图像</td><td>3DGS<br/>(点图 backbone + Gaussian head)</td><td>点图回归 + 渲染</td><td>—</td><td>—</td><td>2.8 ms(无对齐)<br/><b>2840 ms</b>(有对齐)</td><td>—</td><td>24.70 / 26.79 PSNR<br/>(内插,无/有对齐)</td><td>✅</td></tr>
+<tr><td>Splatt3R</td><td>2024-08</td><td><b>无标定</b>图像对</td><td>3DGS<br/>(DUSt3R + Gaussian head)</td><td>点图回归 + 渲染</td><td>—</td><td>—</td><td>—</td><td>—</td><td>仅 ScanNet 评测<br/>(论文 §1 指出)</td><td>✅</td></tr>
+</tbody>
+</table>
+<p style="font-size:13px;color:var(--text-dim)">数据来源:PM-Loss / DepthSplat / MVSplat 各列取自本文论文 Table 1 / Table 7 / Table B / Table C;ZPressor 列取自库内 <a href="3D-20250529-ZPressor.html" style="color:var(--accent)">ZPressor 笔记</a>(其 36 视角数字来自该论文 Fig. 5);NoPoSplat / Splatt3R 取自本文论文 §1 与附录 Table C。<b>口径警告</b>:Table C 的 MVSplat / NoPoSplat 数字是<b>内插</b>设置,与表 1 的<b>外推</b>数字不可混比。</p>
+
+<h3>12.2 对比结论:为什么 PM-Loss 强 / 弱</h3>
+<ol>
+<li><b>PM-Loss 的最强项:唯一做到"零推理成本"的几何改进</b>。ZPressor 改架构(36 视角仍需 205 ms)、NoPoSplat 需 611M 参数且最优结果要 2.84 s 测试期对齐,而 PM-Loss 把成本全压在训练期。对已部署的前馈推理服务,这是<b>换权重即得</b>的升级,这是其它路线做不到的。</li>
+<li><b>PM-Loss 的机制优势:绕开位姿困境</b>。点图模型隐含粗位姿,深度路线依赖精确位姿,两者直接结合会冲突(§2.2)。PM-Loss 用 Umeyama 把这个冲突<b>转化为一个可解的闭式对齐问题</b>,因为两者有一一对应。NoPoSplat 选择"忽略位姿",Splatt3R 选择"只在点图模型见过的数据集上评测" —— 都是回避。</li>
+<li><b>PM-Loss 的实际约束:上限被点图模型锁死</b>。Table 4 显示 Fast3R→VGGT 只差 0.05–0.26 dB,但附录 Figure A 展示了点图错误会直接传导。这构成一个<b>不对称</b>:点图模型的<b>平均</b>质量影响不大,但点图模型的<b>局部错误</b>(天空、反光、细杆)会直接污染高斯。</li>
+<li><b>ZPressor 与 PM-Loss 完全正交,可叠加</b>。前者压缩视角维(治稠密视角退化),后者在 3D 空间正则(治边界不连续),一个改架构一个改损失,互不干扰。两者同组,且 PM-Loss 仓库 README 的 News 栏直接推荐 ZPressor。<span class="uncertain">⚠️【推测】"可叠加"是本笔记基于两者作用维度不同得出的判断;论文未做 ZPressor+PM-Loss 的联合实验。</span></li>
+<li><b>PM-Loss 对内插任务收益有限</b>。附录 Table A 的内插增益只有 +0.81 / +0.22 dB,而外推是 +2.31 / +2.46 dB。这是方法的<b>适用边界</b>,不是缺陷 —— 但选型时必须按任务类型判断。</li>
+<li><b>相比单目深度先验(DepthSplat 自带)的差异</b>:论文的论点不是"深度先验不准",而是"深度先验监督在 2D 空间、且逐帧独立估计缺乏多视角一致性"。PM-Loss 用<b>多视角一致</b>的点图 + <b>3D 空间</b>监督解决这两点。Table 3 的 2D vs 3D 对比(5/6 项改善)部分支持了这个论点。</li>
+</ol>
+
+<h3>12.3 演进定位表</h3>
+<table>
+<thead><tr><th>范式</th><th>代表方法</th><th>核心先验</th><th>局限</th></tr></thead>
+<tbody>
+<tr><td>逐场景优化</td><td>3DGS / 2DGS / GOF</td><td>无(纯光度优化)</td><td>每场景需数分钟到数十分钟;需稠密视角</td></tr>
+<tr><td>前馈 3DGS(深度反投影)</td><td>pixelSplat / MVSplat / DepthSplat</td><td>已知位姿 + 深度表示</td><td><b>边界深度不连续 → 碎片高斯</b>;稠密视角退化</td></tr>
+<tr><td>前馈 3DGS(架构侧压缩)</td><td>ZPressor / ZipSplat</td><td>信息瓶颈 / 视角冗余</td><td>不改善边界几何;仍受深度表示限制</td></tr>
+<tr><td>点图直接出高斯</td><td>Splatt3R / NoPoSplat</td><td>DUSt3R / VGGT 点图</td><td>位姿困境;模型大(611M);测试期对齐慢</td></tr>
+<tr class="best"><td><b>点图作为训练期先验</b></td><td><b>PM-Loss</b></td><td><b>点图的几何平滑性</b></td><td>上限受点图模型质量限制;内插收益小;Chamfer 占 98.6% 开销</td></tr>
+</tbody>
+</table>
+<p><b>演进主线</b>:从"用更好的表示替代深度图"(点图直接出高斯)转向"<b>保留深度表示、只借点图的先验</b>" —— 这是一次典型的<b>把架构问题降级为训练目标问题</b>的做法。PM-Loss 与 ZPressor 代表了同一个思路的两次应用:能用损失/轻量模块解决的,就不要动 backbone。</p>
+
+<h3>12.4 库内交叉引用</h3>
+<div class="grid-2">
+  <div class="card"><h4>直接相关</h4>
+  <ul>
+  <li><a href="3D-20250529-ZPressor.html" style="color:var(--accent)">ZPressor</a> — 同组前作,架构侧压缩。<b>与本文差异</b>:ZPressor 治稠密视角退化(改架构、有推理开销),PM-Loss 治边界不连续(改损失、零推理开销)。二者正交。</li>
+  <li><a href="3D-20250314-VGGT.html" style="color:var(--accent)">VGGT</a> — 本文默认点图源(VGGT-1B)。<b>差异</b>:VGGT 自己是重建模型,本文把它当<b>冻结的教师</b>生成伪真值,不用它的特征做前馈。</li>
+  <li><a href="3D-20251113-Depth-Anything-3.html" style="color:var(--accent)">Depth Anything 3</a> — <code>pmloss</code> 包 2025-11 起支持的<b>可选</b>点图源(默认 <code>DA3NESTED-GIANT-LARGE</code>)。<b>差异</b>:论文只测了 VGGT 与 Fast3R,DA3 支持属论文之后的仓库演进。</li>
+  <li><a href="3D-20231110-前馈3D重建模型综述.html" style="color:var(--accent)">前馈 3D 重建模型综述</a> — 谱系背景。</li>
+  </ul></div>
+  <div class="card"><h4>机制相关(同类问题的不同解法)</h4>
+  <ul>
+  <li><a href="3D-20261006-DensiTok.html" style="color:var(--accent)">DensiTok</a> — token 空间补全未观测视角。<b>注意</b>:非像素对齐的高斯预测会让 PM-Loss 的 Umeyama 一一对应失效(§4.3)。</li>
+  <li><a href="3D-20261018-FineSplat.html" style="color:var(--accent)">FineSplat</a> — 讨论了期望深度在深度不连续处被平滑的问题,与本文动机同源。</li>
+  <li><a href="3D-20260713-AsySplat.html" style="color:var(--accent)">AsySplat</a> — 引用 Long-LRM:纯渲染损失会产生不落在真实表面的 floaters,深度 loss 把 floater 拉回表面。<b>与本文差异</b>:AsySplat 用<b>GT 深度</b>监督,PM-Loss 用<b>点图伪真值</b>(无需 GT depth,这是关键优势)。</li>
+  <li><a href="3D-20260812-3DGS多视角重建SOTA调研.html" style="color:var(--accent)">3DGS 多视角重建 SOTA 调研</a> / <a href="3D-20260814-三维重建质量速度Pareto全谱调研.html" style="color:var(--accent)">Pareto 全谱调研</a> — 定位参考。</li>
+  </ul></div>
+</div>
+</section>
+
+<section class="section" id="s13">
+<h2><span class="num">13</span>🎯 应用场景与落地适配性</h2>
+
+<h3>13.1 能否进我们的 pipeline(vggt_human / 3DGS 拆分架构)</h3>
+<table>
+<thead><tr><th>维度</th><th>适配性判断</th><th>依据</th></tr></thead>
+<tbody>
+<tr><td>直接用于 head_gs / body_gs / scene_gs 训练</td><td>⚠️ <b>部分适用,需改造</b></td><td>PM-Loss 假设"每像素一个高斯、$X_{\text{3DGS}}$ 与点图一一对应"。3DMM 头模驱动的高斯不是像素对齐的,Umeyama 闭式对齐<b>失效</b>。</td></tr>
+<tr><td>用于 <b>scene_gs</b>(场景高斯)</td><td>✅ <b>直接可用</b></td><td>场景高斯通常由深度反投影 / COLMAP 点云初始化,像素对齐成立,正好是 PM-Loss 的目标场景。</td></tr>
+<tr><td>用于前馈式重建分支(如果 pipeline 里有)</td><td>✅ <b>推荐</b></td><td>零推理开销 + 独立 pip 包 + 不改架构,是低风险试水项。</td></tr>
+<tr><td>用于人脸细节(边界清晰度)</td><td>✅ <b>动机高度契合</b></td><td>人脸轮廓、发际线正是典型的深度不连续区,也是 PM-Loss 的主要改善对象。</td></tr>
+<tr><td>硬件门槛</td><td>⚠️ 需确认</td><td>训练需同时驻留 backbone + VGGT-1B。论文用 A100(80GB,51.79 GB 基线)。单卡 <b>3090(24GB)装不下在线模式</b>,必须走离线 pointmap 预处理 —— 而代码没实现(§9.4 差异 1),<b>需自己写缓存管线</b>。</td></tr>
+<tr><td>显存压力(3090 场景)</td><td>⚠️ <b>这是最大的落地障碍</b></td><td>离线模式下 PM-Loss 本身仅 +0.96 GB,但 <b>VGGT-1B 推理本身</b>在 3090 上跑 252×448 多视角也需要相当显存;且 PyTorch3D 需从源码编译。</td></tr>
+</tbody>
+</table>
+
+<div class="callout warn">
+<b>对 vggt_human 最直接的启示:PM-Loss 的思想可以脱离论文实现被复用</b><br>
+本文真正的技术内核是<b>两项</b>:① <b>3D 最近邻匹配比逐像素对应更鲁棒</b>(Table 3,5/6 项改善);② <b>用 Umeyama 闭式对齐替代 ICP,快 265×</b>。这两点<b>与"前馈 3DGS"这个载体无关</b>。<br>
+对我们的 pipeline,可行的改造方向是:在 3DGS 逐场景优化阶段,把<b>预计算的 MHR 头模表面点云 / COLMAP 稀疏点</b>当作"点图",用同样的 Umeyama + 单向 Chamfer 约束 <b>head_gs</b> 的高斯位置 —— 这样能绕开"逐像素对应"的前提。<span class="uncertain">⚠️【推测】这是本笔记的改造设想,未实验验证;单向 Chamfer 对"高斯缺失/多出"无约束,可能需要在 head_gs 上补一个反向项。</span>
+</div>
+
+<h3>13.2 落地成本清单</h3>
+<div class="grid-3">
+  <div class="card"><h4>接入成本(低)</h4><code>pip install git+https://github.com/dc-walker/pmloss</code>,再把 <code>pm_loss(...)</code> 加进训练循环。API 极简:<code>predict_points</code> + <code>context_images</code> 两个必需参数。<b>难点只有一个</b>:PyTorch3D 编译。</div>
+  <div class="card"><h4>数据成本(中)</h4>离线模式需为每个训练场景预计算点图(VGGT ≈0.3 s/scene)。DL3DV 量级(约 10K 场景)约 1 小时,但<b>存储</b>是隐性成本:4×10⁶ 点 × 3 × fp32 ≈ 48 MB/scene,<b>10K 场景 ≈ 480 GB</b>。<span class="uncertain">⚠️【推测】存储估算为本笔记按 4×10⁶ 高斯/场景手算;实际每场景视角数不同,体积会有出入。</span></div>
+  <div class="card"><h4>训练成本(低)</h4>每步 +65 ms(Chamfer 占 98.6%)。若训练总时长由 GPU 前向/反向主导,65 ms 的相对占比通常是个位数百分比。论文未报告端到端训练时长变化。<span class="uncertain">⚠️【待核实】"相对占比个位数"是本笔记按常见训练步耗时量级(数百 ms 到数秒)的估计,论文未给端到端对比。</span></div>
+</div>
+
+<h3>13.3 什么时候不该用 PM-Loss</h3>
+<ul>
+<li><b>下游以内插为主</b>:内插增益仅 +0.22 ~ +0.81 dB(附录 Table A),性价比大幅下降。</li>
+<li><b>训练数据含大量点图模型会出错的区域</b>(大面积天空、玻璃、水面、细杆):附录 Figure A 显示先验错误会直接污染高斯。可用 DA3 / Fast3R 做交叉检查,或对点图加置信度掩码 —— 但后者需自己实现。</li>
+<li><b>backbone 非像素对齐</b>(latent / token 化高斯):Umeyama 的一一对应前提失效。</li>
+<li><b>显存紧张且无法写离线缓存</b>:在线模式 +6.09 GB。</li>
+</ul>
+</section>
+<section class="section" id="s14">
+<h2><span class="num">14</span>可改进方向分析</h2>
+
+<h3>14.1 方法层面</h3>
+
+<div class="card" style="border-left:4px solid var(--red);margin:16px 0">
+<h4>[高优先级] "plug-and-play、不改架构"的说法掩盖了一处架构改动:offset_mode 被强制改成 unconstrained</h4>
+<p><b>问题</b>:论文反复强调 PM-Loss 是纯损失、不碰架构。但训练脚本 <code>scripts/train.sh:2</code> <b>强制</b> <code>model.encoder.offset_mode=unconstrained</code>,而 DepthSplat 的默认是 <code>ori</code>(<code>config/model/encoder/depthsplat.yaml:65</code>)。两者差别是<b>高斯位置的亚像素偏移是否限幅</b>:</p>
+<pre><code># src/model/encoder/encoder_depthsplat.py:538-544
+elif self.cfg.offset_mode == "unconstrained":
+    # Without any activation, make the position more flexible
+    zoom_factor = self.cfg.offset_factor          # 0.5
+    offset_xy = gaussians[..., :2] * zoom_factor  # ← 无激活函数,值域无界
+    # Since the chamfer loss will constrain the offset, no need to limit the range here
+    pixel_size = 1 / torch.tensor((w, h), dtype=torch.float32, device=device)
+    xy_ray = xy_ray + offset_xy * pixel_size</code></pre>
+<p>对比 baseline 的 <code>ori</code> 模式(<code>:545-550</code>)用的是 <code>offset_xy = gaussians[..., :2].sigmoid()</code>,值域被限在 $(0,1)$ 像素内。<b>unconstrained 去掉了 sigmoid,offset 变成无界</b>。源码注释把因果关系写得很直白:<b>"Since the chamfer loss will constrain the offset, no need to limit the range here"</b> —— 即这个架构改动<b>是为 PM-Loss 配套的</b>。</p>
+<p><b>影响</b>:① 这不是"纯损失",而是<b>损失 + 一处架构放宽</b>的组合;② 更麻烦的是 <code>scripts/test_dl3dv.sh</code> 里对照组用 <code>offset_mode=ori</code>(第 24 行)、实验组用 <code>unconstrained</code>(第 11 行)—— <b>两组在 offset 模式上不同,引入了额外变量</b>,表 1 的增益不能完全归因于 PM-Loss 本身。</p>
+<p><b>改进建议</b>:① 补一组 <code>unconstrained + 无 PM-Loss</code> 的消融,才能把"offset 放宽的贡献"与"Chamfer 的贡献"分开;② 或者在 baseline 侧也用 unconstrained 重跑,让对比纯粹化。论文目前的对照组设置让 <b>+2 dB 这个数字的解释力打了折扣</b>。</p>
+</div>
+
+<div class="card" style="border-left:4px solid var(--orange);margin:16px 0">
+<h4>[高优先级] 单向 Chamfer 只约束"不该远",不约束"不该缺" / "不该多"</h4>
+<p><b>问题</b>:式 8 只从 $X_{\text{3DGS}}$ 指向 $X'_{\text{PM}}$ 求最近邻。这意味着<b>预测点云整体塌缩到一个点</b>也能拿到接近 0 的损失(所有 $\mu$ 都离最近参考点很近)。实践中有渲染损失兜底不会塌缩,但从损失设计的角度,<b>单向约束对完整性(Completeness)没有任何直接约束力</b>。</p>
+<p><b>代码佐证</b>:<code>metric.py:124</code> 明确 <code>single_directional=True</code>;论文也把"单向"作为设计选择(§3.2)。但 Table 2 的 <b>Comp(完整性)指标确实在改善</b>(2-view: 0.182 → 0.165)—— 这是<b>间接</b>效应(位置摆对了,覆盖自然变好),不是损失直接优化的结果。</p>
+<p><b>改进建议</b>:加一个权重较小的反向项(双向 Chamfer),或用 <code>single_directional=False</code> 做消融,看 Comp 是否进一步改善。论文没做这个消融,这是<b>一个明显缺失的对照</b>。</p>
+</div>
+
+<div class="card" style="border-left:4px solid var(--orange);margin:16px 0">
+<h4>[中优先级] 点图置信度未被利用</h4>
+<p><b>问题</b>:论文在 §4.2 说明 2D 对比实验时,特意提到「excluding the confidence-aware component, as our backbone does not predict a confidence mask」—— 即点图模型(VGGT / Fast3R)<b>本身是会输出置信度的</b>,但 PM-Loss 把它丢掉了。附录 Figure A 的失败案例(天空区域点图出错)恰恰是最需要置信度掩码的地方。</p>
+<p><b>改进建议</b>:用点图置信度对 Chamfer 做加权(低置信区域的损失权重降低)。这是<b>成本极低、针对性强</b>的改进 —— 源码 <code>metric.py:90</code> 只取 <code>vggt_res["world_points"]</code>,而 VGGT 的输出里就带 <code>world_points_conf</code>,取出来加权即可。</p>
+</div>
+
+<div class="card" style="border-left:4px solid var(--accent);margin:16px 0">
+<h4>[中优先级] Chamfer 占 98.6% 开销,但没有讨论可替代的高效实现</h4>
+<p><b>问题</b>:Table 5 显示 Umeyama 0.9 ms、Chamfer 64.1 ms。Chamfer 用 PyTorch3D 实现,对 458,752 点做全局最近邻搜索。论文把这个开销称为 "minor",但没讨论任何加速方案。</p>
+<p><b>改进建议</b>:① 点数与视角数线性相关($n_{\text{img}}\times H\times W$),训练时 6 视角 = 688,128 点,开销会涨到约 96 ms;② 可用 <b>体素哈希 / 均匀网格</b>替代精确最近邻(因为参考点云密度已知且有对应关系,甚至可以只在<b>邻域窗口</b>内搜 —— 但这会牺牲"重新匹配"的鲁棒性);③ 论文自己指出的一一对应性质其实可以用于<b>缩小搜索范围</b>(例如只在同视角 ±k 像素窗口内搜),这既加速又保留鲁棒性,是个明确的可优化点。</p>
+</div>
+
+<h3>14.2 数据与评估</h3>
+
+<div class="card" style="border-left:4px solid var(--orange);margin:16px 0">
+<h4>[高优先级] "consistently improves" 的表述在 Median 层面不成立(两处)</h4>
+<p><b>问题</b>:§10.3.1 与 §11.1.1 已逐格复核 —— Table 2 有 2 处变差 + 1 处持平,Table 3 有 1 处变差,全部集中在 <b>Acc Median</b>。论文两处 caption 都写 "consistently"。</p>
+<p><b>改进建议</b>:论文应改为"在 Mean 层面一致改善";复现者应注意 <b>Acc Median 是这项方法的弱项</b>,做几何选型时不要只报 Median。</p>
+</div>
+
+<div class="card" style="border-left:4px solid var(--orange);margin:16px 0">
+<h4>[中优先级] 几何指标仅在 DTU(实验室受控场景)验证,缺少真实场景的定量几何评估</h4>
+<p><b>问题</b>:DL3DV 与 RE10K <b>没有 GT 点云</b>,只能做渲染指标;定量几何只有 DTU 的 16 个场景(受控实验室、扫描仪 GT)。而本文的核心主张恰恰是"几何变好"。论文自己的说法:<i>「Since DL3DV contains only real-world scenes without ground truth point clouds, we also evaluate on a standard multi-view stereo benchmark」</i>。</p>
+<p><b>改进建议</b>:补真实场景的度量几何评估(如 ETH3D / Tanks and Temples 的点云 GT,或用激光雷达数据)。这是本文<b>证据链上最薄的一环</b>:渲染指标改善 + 实验室几何改善 → 推论"真实场景几何改善",中间缺一环。</p>
+</div>
+
+<div class="card" style="border-left:4px solid var(--accent);margin:16px 0">
+<h4>[中优先级] 外推协议是自定义的,跨论文可比性弱</h4>
+<p><b>问题</b>:§10.1 的采样策略(context 间隔 75/20 索引,前后各 15/10 张)是本文自定的,评测索引存于仓库 <code>assets/dl3dv_bound_aware.json</code> / <code>re10k_bound_aware.json</code>。数字与其它论文的内插结果<b>不可比</b>。</p>
+<p><b>改进建议</b>:仓库已放出索引文件(这是好的做法),后续工作应<b>沿用同一份索引</b>做外推对比,才能累积可比数字。库内引用本篇数字时必须标注"外推协议"。</p>
+</div>
+
+<h3>14.3 工程实用性</h3>
+
+<div class="card" style="border-left:4px solid var(--red);margin:16px 0">
+<h4>[高优先级] 推荐路径(离线 pointmap,+0.96 GB)未在代码中实现</h4>
+<p><b>问题</b>:见 §9.4 差异 1。论文用整段篇幅论证离线预处理是推荐工作流,但发布代码里 <code>LossPcd.__init__</code> 直接实例化在线 VGGT。复现者按 README 跑,拿到的是 <b>+6.09 GB</b> 那一档。</p>
+<p><b>改进建议</b>:补一个 <code>gt_mode="offline"</code> 分支:预处理脚本把 pointmap 存成 <code>.npy</code>/<code>.pt</code>,训练时 <code>batch</code> 里多带一个 <code>pointmap</code> 键,<code>loss_pcd.py</code> 检测到就直接用。这是<b>论文声称 vs 代码实现落差最大的一处</b>,也是复现该方法显存优势的前提。</p>
+</div>
+
+<div class="card" style="border-left:4px solid var(--orange);margin:16px 0">
+<h4>[中优先级] PyTorch3D 只为一个函数引入,编译门槛高</h4>
+<p><b>问题</b>:整个 PM-Loss 的可导部分只有 Umeyama(纯 torch),Chamfer 依赖 PyTorch3D。而 PyTorch3D 需要从 git 源码编译,与 torch/CUDA 版本耦合紧,失败率不低。</p>
+<p><b>改进建议</b>:用一个纯 PyTorch 的 Chamfer 实现替换(<code>torch.cdist</code> 分块 + <code>min</code>),或依赖 <code>torch-cluster</code> 的 <code>knn</code>。对 458K 点规模,分块 cdist 的显存开销需要注意,但可通过 chunking 控制。这会让 <code>pmloss</code> 包的接入成本从"编译半小时"降到"pip install"。</p>
+</div>
+
+<div class="card" style="border-left:4px solid var(--accent);margin:16px 0">
+<h4>[低优先级] 分辨率对齐的静默丢行</h4>
+<p><b>问题</b>:<code>metric.py:71-72</code> 把边长向下取到 14 的倍数,256×448 → 252×448,然后最近邻放大回来。约 1.6% 的点图是重复值,且<b>无任何警告</b>。</p>
+<p><b>改进建议</b>:改用 padding(补边而非裁边)保持原分辨率,或至少打印一次警告。当前实现虽对结果影响很小,但属于"隐式行为",复现时容易误判。</p>
+</div>
+
+<h3>14.4 优先级总览</h3>
+<table>
+<thead><tr><th>优先级</th><th>问题</th><th>维度</th><th>佐证</th></tr></thead>
+<tbody>
+<tr class="fail"><td><b>[高]</b></td><td>offset_mode=unconstrained 是配套架构改动,且对照组设置不同 → 增益归因不纯</td><td>方法</td><td><code>scripts/train.sh:2</code>;<code>scripts/test_dl3dv.sh:11 vs 24</code>;<code>encoder_depthsplat.py:538-544</code></td></tr>
+<tr class="fail"><td><b>[高]</b></td><td>单向 Chamfer 对完整性无直接约束,缺双向消融</td><td>方法</td><td><code>metric.py:124</code>;论文 §3.2</td></tr>
+<tr class="fail"><td><b>[高]</b></td><td>推荐路径(离线,+0.96GB)代码未实现</td><td>工程</td><td><code>loss_pcd.py:28-33</code>;<code>metric.py:30</code></td></tr>
+<tr class="fail"><td><b>[高]</b></td><td>"consistently improves" 在 Median 层面不成立</td><td>评估</td><td>Table 2 / Table 3 逐格手算</td></tr>
+<tr><td><b>[中]</b></td><td>点图置信度未利用(失败案例正需要它)</td><td>方法</td><td>论文 §4.2;附录 Figure A;<code>metric.py:90</code></td></tr>
+<tr><td><b>[中]</b></td><td>Chamfer 占 98.6% 开销且无加速讨论</td><td>方法</td><td>Table 5</td></tr>
+<tr><td><b>[中]</b></td><td>定量几何仅 DTU 实验室场景,真实场景缺环</td><td>评估</td><td>论文 §4.2</td></tr>
+<tr><td><b>[中]</b></td><td>PyTorch3D 单函数依赖,编译门槛</td><td>工程</td><td><code>README.md:50</code>;<code>requirements.txt</code></td></tr>
+<tr><td><b>[低]</b></td><td>分辨率静默丢行</td><td>工程</td><td><code>metric.py:71-82, 94-101</code></td></tr>
+</tbody>
+</table>
+
+<div class="callout key">
+<b>本笔记认为最关键的三点</b>
+<ol style="margin:8px 0 0 0">
+<li><b>offset_mode 归因问题</b>(方法):它是唯一一处"论文说不改架构、实际改了"的地方,且对照组配置不同。这直接影响 <b>+2 dB 这个核心数字的解释力</b> —— 复现时必须先补这个消融。</li>
+<li><b>离线路径缺失</b>(工程):论文最推荐的工程优势(+0.96 GB)恰好是代码里没有的。对显存受限的场景(比如单卡 3090),这是<b>能不能用</b>的问题,不是"好不好用"。</li>
+<li><b>Median 变差</b>(评估):Table 2/3 的 Acc Median 一致地略差,说明方法的收益模式是"整体误差下降、局部中位数略升"。选型时如果你的下游对<b>少数离群点</b>敏感,这项方法的收益要打问号。</li>
+</ol>
+</div>
+</section>
+
+<section class="section" id="s15">
+<h2><span class="num">15</span>总结与演进定位</h2>
+
+<h3>15.1 这篇论文真正证明了什么</h3>
+<ul>
+<li><b>证明了</b>:深度表示的边界不连续是前馈 3DGS 几何质量的一个<b>可量化、可修复</b>的缺陷。用点图做 3D 空间正则能稳定带来 +2 dB 级别的外推渲染增益,且零推理成本。</li>
+<li><b>证明了</b>:点图与深度图<b>不是替代关系</b> —— 可以在保留深度表示(已知位姿、高效训练)的同时,借点图的平滑性先验。这是本文最有价值的方法论启示。</li>
+<li><b>证明了</b>:点图来源可替换(VGGT / Fast3R 差距仅 0.05–0.26 dB),增益主要来自"用点图先验"这件事本身。</li>
+<li><b>没有证明</b>:① 真实场景的<b>定量</b>几何改善(只有 DTU 实验室场景);② 增益完全来自 Chamfer(offset_mode 变量未剥离);③ 双向 Chamfer 是否更好(无此消融)。</li>
+</ul>
+
+<h3>15.2 在本库脉络里的位置</h3>
+<p>PM-Loss 与 <a href="3D-20250529-ZPressor.html" style="color:var(--accent)">ZPressor</a> 构成同一个思路的两次应用:<b>能用训练目标解决的就不要动 backbone</b>。ZPressor 压缩视角维、PM-Loss 正则几何维,二者都做成独立 pip 包、都宣称架构无关、都由同一批作者完成。这个组合给出了一个清晰的范式 —— <b>前馈 3DGS 的改进可以沿着"训练目标 / 轻量模块"这条线持续叠加,而不必每次重训 backbone</b>。</p>
+<p>对主线(vggt_human 的 3DGS 拆分架构)而言,本文的直接价值不在"能直接拿来用",而在<b>两个可迁移的技术内核</b>:3D 最近邻匹配比逐像素对应更鲁棒(机制层面),以及 Umeyama 闭式对齐替代 ICP(工程层面)。前者可以直接搬到 head_gs 的几何约束上 —— 用 MHR 头模表面点云当"点图",绕开像素对齐前提(§13.1)。</p>
+
+<h3>15.3 一句话评价</h3>
+<div class="callout tip">
+这是一篇<b>工程完成度高、方法简单、结论可信</b>的工作。它的局限不在方法本身,而在<b>证据链的两个缺口</b>(offset_mode 变量未剥离、真实场景定量几何缺失)和<b>代码与论文的一处落差</b>(离线路径未实现)。作为"训练期正则"这一范式的代表,它值得收入本库;但引用其数字时,<b>必须标注外推协议与对照组口径</b>。
+</div>
+</section>
+
+<section class="section" id="s16">
+<h2><span class="num">16</span>👥 研究团队 + 🔗 资源链接</h2>
+
+<h3>16.1 研究团队</h3>
+<table>
+<thead><tr><th>作者</th><th>机构</th><th>备注</th></tr></thead>
+<tbody>
+<tr><td>Duochao Shi(施督超)*</td><td>Zhejiang University</td><td>共同一作;仓库 owner <code>dc-walker</code>;通讯邮箱 dcshi@zju.edu.cn</td></tr>
+<tr><td>Weijie Wang*</td><td>Zhejiang University · GigaAI</td><td>共同一作;<b>ZPressor 一作</b>(<a href="3D-20250529-ZPressor.html" style="color:var(--accent)">笔记</a>)</td></tr>
+<tr><td>Donny Y. Chen</td><td>Monash University</td><td>ZPressor 共同作者;MVSplat 作者之一</td></tr>
+<tr><td>Zeyu Zhang</td><td>Monash University · GigaAI</td><td>ZPressor 共同作者</td></tr>
+<tr><td>Jia-Wang Bian(边家旺)</td><td>MBZUAI</td><td>SC-DepthV3 作者</td></tr>
+<tr><td>Bohan Zhuang(庄博涵)</td><td>Zhejiang University</td><td>ZIP Lab;<b>ZPressor 通讯</b>;MVSplat / MVSplat360 作者</td></tr>
+<tr><td>Chunhua Shen(沈春华)</td><td>Zhejiang University</td><td>ZIP Lab 负责人</td></tr>
+</tbody>
+</table>
+<p style="font-size:13px;color:var(--text-dim)">机构信息来自 arXiv HTML 全文作者块(论文首页脚注标注 <code>∗ Equal contribution</code>)。<b>注</b>:arXiv HTML 的作者-机构对应关系在 LaTeXML 转换后有部分缺失(只明确标注了 Monash / MBZUAI / Zhejiang University / GigaAI),本表按作者块顺序与仓库 README 的个人主页链接推断。<span class="uncertain">⚠️【推测】"Weijie Wang 属 Zhejiang University + GigaAI"、"Zeyu Zhang 属 Monash + GigaAI" 的具体对应依据论文首页的机构序列,未逐一从作者主页核实。</span></p>
+
+<h3>16.2 资源链接</h3>
+<ul>
+<li>📄 <a href="https://arxiv.org/abs/2506.05327" target="_blank" rel="noopener">arXiv abs</a> · 🌐 <a href="https://arxiv.org/html/2506.05327v1" target="_blank" rel="noopener">arXiv HTML 全文(v1)</a> · 📥 <a href="https://arxiv.org/pdf/2506.05327" target="_blank" rel="noopener">PDF</a></li>
+<li>💻 <a href="https://github.com/aim-uofa/PM-Loss" target="_blank" rel="noopener">GitHub: aim-uofa/PM-Loss</a>(训练框架,MIT,DepthSplat 2024-10 版)</li>
+<li>💻 <a href="https://github.com/dc-walker/pmloss" target="_blank" rel="noopener">GitHub: dc-walker/pmloss</a>(loss 独立 pip 包,支持 VGGT / DA3)</li>
+<li>🌐 <a href="https://aim-uofa.github.io/PMLoss" target="_blank" rel="noopener">项目主页</a></li>
+<li>🤗 <a href="https://huggingface.co/dc-walker/PM-Loss" target="_blank" rel="noopener">HuggingFace 权重</a>(<code>pmloss.ckpt</code> / <code>ori_depthsplat_tuned.ckpt</code> 各 1.42 GB)</li>
+<li>🔗 <a href="https://openreview.net/forum?id=0UIic6Mov6" target="_blank" rel="noopener">OpenReview(0UIic6Mov6)</a> — <span class="uncertain">⚠️【待核实】OpenReview 页面对本机访问有反爬验证,未能直接读取 venue/decision 字段;3DV 2026 的依据见本页 hero 说明。</span></li>
+</ul>
+
+<h3>16.3 相关笔记</h3>
+<div class="grid-2">
+  <div class="card"><h4>同组 / 直接前置</h4>
+  <ul>
+  <li><a href="3D-20250529-ZPressor.html" style="color:var(--accent)">ZPressor</a> — 同组前作,架构侧视角压缩</li>
+  <li><a href="3D-20250314-VGGT.html" style="color:var(--accent)">VGGT</a> — 本文默认点图源</li>
+  <li><a href="3D-20251113-Depth-Anything-3.html" style="color:var(--accent)">Depth Anything 3</a> — pmloss 包新增的点图源</li>
+  <li><a href="3D-20231110-前馈3D重建模型综述.html" style="color:var(--accent)">前馈 3D 重建模型综述</a></li>
+  </ul></div>
+  <div class="card"><h4>机制相关</h4>
+  <ul>
+  <li><a href="3D-20261006-DensiTok.html" style="color:var(--accent)">DensiTok</a> — token 空间补全(非像素对齐 → Umeyama 失效)</li>
+  <li><a href="3D-20261018-FineSplat.html" style="color:var(--accent)">FineSplat</a> — 深度不连续处的平滑问题</li>
+  <li><a href="3D-20260713-AsySplat.html" style="color:var(--accent)">AsySplat</a> — 深度监督把 floater 拉回表面(用 GT depth)</li>
+  <li><a href="3D-20260812-3DGS多视角重建SOTA调研.html" style="color:var(--accent)">3DGS 多视角重建 SOTA 调研</a></li>
+  </ul></div>
+</div>
+
+<h3>16.4 本笔记的核验记录</h3>
+<table>
+<thead><tr><th>核验项</th><th>方法</th><th>结果</th></tr></thead>
+<tbody>
+<tr><td>会议信息</td><td>回 arXiv abs 页 comments 字段 + GitHub 仓库标题 + Google Scholar</td><td>⚠️ abs comments <b>未写会议</b>(仅项目页);3DV 2026 依据仓库标题 <code>[3DV 2026] ...</code> 与 Scholar(3DV, pp.1071–1080, IEEE, 2026/3/20)。已在 hero 说明</td></tr>
+<tr><td>开源状态</td><td>解项目页 Code 链接 href + 实际下载两个仓库</td><td>✅ 真实仓库,MIT;<code>aim-uofa/PM-Loss</code> 130 文件 + 13 yaml;<code>dc-walker/pmloss</code> 独立 pip 包</td></tr>
+<tr><td>arXiv 版本</td><td>abs 页 submission history</td><td>✅ 仅 v1(2025-06-05 17:58:23 UTC,2,427 KB);无 v2</td></tr>
+<tr><td>表格列结构</td><td>按 <code>&lt;figure&gt;</code> 块解析原始 DOM(处理 colspan/rowspan)</td><td>✅ 确认 Table 1/2/3/4/5/6/7/A/B/C 结构;修正 Table 2 原 HTML 的 rowspan 缺列</td></tr>
+<tr><td>论文 delta</td><td>逐格手算「ours − baseline」</td><td>⚠️ PSNR 四组全部 ≥2.05 dB(表述成立);但 <b>Table 2 有 2 处变差 + 1 处持平、Table 3 有 1 处变差</b>,均在 Acc Median(§10.3.1 / §11.1.1)</td></tr>
+<tr><td>引用编号</td><td>逐句比对正文引用与表格实际内容</td><td>⚠️ 发现 <b>4 处编号错位</b>(ICP 应引 Table 6 而非 7;Fast3R 应引 Table 4 而非 5;§1 对齐效率应引 Table 6);Table 4 的 figure id 是 <code>S4.T5</code>(LaTeXML 转换导致 id 冲突)</td></tr>
+<tr><td>论文-实现差异</td><td>逐行核对 <code>metric.py</code> / <code>utils.py</code> / <code>loss_pcd.py</code> / <code>encoder_depthsplat.py</code> / 配置文件</td><td>⚠️ <b>7 条差异</b>(§9.4),最关键:① 离线 pointmap 路径未实现;② offset_mode=unconstrained 是配套架构改动且对照组设置不同</td></tr>
+<tr><td>超参真值</td><td>读 <code>config/main.yaml</code> / <code>config/loss/pcd.yaml</code> / <code>config/experiment/*.yaml</code> / <code>scripts/*.sh</code></td><td>✅ λ_PM=0.005、apply_after_step=0、ignore_large_loss=100、lr=2e-4、max_steps=100_001、256×448、batch=1 均已核实并标 file:line</td></tr>
+<tr><td>配图</td><td>按 <code>&lt;figure&gt;</code> 块提 img src + figcaption,curl <code>-C -</code> 断点续传,PNG IEND 校验</td><td>✅ 8 张全部完整下载并校验通过(PDF/PNG 头尾校验)</td></tr>
+<tr><td>配图双向 diff</td><td>「笔记内 <code>src="images/..."</code> 全集」vs「<code>images/2506.05327/</code> 目录文件全集」</td><td>✅ 笔记引用 8 个文件 = 目录 8 个文件,<b>无缺失、无孤儿</b>(附录 Fig. B / Fig. C 两张补充对比图已挂入 §10.2 / §10.5)</td></tr>
+<tr><td>图号一致性</td><td>核对「图N」编号与文档出现顺序</td><td>✅ 图1–图8 按出现顺序递增,无重号;论文 Fig.2(pipeline)作为图2 插入</td></tr>
+</tbody>
+</table>
+
+</section>
+
+<div class="footer">
+📝 阅读笔记 · 生成于 2026-12-21 · 领域:3D 重建 / 前馈 3DGS / 训练期几何正则<br>
+<span style="font-size:12px">本笔记依据 arXiv:2506.05327v1(2025-06-05)全文 + <code>aim-uofa/PM-Loss</code> 与 <code>dc-walker/pmloss</code> 源码逐行核对撰写。所有数字均可回原文表格或源码 file:line 核对;不确定处已用【推测】/【待核实】标注。</span>
+</div>
+
+</div>
+
+<script>mermaid.initialize({startOnLoad:true, theme:'default', flowchart:{curve:'basis', useMaxWidth:true}});</script>
+</body>
+</html>

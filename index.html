@@ -257,8 +257,8 @@ tr:nth-child(even) { background: var(--code-bg); }
 <div class="container">
 <div class="filter-bar" id="filterBar">
     <input type="search" id="q" placeholder="搜索标题 / 标签 / 摘要…">
-    <div class="chips"><span class="chip active" data-k="kind" data-v="all">全部类型 </span><span class="chip" data-k="kind" data-v="note">论文笔记 101</span><span class="chip" data-k="kind" data-v="survey">调研综述 14</span><span class="chip" data-k="kind" data-v="pipeline">工程方案 4</span><span class="chip" data-k="kind" data-v="methodology">方法论 1</span></div>
-    <div class="chips"><span class="chip active" data-k="depth" data-v="all">全部深度 </span><span class="chip" data-k="depth" data-v="deep">深度 68</span><span class="chip" data-k="depth" data-v="standard">标准 40</span><span class="chip" data-k="depth" data-v="brief">速览 12</span></div>
+    <div class="chips"><span class="chip active" data-k="kind" data-v="all">全部类型 </span><span class="chip" data-k="kind" data-v="note">论文笔记 102</span><span class="chip" data-k="kind" data-v="survey">调研综述 14</span><span class="chip" data-k="kind" data-v="pipeline">工程方案 4</span><span class="chip" data-k="kind" data-v="methodology">方法论 1</span></div>
+    <div class="chips"><span class="chip active" data-k="depth" data-v="all">全部深度 </span><span class="chip" data-k="depth" data-v="deep">深度 69</span><span class="chip" data-k="depth" data-v="standard">标准 40</span><span class="chip" data-k="depth" data-v="brief">速览 12</span></div>
     <select id="topic"><option value="all">全部主题</option><option value="微动与非刚性人体重建">微动与非刚性人体重建</option><option value="人体先验与参数化模型">人体先验与参数化模型</option><option value="数字人 Pipeline 工程">数字人 Pipeline 工程</option><option value="人脸手部细节与增强">人脸手部细节与增强</option><option value="稀疏与少视角重建">稀疏与少视角重建</option><option value="前馈式大重建模型">前馈式大重建模型</option><option value="表面与几何重建">表面与几何重建</option><option value="3D 生成">3D 生成</option><option value="视频扩散先验用于 3D">视频扩散先验用于 3D</option><option value="质量速度权衡与实时">质量速度权衡与实时</option><option value="鲁棒性与干扰过滤">鲁棒性与干扰过滤</option><option value="相机控制与位姿条件">相机控制与位姿条件</option><option value="几何与时序一致性">几何与时序一致性</option><option value="视频生成模型谱系">视频生成模型谱系</option></select>
     <button type="button" class="chip chip-clear" id="clear">✕ 清除筛选</button>
     <span class="result-count" id="cnt"></span>
@@ -3383,6 +3383,43 @@ tr:nth-child(even) { background: var(--code-bg); }
             <a href="https://huggingface.co/lhmd/ZPressor" target="_blank">🤗 权重</a>
         </div>
 
+        <div class="note-card" data-file="3D-20250605-PM-Loss.html" data-kind="note" data-depth="deep"
+              data-topics="前馈式大重建模型|质量速度权衡与实时|表面与几何重建" data-search="PM-Loss:用点图当伪真值,在 3D 空间里把前馈 3DGS 的边界高斯拉回表面 Feed-forward 3DGS Pointmap 先验 单双向 Chamfer Umeyama 闭式对齐 深度不连续 物体边界几何 训练期正则 零推理开销 DepthSplat MVSplat VGGT DL3DV-10K RealEstate10K DTU 把「点图 vs 深度图」这场表示之争转化成一项不碰架构、不改推理、只加一个 loss 项的训练期正则。PM-Loss 把预训练点图模型(VGGT / Fast3R / DA3)预测的 pointmap 当伪真值点云,先用 Umeyama 闭式算法对齐到预测点云坐标系(0.9 ms,比 ICP 的 238.3 ms 快 265×),再用单向 Chamfer 在 3D 空间惩罚预测高斯中心。关键洞察是重新算 3D 最近邻而非沿用天然逐像素对应 —— 后者在数学上会退化成 2D 深度损失。DL3DV 外推 20.77 PSNR(+2.31)、RE10K 22.48(+2.05),MVSplat 亦全指标提升;典型配置每步仅 65 ms(Chamfer 占 98.6%),离线 pointmap 预处理后训练显存 +0.96 GB,推理零额外开销。笔记含全部表格逐格手算复核(发现 Table 2 有 2 处变差 + 1 处持平、Table 3 有 1 处变差,全部集中在 Acc Median,与论文「consistently improves」表述不符)、4 处正文引用编号错位订正、以及7 条论文-实现差异 —— 其中两条最关键:① 论文反复强调的离线 pointmap 预处理代码里根本没实现(实际走 +6.09 GB 那档);② 训练脚本强制 offset_mode=unconstrained 去掉 offset 的 sigmoid 限幅,源码注释直言「因为 chamfer loss 会约束 offset」,即这是一处配套架构改动,而对照组用的是 ori 模式,导致 +2 dB 的增益归因不纯。">
+            <h3>117. PM-Loss:用点图当伪真值,在 3D 空间里把前馈 3DGS 的边界高斯拉回表面</h3>
+            <div class="meta">
+                <span>📄 arXiv: 2506.05327 (v1)</span>
+                <span>📅 2025-06-05 (v1)</span>
+                <span>🏢 Zhejiang University · Monash University · MBZUAI · GigaAI</span>
+                <span>🏆 3DV 2026 (pp. 1071–1080, IEEE · 依据仓库标题与 Scholar,abs comments 未写会议)</span>
+                <span>✅ 已开源(MIT · aim-uofa/PM-Loss 训练框架 + dc-walker/pmloss 独立 pip 包 + 2 个权重)</span>
+            </div>
+            <div class="tags">
+                <span class="tag tag-kind">论文笔记</span>
+                <span class="tag tag-depth">深度</span>
+                <span class="tag">Feed-forward 3DGS</span>
+                <span class="tag">Pointmap 先验</span>
+                <span class="tag">单双向 Chamfer</span>
+                <span class="tag">Umeyama 闭式对齐</span>
+                <span class="tag">深度不连续</span>
+                <span class="tag">物体边界几何</span>
+                <span class="tag">训练期正则</span>
+                <span class="tag">零推理开销</span>
+                <span class="tag">DepthSplat</span>
+                <span class="tag">MVSplat</span>
+                <span class="tag">VGGT</span>
+                <span class="tag">DL3DV-10K</span>
+                <span class="tag">RealEstate10K</span>
+                <span class="tag">DTU</span>
+            </div>
+            <p>把「点图 vs 深度图」这场表示之争转化成一项<strong>不碰架构、不改推理、只加一个 loss 项</strong>的训练期正则。PM-Loss 把预训练点图模型(VGGT / Fast3R / DA3)预测的 pointmap 当<strong>伪真值点云</strong>,先用 <strong>Umeyama 闭式算法</strong>对齐到预测点云坐标系(0.9 ms,比 ICP 的 238.3 ms 快 265×),再用<strong>单向 Chamfer</strong> 在 3D 空间惩罚预测高斯中心。关键洞察是<strong>重新算 3D 最近邻</strong>而非沿用天然逐像素对应 —— 后者在数学上会退化成 2D 深度损失。DL3DV 外推 <strong>20.77 PSNR(+2.31)</strong>、RE10K <strong>22.48(+2.05)</strong>,MVSplat 亦全指标提升;典型配置每步仅 <strong>65 ms</strong>(Chamfer 占 98.6%),离线 pointmap 预处理后训练显存 <strong>+0.96 GB</strong>,<strong>推理零额外开销</strong>。笔记含<strong>全部表格逐格手算复核</strong>(发现 Table 2 有 2 处变差 + 1 处持平、Table 3 有 1 处变差,<strong>全部集中在 Acc Median</strong>,与论文「consistently improves」表述不符)、<strong>4 处正文引用编号错位</strong>订正、以及<strong>7 条论文-实现差异</strong> —— 其中两条最关键:① 论文反复强调的离线 pointmap 预处理<strong>代码里根本没实现</strong>(实际走 +6.09 GB 那档);② 训练脚本强制 <code>offset_mode=unconstrained</code> 去掉 offset 的 sigmoid 限幅,源码注释直言「因为 chamfer loss 会约束 offset」,即<strong>这是一处配套架构改动</strong>,而对照组用的是 <code>ori</code> 模式,<strong>导致 +2 dB 的增益归因不纯</strong>。</p>
+            <a href="3D-20250605-PM-Loss.html">📖 阅读笔记</a>
+            <a href="https://arxiv.org/abs/2506.05327" target="_blank">📄 arXiv</a>
+            <a href="https://github.com/aim-uofa/PM-Loss" target="_blank">💻 GitHub</a>
+            <a href="https://github.com/dc-walker/pmloss" target="_blank">💻 loss 包</a>
+            <a href="https://aim-uofa.github.io/PMLoss" target="_blank">🌐 项目主页</a>
+            <a href="https://huggingface.co/dc-walker/PM-Loss" target="_blank">🤗 权重</a>
+        </div>
+
     </div>
 
 <div class="section" data-sid="3d-compare" data-static="1">
@@ -3461,7 +3498,7 @@ tr:nth-child(even) { background: var(--code-bg); }
 
         <div class="note-card" data-file="SR-20260629-RealISR-Evolution.html" data-kind="note" data-depth="standard"
               data-topics="人脸手部细节与增强" data-search="Real-ISR 技术演进调研：从 ESRGAN 到 OSEDiff 及未来方向 Super-Resolution GAN → Diffusion → One-Step Blind SR DiT 从 ESRGAN (2018) 到 OSEDiff (2024) 及最新方法 (TEASR/SANA-SR/FRAMER/ODTSR, 2025-2026) 的完整技术演进路线。三大范式转变：GAN→Diffusion、多步→单步、U-Net→DiT。涵盖退化建模、扩散先验利用、语义感知、频率对齐等核心方向。">
-            <h3>117. Real-ISR 技术演进调研：从 ESRGAN 到 OSEDiff 及未来方向</h3>
+            <h3>118. Real-ISR 技术演进调研：从 ESRGAN 到 OSEDiff 及未来方向</h3>
             <div class="meta">
                 <span>📄 综述: ESRGAN → BSRGAN → Real-ESRGAN → StableSR → DiffBIR → SeeSR → OSEDiff → TEASR</span>
                 <span>📅 2018-2026</span>
@@ -3484,7 +3521,7 @@ tr:nth-child(even) { background: var(--code-bg); }
 
         <div class="note-card" data-file="SR-20250728-HYPIR.html" data-kind="note" data-depth="standard"
               data-topics="人脸手部细节与增强" data-search="HYPIR: Harnessing Diffusion-Yielded Score Priors for Image Restoration Image Restoration Diffusion Prior Score Distillation One-Step GAN Discriminator 利用预训练扩散模型 yielded 的 score priors 进行通用图像复原（去模糊/去噪/超分等）。一步推理即可达到多步扩散方法的质量，并引入判别器提升感知质量。支持用户控制复原强度，理论分析给出 score distillation 的误差界。覆盖三类方法定位与消融实验。">
-            <h3>118. HYPIR: Harnessing Diffusion-Yielded Score Priors for Image Restoration</h3>
+            <h3>119. HYPIR: Harnessing Diffusion-Yielded Score Priors for Image Restoration</h3>
             <div class="meta">
                 <span>📄 arXiv: 2507.20590</span>
                 <span>📅 2025-07-28</span>
@@ -3507,7 +3544,7 @@ tr:nth-child(even) { background: var(--code-bg); }
 
         <div class="note-card" data-file="SR-20240220-RetouchFormer.html" data-kind="note" data-depth="standard"
               data-topics="人脸手部细节与增强" data-search="RetouchFormer: 半监督高质量人脸修图 Transformer Face Retouching Semi-Supervised Prior-Based Selective Self-Attention Inpainting Semi-Supervised High-Quality Face Retouching Transformer with Prior-Based Selective Self-Attention。人脸修图是在保留图像内容的前提下美化人脸——去除痘印、斑点、皱纹等瑕疵并用正常皮肤填充。RetouchFormer 将其视为图像修复（inpainting）的广义「软」版本，在单一网络中联合完成瑕疵定位与内容合成，不同于先检测后修复的两阶段硬修复方案。">
-            <h3>119. RetouchFormer: 半监督高质量人脸修图 Transformer</h3>
+            <h3>120. RetouchFormer: 半监督高质量人脸修图 Transformer</h3>
             <div class="meta">
                 <span>📅 2024-02-20</span>
                 <span>🏆 AAAI 2024</span>
@@ -3533,7 +3570,7 @@ tr:nth-child(even) { background: var(--code-bg); }
 
         <div class="note-card" data-file="Meta-20260813-用AI做论文调研经验分享.html" data-kind="methodology" data-depth="deep"
               data-topics="" data-search="用 AI 做论文调研：从链接到深度分析笔记的工作流 5 步调研工作流 AGENTS.md 规范 统一高端格式 子代理协作 框图演进 知识资产 基于本知识库真实协作沉淀的方法论文档，讲清楚怎么把「读论文」从一次性消耗战变成可累积、可检索、可复用的知识资产。核心定位：AI 是知识资产的「生产线」，人是「产品经理 + 质检员」——你不必逐字读论文，但必须决定调研什么、产出什么形态、什么质量算合格。涵盖 5 步调研工作流、AGENTS.md 规范编写、子代理协作、框图演进与真实案例剖析。">
-            <h3>120. 用 AI 做论文调研：从链接到深度分析笔记的工作流</h3>
+            <h3>121. 用 AI 做论文调研：从链接到深度分析笔记的工作流</h3>
             <div class="meta">
                 <span>📅 2026-08-13</span>
                 <span>📂 方法论 / 元文档</span>
@@ -3576,7 +3613,7 @@ tr:nth-child(even) { background: var(--code-bg); }
 
 </div>
 <div class="footer">
-    📝 调研索引 · 更新于 2026-12-21 · 涵盖 120 篇笔记 · 由 build_index.py 从 papers.json 生成(勿手改本文件)
+    📝 调研索引 · 更新于 2026-12-21 · 涵盖 121 篇笔记 · 由 build_index.py 从 papers.json 生成(勿手改本文件)
 </div>
 <script>
 (function(){
