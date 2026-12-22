@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4K4World: 视锥体素 + 分层高分辨率抬升的 4K 前馈 3DGS</title>
+<script>MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}}</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+:root{
+  --bg:#0f1419; --panel:#1a2029; --panel2:#222a36; --accent:#60a5fa; --accent2:#a78bfa;
+  --green:#34d399; --orange:#fb923c; --red:#f87171; --yellow:#fbbf24; --code-bg:#0d1117;
+  --text:#e6edf3; --text-dim:#9aa4b2; --border:#2d3748; --tag-bg:#252f3d;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;line-height:1.7;font-size:16px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px 80px}
+.hero{background:linear-gradient(135deg,#0c1828 0%,#16243a 45%,#1e2d4a 100%);border-bottom:3px solid var(--accent);padding:56px 0 44px;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 85% 15%,rgba(96,165,250,.18),transparent 55%),radial-gradient(circle at 10% 90%,rgba(167,139,250,.14),transparent 50%)}
+.hero .inner{max-width:1080px;margin:0 auto;padding:0 24px;position:relative;z-index:1}
+.badge{display:inline-block;background:rgba(96,165,250,.15);color:var(--accent);border:1px solid rgba(96,165,250,.4);padding:5px 14px;border-radius:20px;font-size:13px;font-weight:600;margin-bottom:18px}
+h1{font-size:32px;font-weight:800;letter-spacing:-.5px;margin-bottom:10px;line-height:1.25}
+.subtitle{color:var(--text-dim);font-size:17px;margin-bottom:20px}
+.authors{color:#c2cad6;font-size:14px;margin-bottom:8px}
+.org{color:var(--accent);font-size:14px;margin-bottom:22px}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+.links a{display:inline-block;background:var(--panel);color:var(--text);border:1px solid var(--border);padding:7px 15px;border-radius:8px;font-size:14px;text-decoration:none;transition:.2s}
+.links a:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-1px)}
+.toc{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px 28px;margin:28px 0}
+.toc h3{font-size:14px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px}
+.toc ol{columns:2;column-gap:40px;padding-left:20px}
+.toc li{margin-bottom:5px;break-inside:avoid}
+.toc a{color:#a9b4c0;text-decoration:none;font-size:14.5px}
+.toc a:hover{color:var(--accent)}
+.section{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:30px 32px;margin:24px 0}
+.section h2{font-size:22px;font-weight:700;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+.num{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#0f1419;border-radius:8px;font-size:15px;font-weight:800;flex-shrink:0}
+.section h3{font-size:17px;font-weight:600;color:#d4dbe6;margin:22px 0 12px;padding-left:12px;border-left:3px solid var(--accent)}
+.section h4{font-size:15px;font-weight:600;color:var(--accent2);margin:16px 0 8px}
+p{margin-bottom:12px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin:18px 0}
+.card{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:18px}
+.card h4{margin-top:0}
+.callout{background:var(--panel2);border-left:4px solid var(--accent);border-radius:8px;padding:14px 18px;margin:16px 0}
+.callout.key{border-left-color:var(--accent)}
+.callout.warn{border-left-color:var(--orange)}
+.callout.tip{border-left-color:var(--green)}
+.callout.red{border-left-color:var(--red)}
+.callout b{color:var(--accent)}
+.callout.warn b{color:var(--orange)}
+.callout.tip b{color:var(--green)}
+.callout.red b{color:var(--red)}
+.equation{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px 20px;margin:14px 0;overflow-x:auto;position:relative}
+.equation .tag{float:right;color:var(--text-dim);font-size:13px;margin-top:4px}
+.stat-row{display:flex;gap:14px;margin:18px 0;flex-wrap:wrap}
+.stat{flex:1;min-width:120px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:16px;text-align:center}
+.stat .v{font-size:26px;font-weight:800;color:var(--accent)}
+.stat .l{font-size:12.5px;color:var(--text-dim);margin-top:3px}
+.tag-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.tag{background:var(--tag-bg);border:1px solid var(--border);color:#b8c2d0;padding:3px 10px;border-radius:14px;font-size:12.5px}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+th{background:var(--panel2);color:#cfd6e0;text-align:left;padding:9px 11px;border-bottom:2px solid var(--border);font-weight:600}
+td{padding:8px 11px;border-bottom:1px solid var(--border);color:#c2cad6}
+tr.best{background:rgba(52,211,153,.10);font-weight:600}
+tr.best td{color:#a7f3d0}
+tr.fail{background:rgba(248,113,113,.08)}
+tr.fail td{color:#fca5a5}
+.mermaid{background:#f8fafc;border-radius:10px;padding:20px;margin:16px 0;text-align:center}
+.figure{margin:18px 0;text-align:center}
+.figure img{max-width:100%;border-radius:10px;border:1px solid var(--border)}
+.figure .caption{font-size:13px;color:var(--text-dim);margin-top:8px;text-align:left;background:var(--panel2);padding:10px 14px;border-radius:8px;border-left:3px solid var(--accent)}
+code{background:var(--code-bg);color:#c9d1d9;padding:1.5px 6px;border-radius:4px;font-family:'SF Mono',Consolas,monospace;font-size:13px}
+pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:14px;overflow-x:auto;font-size:13px;line-height:1.5}
+pre code{background:none;padding:0}
+ul,ol{padding-left:22px;margin-bottom:12px}
+li{margin-bottom:6px}
+.refs{font-size:13px;color:var(--text-dim)}
+.refs a{color:var(--accent);text-decoration:none}
+.refs a:hover{text-decoration:underline}
+.footer{text-align:center;color:var(--text-dim);font-size:13px;padding:40px 0 0;border-top:1px solid var(--border);margin-top:40px}
+.note{font-size:13.5px;color:var(--text-dim);background:var(--code-bg);border-radius:8px;padding:12px 16px;margin:12px 0;border-left:3px solid var(--accent2)}
+.uncertain{display:inline-block;background:rgba(251,191,36,.12);border-left:3px solid var(--yellow);color:#fcd34d;padding:2px 8px;border-radius:4px;font-size:13.5px}
+.img-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.img-row img{flex:1;min-width:150px;max-width:48%;border-radius:8px;border:1px solid var(--border)}
+@media(max-width:760px){.grid-2,.grid-3{grid-template-columns:1fr}.toc ol{columns:1}.hero{padding:36px 0 28px}h1{font-size:24px}.img-row img{max-width:100%}}
+</style>
+</head>
+<body>
+<div class="hero"><div class="inner">
+<span class="badge">3D 重建 · 前馈 3DGS · 4K 新视角合成 · 📊 deep</span>
+<h1>4K4World: 视锥体素 + 分层高分辨率抬升的 4K 前馈 3DGS</h1>
+<div class="subtitle">把多视角观测融合进「稀疏非均匀视锥体素网格」,再在同一网格上逐级注入 2K/4K 图像特征,最后用渲染误差迭代修正体素特征 —— &lt;10 张前向 4K 图像、约 2 秒、约 20 GB 显存完成 4K 新视角渲染</div>
+<div class="authors">Weiyi Xue<sup>1</sup> · Jialiang Chen<sup>1</sup> · Jiahao Lu<sup>1</sup> · Yuanhao Su<sup>1</sup> · Siqi Li<sup>1</sup> · Yulou Liu<sup>1</sup> · Yiheng Zhang<sup>1</sup> · Wenhao Hong<sup>2</sup> · Yi Wei<sup>2</sup> · Siwei Liu<sup>2</sup> · Sirui Han<sup>1</sup> · Haiping Wang<sup>1,†</sup> · Yuan Liu<sup>1,†</sup></div>
+<div class="org">1 香港科技大学 (HKUST) &nbsp;·&nbsp; 2 华为 2012 实验室 &nbsp;·&nbsp; <span style="color:var(--text-dim)">† 通讯作者 · arXiv 2612.01299v1 · 2026-12-01 提交 · abs 页 comments 仅含项目页链接,无会议信息(不加会议 badge)</span></div>
+<div class="links">
+<a href="https://arxiv.org/abs/2612.01299">📄 arXiv 2612.01299</a>
+<a href="https://arxiv.org/html/2612.01299v1">🌐 arXiv HTML 全文</a>
+<a href="https://arxiv.org/pdf/2612.01299">📥 PDF</a>
+<a href="https://github.com/weiyixue999/4K4World">💻 GitHub weiyixue999/4K4World</a>
+<a href="https://weiyixue999.github.io/4K4World.github.io/">🌐 项目主页</a>
+<a href="https://huggingface.co/WEIYIXUE/4K4World">🤗 HuggingFace 权重</a>
+<a href="https://huggingface.co/spaces/WEIYIXUE/4K4World">🎮 在线 Demo</a>
+<a href="3D-20260326-LGTM.html">📖 库内: LGTM</a>
+<a href="3D-20251009-ReSplat.html">📖 库内: ReSplat</a>
+<a href="3D-20261112-SplatAnything.html">📖 库内: SplatAnything</a>
+</div>
+</div></div>
+
+<div class="wrap">
+<div class="toc"><h3>目录</h3><ol>
+<li><a href="#s1">论文摘要</a></li>
+<li><a href="#s2">研究背景与动机</a></li>
+<li><a href="#s3">算法总体框架</a></li>
+<li><a href="#s4">模块一: 视锥体素表示 (FVR)</a></li>
+<li><a href="#s5">模块二: 分层高分辨率抬升 (HHRL)</a></li>
+<li><a href="#s6">模块三: 误差引导稀疏精修 (ESR)</a></li>
+<li><a href="#s7">透视感知高斯解码 (附录 F.3)</a></li>
+<li><a href="#s8">损失函数与训练策略</a></li>
+<li><a href="#s9">训练 / 推理逻辑流程图</a></li>
+<li><a href="#s10">⚙️ 工程实现细节(源码级)</a></li>
+<li><a href="#s11">实验结果</a></li>
+<li><a href="#s12">消融实验</a></li>
+<li><a href="#s13">附录关键发现: 初始化鲁棒性与视锥扩展</a></li>
+<li><a href="#s14">🔄 同类方法对比分析</a></li>
+<li><a href="#s15">🎯 应用场景与落地适配性</a></li>
+<li><a href="#s16">可改进方向分析</a></li>
+<li><a href="#s17">总结与演进定位</a></li>
+<li><a href="#s18">👥 研究团队 + 🔗 资源链接</a></li>
+</ol></div>
+
+<!-- ============ 1 ============ -->
+<section class="section" id="s1"><h2><span class="num">1</span>论文摘要</h2>
+<p><strong>一句话:</strong>把「高分辨率前馈 3DGS」从一个显存/算力问题,改写成一个<strong>表示问题</strong> —— 用一个沿相机射线 pixel-aligned 的<strong>稀疏非均匀视锥体素网格</strong>承载多视角观测,再用<strong>逐级注入 2K/4K 图像特征</strong>而非一次性提升分辨率的方式恢复高频细节,最后用渲染误差做 1–2 次前馈迭代修正,实现 <strong>&lt;10 张前向 4K 图像、约 2 秒、约 20 GB 显存</strong>的 4K 新视角合成。</p>
+
+<p>前馈 3DGS 能在数秒内完成新视角合成,但绝大多数方法的工作宽度不超过 960 像素。4K4World 的做法分三层:<strong>① Frustum Voxel Representation(FVR)</strong> 把多视角观测融合进参考相机视锥内的稀疏非均匀体素网格 —— 只保留被观测点占据的 cell,近处网格细、远处网格粗,横向分辨率对齐 1K 输入;<strong>② Hierarchical High-Resolution Lifting(HHRL)</strong> 在<strong>同一个固定网格</strong>上,依次把 2K、4K 图像特征残差注入体素特征,逐步更新高斯预测;<strong>③ Error-Guided Sparse Refinement(ESR)</strong> 把「当前渲染 vs 输入图像」的 RGB 与 CNN 特征残差按 alpha-compositing 权重回传给体素,更新体素特征后再解码高斯,循环 1–2 次。</p>
+
+<p>论文报告的量化结果(均取自原文表格,详见 §11):DL3DV-4K 新视角 LPIPS <strong>0.239</strong>、PSNR <strong>23.286 dB</strong>,输入视角 LPIPS <strong>0.170</strong>;4K 重建耗时 <strong>2.16 s</strong>,相对最快的逐场景优化基线(BoundedGS,226.57 s)约 <strong>105×</strong> 加速;4K 新视角 LPIPS 相对次优低 <strong>14.3%</strong>(优化基线)/ <strong>17.9%</strong>(前馈基线)。仅用 DL3DV 训练,跨数据集在 DTU / Tanks and Temples / Mip-NeRF 360+LLFF / 合成集上均取得最低 LPIPS。</p>
+
+<div class="stat-row">
+<div class="stat"><div class="v">2.16s</div><div class="l">4K 重建总耗时(含预处理)</div></div>
+<div class="stat"><div class="v">~20G</div><div class="l">论文自述显存需求</div></div>
+<div class="stat"><div class="v">0.170</div><div class="l">DL3DV-4K 输入视角 LPIPS</div></div>
+<div class="stat"><div class="v">66.134%</div><div class="l">激活体素 / 初始化点数</div></div>
+<div class="stat"><div class="v">339M</div><div class="l">可训练参数(242+32+32+33)</div></div>
+</div>
+
+<div class="figure"><img src="images/2612.01299/teaser_verson8.jpg" alt="4K4World teaser:与 ReSplat / LGTM 的 4K 细节对比" loading="lazy">
+<div class="caption"><b>图1</b> 论文 teaser(arXiv HTML <code>fig/teaser_verson8.jpg</code>)。4K4World 在 4K 新视角合成上的细节保留对比 ReSplat 与 LGTM;下半部分给出各 benchmark 上的 LPIPS/PSNR 汇总。注:arXiv HTML 中 Figure 1 的 <code>&lt;figure&gt;</code> 块未带 id(仅 <code>S1.F2</code> 起才有),该图通过 <code>&lt;img src&gt;</code> 扫描定位。</div></div>
+</section>
+
+<!-- ============ 2 ============ -->
+<section class="section" id="s2"><h2><span class="num">2</span>研究背景与动机</h2>
+
+<h3>2.1 三条现有技术路线的具体失败模式</h3>
+<p>论文把前馈 3DGS 分配高斯的方式分成三类,并逐一指出失败模式(下列均为原文表述):</p>
+
+<div class="grid-3">
+<div class="card"><h4>① View-based(逐像素)</h4>
+<p><b>失败模式:</b>每张输入视图逐像素预测高斯,<b>重叠区域冗余且可能不一致</b>;高斯数量随<b>图像分辨率 × 视角数</b>同时增长。</p>
+<p><b>具体证据:</b>「LGTM explores 4K rendering, but memory constraints limit its 4K training to at most two input views.」</p>
+<p><b>后果:</b>4K 下视角数被显存卡死在 2 张。</p></div>
+<div class="card"><h4>② Voxel-based(共享体素)</h4>
+<p><b>失败模式:</b>多视角特征聚合到共享 3D 网格后逐占据体素预测高斯,冗余低、一致性好,但<b>网格尺寸随空间分辨率立方增长</b>。</p>
+<p><b>具体证据:</b>VolSplat 在体素尺寸 0.01、256×144 输入下网格已达 <code>11353×5046×9698</code>,激活体素/初始化点数达 <b>99.868%</b> —— 聚合完全失效,退化为「一点一格」(Table 8)。</p></div>
+<div class="card"><h4>③ Token-based(可学习 token)</h4>
+<p><b>失败模式:</b>无空间锚点,位置与数量都靠学;「deciding where to place Gaussians and how many to use remains challenging」,现有方法<b>固定 token 预算</b>且工作在较低分辨率。</p>
+<p><b>后果:</b>缺少显式结构化 3D 邻域做空间特征交互。</p></div>
+</div>
+
+<h3>2.2 核心洞察与关键假设</h3>
+<div class="callout key">
+<p><b>洞察一(空间):</b>前向拍摄场景里,<b>输入图像天然在近处分辨细节、在远处细节少</b>。所以体素不该是均匀的 —— 近处细、远处粗才对齐信息分布,同时把网格限制在<b>参考相机视锥</b>内(「largely covers the scope of input views」)即可覆盖输入视角范围,不必建全空间网格。</p>
+<p><b>洞察二(时间):</b>「Recovering 4K detail in one step is difficult and costly」。与其一次把网络推到 4K,不如<b>冻结一个低分辨率 base 预测器,逐级把高分辨率特征残差加到同一个网格上</b> —— 网格与高斯数量始终不变,只有特征在变精细。</p>
+<p><b>洞察三(闭环):</b>ReSplat 证明了「学到的前馈递归更新」可以替代逐场景优化。4K4World 把这个思路搬到体素对齐表示上:误差按<b>渲染贡献权重</b>聚合回体素,而不是对每个高斯做参数优化。</p>
+</div>
+
+<div class="callout warn">
+<p><b>关键假设与其失效条件:</b></p>
+<p>① <b>前向假设</b> —— 输入是 forward-facing 图像,光轴 yaw 约 ±35°。失效条件:需要「绕到背后看」的大视角变化,论文自述「may require a panoramic frustum extension」(§16 会展开)。</p>
+<p>② <b>深度估计器给出「足够合理」的点云分布</b> —— 原文:「although the feed-forward geometry estimator contains errors that bias the voxel distribution, it still provides a sufficiently reasonable distribution to support reliable Gaussian predictions」。失效条件:换用误差分布模式不同的深度骨干(如 Pi3X)会掉点 —— Table 7 实测 PSNR −1.0449 dB。</p>
+<p>③ <b>单高斯/体素足够</b> —— 每个占据体素只解码 1 个高斯(源码 <code>gaussian_heads_per_voxel=1</code>)。失效条件:当激活体素数接近初始化点数时,「voxelization offers little compression」(Table 8 讨论)。</p>
+</div>
+</section>
+
+<!-- ============ 3 ============ -->
+<section class="section" id="s3"><h2><span class="num">3</span>算法总体框架</h2>
+
+<h3>3.1 输入输出定义</h3>
+<ul>
+<li><b>输入:</b>$V$ 张 forward-facing 图像 $\{I_j\}_{j=0}^{V-1}$(论文标题级表述为 &lt;10 张、4K;§4.4 实测支持 3–9 张)+ 相机位姿与内参 $K_j$。README 说明:unposed 模式由 COLMAP(失败自动回退 DA3)估计位姿。</li>
+<li><b>输出:</b>一个用于最高 4K 新视角渲染的 3D Gaussian 场景(每个占据体素恰好 1 个高斯)。</li>
+<li><b>推理期不做任何 per-scene 参数优化</b>(原文:「the refiner predicts scene corrections without per-scene parameter optimization」)。</li>
+</ul>
+
+<h3>3.2 符号表</h3>
+<table>
+<thead><tr><th>符号</th><th>含义</th><th>维度 / 取值</th><th>出处</th></tr></thead>
+<tbody>
+<tr><td>$V$</td><td>输入视角数</td><td>训练 5;支持 3–9</td><td>§3 / §4.1 / §4.4</td></tr>
+<tr><td>$K_j$</td><td>第 $j$ 个输入相机内参</td><td>像素单位</td><td>§3.1</td></tr>
+<tr><td>$x_p$</td><td>点 $p$ 在参考相机视锥坐标系下的位置</td><td>$\mathbb{R}^3$</td><td>§3.1</td></tr>
+<tr><td>$j_p$</td><td>点 $p$ 的源视图索引</td><td>标量</td><td>§3.1</td></tr>
+<tr><td>$y_p$</td><td>归一化源图像坐标</td><td>$[0,1]^2$</td><td>§3.1</td></tr>
+<tr><td>$q_p$ / $V_q$</td><td>点 $p$ 分配的体素 / 体素 $q$ 内的点集</td><td>索引 / 集合</td><td>§3.1</td></tr>
+<tr><td>$(W,H,S)$</td><td>视锥体素网格尺寸</td><td>$(960,512,402)$</td><td>§4.1</td></tr>
+<tr><td>$r_0,r_1,r_2$</td><td>1K / 2K / 4K 三档分辨率</td><td>960×512 / 1920×1024 / 3840×2048</td><td>§3.3 / §4.1</td></tr>
+<tr><td>$f_p^0$</td><td>base 点特征(MobileNetV3 + DINOv2 多尺度拼接)</td><td>192(源码实测)</td><td>§3.2</td></tr>
+<tr><td>$g_p$</td><td>属性向量(RGB、视线方向、深度置信度、体素内偏移)</td><td>10(源码实测)</td><td>§3.2</td></tr>
+<tr><td>$\psi_P$</td><td>observation encoder(点级)</td><td>202 → 192</td><td>§3.2</td></tr>
+<tr><td>$\psi_U$ / $\psi_U^t$</td><td>base 稀疏 3D U-Net / lifting U-Net</td><td>2 次 / 1 次下采样</td><td>§3.2 / §3.3</td></tr>
+<tr><td>$\psi_G$</td><td>透视感知高斯头(跨阶段共享,冻结)</td><td>192 → 59</td><td>§3.2 / F.3</td></tr>
+<tr><td>$\psi_R$</td><td>refiner 稀疏 3D U-Net</td><td>1 次下采样,33M 参数</td><td>§3.4 / §4.1</td></tr>
+<tr><td>$F_t$ / $Z_k$</td><td>体素特征(第 $t$ 抬升阶段 / 第 $k$ 次精修)</td><td>$[N,192]$</td><td>§3.3 / §3.4</td></tr>
+<tr><td>$E_k(q)$</td><td>体素 $q$ 的误差描述子</td><td>$[N,205]$</td><td>§3.4 / 源码</td></tr>
+<tr><td>$w_{jyq}^k$</td><td>体素 $q$ 的高斯对视图 $j$ 位置 $y$ 的渲染贡献权重</td><td>标量</td><td>§3.4 / F.4</td></tr>
+</tbody></table>
+
+<h3>3.3 阶段划分</h3>
+<table>
+<thead><tr><th>阶段</th><th>模块</th><th>分辨率</th><th>训练迭代</th><th>可训练参数</th><th>训练时谁被冻结</th></tr></thead>
+<tbody>
+<tr><td>① base</td><td>FVR($\psi_P,\psi_U,\psi_G$)</td><td>960×512</td><td>40K</td><td>242 M</td><td>—(三者联合训练)</td></tr>
+<tr><td>② 2K 抬升</td><td>HHRL($\psi_U^1$)</td><td>1920×1024</td><td>20K</td><td>32 M</td><td>base 全部 + 共享 $\psi_G$</td></tr>
+<tr><td>③ 4K 抬升</td><td>HHRL($\psi_U^2$)</td><td>3840×2048</td><td>20K</td><td>32 M</td><td>base + 2K 模块 + 共享 $\psi_G$</td></tr>
+<tr><td>④ 精修</td><td>ESR($\psi_R$)</td><td>跨分辨率共享</td><td>原文未给出</td><td>33 M</td><td>前面所有模块 + $\psi_G$</td></tr>
+</tbody></table>
+<p class="note">数据来源:§4.1「The base predictor and the 2K/4K lifting modules are trained sequentially for 40K/20K/20K iterations at 960×512, 1920×1024, and 3840×2048」与「Trainable parameter counts (M) for the base, 2K lifting, 4K lifting, and refinement modules are 242, 32, 32, and 33」。训练硬件:8× NVIDIA RTX 4090(48 GB each)。</p>
+
+<h3>3.4 总体数据流</h3>
+<div class="mermaid">
+flowchart TD
+    IN["输入: V 张 forward-facing 4K 图像<br/>+ 位姿/内参 K_j (3~9 张)"] --> DEPTH["MultiviewUnimatch<br/>离线前馈深度估计"]
+    DEPTH --> PCD["反投影到参考相机视锥坐标系<br/>每点存 (x_p, j_p, y_p)"]
+    PCD --> VOX["视锥体素化<br/>仅激活 V_q≠∅ 的 cell<br/>网格 960×512×402"]
+    VOX --> BASE["FVR: ψ_P 点编码 → 体素内平均<br/>→ ψ_U 稀疏 3D U-Net → F_0"]
+    BASE --> G0["ψ_G 解码: 每占据体素 1 个高斯<br/>base 监督 @1K"]
+    G0 --> L2["HHRL t=1: 注入 2K 图像特征<br/>F_1 = F_0 + ψ_U^1(F_0, H_1)"]
+    L2 --> L4["HHRL t=2: 注入 4K 图像特征<br/>F_2 = F_1 + ψ_U^2(F_1, H_2)"]
+    L4 --> RENDER["从输入相机渲染当前高斯<br/>与输入图像算 RGB + CNN 残差"]
+    RENDER --> ATTR["ESR: 按 alpha-compositing 权重<br/>把残差聚合回体素 → E_k"]
+    ATTR --> REF["Z_{k+1} = Z_k + ψ_R(Z_k, E_k)<br/>冻结 ψ_G 重新解码"]
+    REF -->|迭代 1~2 次| RENDER
+    REF --> OUT["输出: 4K 新视角渲染<br/>推理期无 per-scene 优化"]
+    style IN fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style VOX fill:#ede9fe,stroke:#8b5cf6,color:#3b1d7a
+    style BASE fill:#dcfce7,stroke:#22c55e,color:#14532d
+    style L2 fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style L4 fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style ATTR fill:#fee2e2,stroke:#ef4444,color:#7f1d1d
+    style OUT fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+</div>
+
+<div class="figure"><img src="images/2612.01299/framework_verson4.png" alt="4K4World 框架总览图" loading="lazy">
+<div class="caption"><b>图2</b> 论文 Figure 3 框架总览。base 重建(§3.2)先构建 perspective-aware 视锥体素网格,再通过同一网格上的残差更新逐步引入更高分辨率特征(§3.3),最后用多尺度渲染误差迭代 refine 体素特征(§3.4)。</div></div>
+</section>
+
+<!-- ============ 4 ============ -->
+<section class="section" id="s4"><h2><span class="num">4</span>模块一: 视锥体素表示 (Frustum Voxel Representation)</h2>
+
+<h3>4.1 网络结构表</h3>
+<table>
+<thead><tr><th>步骤</th><th>输入张量</th><th>算子 / 层</th><th>输出张量</th></tr></thead>
+<tbody>
+<tr><td>① 深度</td><td>$[V,3,H,W]$ 图像</td><td>MultiviewUnimatch(冻结)</td><td>$\{D_j\}$ 深度图 + 置信度</td></tr>
+<tr><td>② 反投影</td><td>深度图 + $K_j$ + 位姿</td><td>式 (7) $T_{0\leftarrow j}(D_j(p)K_j^{-1}\tilde p)$</td><td>$[T,3]$ 点 $x_p$</td></tr>
+<tr><td>③ 体素化</td><td>$[T,3]$ 点 + 平面深度表</td><td>式 (8) 投影量化 + 最近深度平面</td><td>$[T,3]$ 坐标 <code>[plane,row,col]</code></td></tr>
+<tr><td>④ 点特征</td><td>MobileNetV3(layers 1/3/6/12)+ DINOv2(layers 2/5/8/11)</td><td>在 $y_p$ 处采样后拼接</td><td>CNN <code>[T,192]</code> + DINO <code>[T,192]</code></td></tr>
+<tr><td>⑤ 融合</td><td>CNN <code>[T,192]</code> + DINO <code>[T,192]</code></td><td><code>CnnDinoConcatFusion</code></td><td><code>[T,192]</code></td></tr>
+<tr><td>⑥ 多视上下文</td><td><code>[T,192]</code> + unimatch 多视特征</td><td><code>ContextFeatureResidual</code>(128→192)</td><td><code>[T,192]</code></td></tr>
+<tr><td>⑦ 拼接属性</td><td>visual <code>[T,192]</code> + extra <code>[T,10]</code></td><td>concat(RGB 3 + 视线 3 + 体素内偏移 3 + 置信度 1)</td><td><code>[T,202]</code>(源码强校验)</td></tr>
+<tr><td>⑧ 体素池化</td><td><code>[T,202]</code></td><td><code>scatter_mean_by_owner</code> + <code>MeanFeatureFusion</code></td><td><code>[N,192]</code></td></tr>
+<tr><td>⑨ 条件注入</td><td><code>[N,192]</code> + condition <code>[N,8]</code></td><td><code>VoxelConditionResidual</code></td><td><code>[N,192]</code></td></tr>
+<tr><td>⑩ 稀疏编码</td><td>稀疏张量 <code>[N,192]</code></td><td>$\psi_U$:192→384→768,blocks [4,4,2],2 次下采样</td><td><code>[N,768]</code></td></tr>
+<tr><td>⑪ 稀疏解码</td><td><code>[N,768]</code> + 3 个坐标对齐 skip</td><td>768→384→192,blocks [2,4,4]</td><td><code>[N,192]</code> = $F_0$</td></tr>
+<tr><td>⑫ 高斯头</td><td>$F_0$ <code>[N,192]</code></td><td>$\psi_G$(LayerNorm + SparseLinear)</td><td><code>[N,59]</code>(1 高斯/体素)</td></tr>
+</tbody></table>
+<p class="note">维度来源:论文 §4.1 / 附录 F.1(通道数、下采样次数、特征层选取)+ 源码 <code>configs/4k.json:75-144</code>、<code>4k4World/pipeline/frustum/reconstruction.py:243-314</code>(202 维强校验、condition 8 维)、<code>4k4World/models/image_feature.py:235-283</code>(MobileNetV3-Large 各层通道 16/24/40/112 → 1+3+6+12 合计 192)、<code>frustumgs.py:706-781</code>(高斯通道布局)。</p>
+
+<h3>4.2 数学形式化</h3>
+<p>体素网格把参考相机视锥离散为 $W\times H\times S$:横向分辨率 $W\times H$ 匹配 1K base 输入,深度分辨率由 $S$ 个深度平面决定。</p>
+<div class="equation">
+$$h_{p}^{0}=\psi_{P}(f_{p}^{0},g_{p}).$$
+<span class="tag">(式 1)</span>
+</div>
+<div class="equation">
+$$H_{0}(q)=\frac{1}{|V_{q}|}\sum_{p\in V_{q}}h_{p}^{0}.$$
+<span class="tag">(式 2)</span>
+</div>
+<p>随后 $F_0=\psi_U(H_0)$。附录 F.2 给出体素化的完整形式:</p>
+<div class="equation">
+$$\bm{x}_{p}=T_{0\leftarrow j}\left(D_{j}(\bm{p})K_{j}^{-1}\tilde{\bm{p}}\right),\qquad (u_p,v_p)=\operatorname{Quantize}\!\left(\pi(K_{0}\bm{x}_{p})\right),\qquad s_{p}=\arg\min_{s}|z_{p}-z_{s}|.$$
+<span class="tag">(式 3, 附录 F.2)</span>
+</div>
+
+<h3>4.3 前向流程</h3>
+<ol>
+<li>用 MultiviewUnimatch 估计深度图(冻结,不参与训练);选一个 central input camera 作为 reference camera。</li>
+<li>按式 (3) 把有效深度像素反投影到参考相机坐标系,得到共享 3D 点云。每个保留点 $p$ 存三样东西:位置 $x_p$、源视图索引 $j_p$、<b>归一化源图像坐标 $y_p\in[0,1]^2$</b>。</li>
+<li><b>关键设计:</b>源图像对应关系 $(j_p,y_p)$ 与体素分配 $q_p$ <b>跨所有阶段固定不变</b> —— 这是后续 HHRL 能在不同分辨率下复用同一批点的原因。</li>
+<li>把点量化到 $W\times H\times S$ 网格,只有 $V_q\neq\varnothing$ 的 cell 被激活(稀疏 3D 特征学习)。</li>
+<li>在每个点的源像素处采样 MobileNetV3 + DINOv2 多尺度特征并拼接成 $f_p^0$;收集 RGB / 视线方向 / 深度置信度 / 体素内偏移成 $g_p$。</li>
+<li>式 (1) 编码点特征 → 式 (2) 体素内平均 → $\psi_U$ 稀疏 3D U-Net 得 $F_0$ → $\psi_G$ 解码出 base 高斯。</li>
+<li>可导性:$\psi_P,\psi_U,\psi_G$ 三者联合训练;特征提取器(MobileNetV3 / DINOv2 / MultiviewUnimatch)全部冻结,<code>trainable: false</code>。</li>
+</ol>
+
+<h3>4.4 模块内部图</h3>
+<div class="mermaid">
+flowchart LR
+    A["V 张图像<br/>[V,3,H,W]"] --> B["MultiviewUnimatch<br/>(冻结)"]
+    B --> C["深度图 + 置信度"]
+    C --> D["式(3) 反投影 + 量化<br/>[plane,row,col]"]
+    D --> E["稀疏体素集合<br/>仅 V_q≠∅"]
+    A --> F["MobileNetV3<br/>layers 1/3/6/12"]
+    A --> G["DINOv2<br/>layers 2/5/8/11"]
+    F --> H["CnnDinoConcatFusion<br/>[T,192]"]
+    G --> H
+    H --> I["ContextFeatureResidual<br/>+unimatch 多视特征"]
+    I --> J["concat 属性 10 维<br/>[T,202]"]
+    J --> K["scatter_mean 体素池化<br/>[N,192]"]
+    E --> K
+    K --> L["VoxelConditionResidual<br/>+8 维几何条件"]
+    L --> M["ψ_U 稀疏 U-Net<br/>192→384→768→384→192"]
+    M --> N["F_0 [N,192]"]
+    N --> O["ψ_G 高斯头<br/>[N,59]"]
+    style B fill:#e0e7ff,stroke:#6366f1,color:#1e1b4b
+    style E fill:#ede9fe,stroke:#8b5cf6,color:#3b1d7a
+    style M fill:#dcfce7,stroke:#22c55e,color:#14532d
+    style O fill:#fef3c7,stroke:#f59e0b,color:#78350f
+</div>
+
+<h3>4.5 监督信号</h3>
+<p>在 1K 分辨率下用输入图像 + 渲染监督联合训练 $\psi_P,\psi_U,\psi_G$。原文表述:「We jointly train the observation encoder $\psi_P$, sparse 3D U-Net $\psi_U$, and Gaussian head $\psi_G$ using input images and rendering supervision at lower resolution, i.e. 1K, to learn the base scene geometry and appearance.」<b>损失的具体形式与权重论文未给出</b>(详见 §8)。</p>
+
+<h3>4.6 网格几何: 混合深度平面调度(源码实测数值)</h3>
+<p>论文只说「384 个 near planes 在深度上均匀、18 个 far planes 在逆深度上均匀」,具体数值在源码里。按 <code>configs/4k.json</code> 的 <code>first_level_scale=10.0 / num_plane=402 / first_level_num_plane=384 / far_scale=75.0 / delta_M=0 / near_scale=1.0</code>(<code>near_scale</code> 默认值见 <code>reconstruction.py:79</code>)代入 <code>PlaneSampler.hybrid_increasing</code>(<code>frustumgs/utils.py:145-155</code>)可复算:</p>
+<table>
+<thead><tr><th>项</th><th>数值</th><th>来源 / 复算方式</th></tr></thead>
+<tbody>
+<tr><td>near 平面数</td><td>384</td><td>论文 §3.2 / §4.1 / F.1</td></tr>
+<tr><td>far 平面数</td><td>18</td><td>同上</td></tr>
+<tr><td>near 段深度范围</td><td>1.0 → 10.0</td><td>源码 <code>near_scale=1.0</code>、<code>first_level_scale=10.0</code></td></tr>
+<tr><td>near 段均匀深度步长 $\Delta_z$</td><td>≈ 0.02350</td><td>复算:(10.0−1.0)/383,<code>delta_M=0</code> 走均匀分支(<code>utils.py:84-94</code>)</td></tr>
+<tr><td>far 段深度范围</td><td>≈ 10.42 → 75.0</td><td>复算:<code>hybrid_increasing</code> 中 <code>depth_list2[-18:]</code> 截取</td></tr>
+<tr><td>far 段逆深度步长</td><td>均匀(≈ −0.00486)</td><td>复算:<code>linear_increasing_disp_delta</code> 在 disparity 上 linspace</td></tr>
+<tr><td>far 段深度步长</td><td>0.556 → 20.04(递增)</td><td>复算:逆深度均匀 ⇒ 深度步长随距离放大</td></tr>
+</tbody></table>
+<div class="callout tip">
+<p><b>机制解释:</b>near 段用「深度均匀」保证近处几何精度;far 段切到「逆深度均匀」保证远处在<b>图像上的像素跨度</b>大致恒定 —— 这正是「近细远粗」的实现方式,而不是靠手工设体素尺寸。原文 F.1 明确:「our voxels are pixel-aligned along camera rays… <b>This eliminates the need to explicitly specify the voxel size.</b>」</p>
+</div>
+
+<div class="figure"><img src="images/2612.01299/voxel_comparison.png" alt="视锥体素与均匀笛卡尔网格对比" loading="lazy">
+<div class="caption"><b>图3</b> 论文 Figure 2:视锥体素 vs 均匀笛卡尔网格。原文图注:「Compared with a uniform Cartesian grid, our Frustum voxels feature a more logical non-uniform voxel…」。</div></div>
+</section>
+
+<!-- ============ 5 ============ -->
+<section class="section" id="s5"><h2><span class="num">5</span>模块二: 分层高分辨率抬升 (Hierarchical High-Resolution Lifting)</h2>
+
+<h3>5.1 网络结构表</h3>
+<table>
+<thead><tr><th>步骤</th><th>输入张量</th><th>算子 / 层</th><th>输出张量</th></tr></thead>
+<tbody>
+<tr><td>① 2K 局部特征</td><td>2K 图像 <code>[V,3,1024,1920]</code></td><td><code>MultiResolutionLocalFeatureExtractor</code>(PixelUnshuffle,downscale 2,16 通道)</td><td><code>[T,64]</code></td></tr>
+<tr><td>② 2K 上下文特征</td><td>2K 图像</td><td>MobileNetV3(layers 1/3/6 → 16+24+40=80)</td><td><code>[T,80]</code></td></tr>
+<tr><td>③ 2K 点融合</td><td>local <code>[T,64]</code> + context <code>[T,80]</code></td><td><code>HighResolutionPointFeatureFusion</code>(hidden 192)</td><td><code>[T,192]</code></td></tr>
+<tr><td>④ 体素池化</td><td><code>[T,192]</code></td><td><code>scatter_mean_by_owner</code>(沿用同一 $q_p$)</td><td>$H_1$ <code>[N,192]</code></td></tr>
+<tr><td>⑤ 2K 体素精修</td><td>$F_0$ <code>[N,192]</code> + $H_1$ <code>[N,192]</code></td><td><code>HighResolutionVoxelRefiner</code>(1 级稀疏 U-Net,192→384→192,2 bottleneck blocks,零初始化残差头)</td><td>$F_1$ <code>[N,192]</code></td></tr>
+<tr><td>⑥ 2K 高斯头</td><td>$F_1$</td><td><code>HighResolutionGaussianHead</code>(LayerNorm + SparseLinear)</td><td><code>[N,59]</code></td></tr>
+<tr><td>⑦ 4K 局部特征</td><td>4K 图像 <code>[V,3,2048,3840]</code></td><td>同一 local extractor(downscale 4 → 256 通道)</td><td><code>[T,256]</code></td></tr>
+<tr><td>⑧ 4K 点融合</td><td>local <code>[T,256]</code> + context <code>[T,80]</code></td><td><code>HighResolutionPointFeatureFusion</code></td><td><code>[T,192]</code></td></tr>
+<tr><td>⑨ 4K 体素精修</td><td>$F_1$ + $H_2$</td><td>同 ⑤ 结构(独立权重)</td><td>$F_2$ <code>[N,192]</code></td></tr>
+<tr><td>⑩ 4K 高斯头</td><td>$F_2$</td><td>同 ⑥</td><td><code>[N,59]</code></td></tr>
+</tbody></table>
+<p class="note">维度来源:<code>configs/4k.json:145-229</code>(local/context/point_fusion/voxel_refiner/gaussian_head 的通道数)、<code>4k4World/models/high_resolution_voxel_lift.py:19-78</code>(59 通道 = 14 base + 45 SH-3)、<code>reconstruction.py:450-470</code>(<code>_make_image_backends</code> 的 <code>local_channels=64/256</code>、<code>expected_feature_channels=80</code>)。</p>
+
+<h3>5.2 数学形式化</h3>
+<div class="equation">
+$$h_{p}^{t}=\psi_{P}(f_{p}^{t},g_{p}),\qquad H_{t}(q)=\frac{1}{|V_{q}|}\sum_{p\in V_{q}}h_{p}^{t}.$$
+<span class="tag">(式 4)</span>
+</div>
+<div class="equation">
+$$F_{t}=F_{t-1}+\psi_{U}^{t}(F_{t-1},H_{t}).$$
+<span class="tag">(式 5)</span>
+</div>
+<p>其中 $t\in\{1,2\}$ 对应 2K / 4K。注意 $\psi_P$ 是<b>冻结的</b> base observation encoder,只换输入特征 $f_p^t$ 的分辨率。</p>
+
+<h3>5.3 前向流程与梯度路径</h3>
+<ol>
+<li>用<b>同一套</b> $(j_p,y_p)$ 对应关系,在分辨率 $r_t$ 的图像上重新采样 $f_p^t$ —— 不做 3D 重投影,直接取源像素。</li>
+<li>式 (4):冻结的 $\psi_P$ 编码点特征,再体素内平均得 $H_t(q)$。</li>
+<li>式 (5):$\psi_U^t$ 把 $H_t$ 与 $F_{t-1}$ <b>拼接</b>后预测<b>残差</b>,加回 $F_{t-1}$。源码中 <code>residual_head</code> 最后一层零初始化(<code>high_resolution_voxel_lift.py:168-169</code>),所以训练初期 $F_t \equiv F_{t-1}$。</li>
+<li>共享的冻结 $\psi_G$ 从 $F_t$ 解码出更新后的高斯。<b>占据体素集合与高斯数量在抬升阶段始终不变</b>。</li>
+<li><b>梯度路径:</b>「Gradients pass through the renderer and frozen head to the current module, but stop at $F_{t-1}$.」—— 因此更早阶段无需反向计算或保存内部激活,显著降低高分辨率训练的显存需求。</li>
+<li><b>Stage-wise 训练:</b>2K 与 4K 模块<b>按顺序</b>训练,各自在其分辨率下受渲染监督;stage $t$ 只优化当前模块。</li>
+</ol>
+
+<h3>5.4 模块内部图</h3>
+<div class="mermaid">
+flowchart TD
+    F0["F_0 [N,192]<br/>base 体素特征(冻结)"] --> ADD1["残差相加"]
+    IMG2["2K 图像<br/>1920×1024"] --> LOC2["PixelUnshuffle<br/>local 64ch"]
+    IMG2 --> CTX2["MobileNetV3<br/>context 80ch"]
+    LOC2 --> PF2["HighResolutionPointFeatureFusion"]
+    CTX2 --> PF2
+    PF2 --> H1["体素池化 → H_1 [N,192]"]
+    H1 --> U1["ψ_U^1: 1 级稀疏 U-Net<br/>192→384→192"]
+    F0 --> U1
+    U1 --> ADD1
+    ADD1 --> F1["F_1 [N,192]"]
+    F1 --> G1["ψ_G 解码<br/>[N,59] 2K 高斯"]
+    F1 --> ADD2["残差相加"]
+    IMG4["4K 图像<br/>3840×2048"] --> LOC4["PixelUnshuffle<br/>local 256ch"]
+    IMG4 --> CTX4["MobileNetV3<br/>context 80ch"]
+    LOC4 --> PF4["HighResolutionPointFeatureFusion"]
+    CTX4 --> PF4
+    PF4 --> H2["体素池化 → H_2 [N,192]"]
+    H2 --> U2["ψ_U^2: 1 级稀疏 U-Net"]
+    F1 --> U2
+    U2 --> ADD2
+    ADD2 --> F2["F_2 [N,192]"]
+    F2 --> G2["ψ_G 解码<br/>[N,59] 4K 高斯"]
+    style F0 fill:#dcfce7,stroke:#22c55e,color:#14532d
+    style F1 fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style F2 fill:#fed7aa,stroke:#ea580c,color:#7c2d12
+    style G2 fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+</div>
+
+<h3>5.5 监督信号</h3>
+<p>各抬升阶段在<b>其对应分辨率</b>下受渲染监督 $\mathcal{L}_{r_t}$。原文:「We train the 2K and 4K lifting modules in order, under rendered-image supervision at their respective resolutions.」损失形式未给出(§8)。</p>
+
+<div class="figure"><img src="images/2612.01299/abla_4k2kbase.png" alt="不同抬升阶段的 4K 渲染对比" loading="lazy">
+<div class="caption"><b>图4</b> 论文 Figure 6:不同阶段(Base / 2K / 4K / GT)的 4K 渲染对比,对应 §12 Table 5 的消融。</div></div>
+</section>
+
+<!-- ============ 6 ============ -->
+<section class="section" id="s6"><h2><span class="num">6</span>模块三: 误差引导稀疏精修 (Error-Guided Sparse Refinement)</h2>
+
+<h3>6.1 网络结构表</h3>
+<table>
+<thead><tr><th>步骤</th><th>输入张量</th><th>算子 / 层</th><th>输出张量</th></tr></thead>
+<tbody>
+<tr><td>① 渲染</td><td>当前高斯 + 输入相机</td><td>gsplat <code>rasterization</code>(near 0.01 / far 500 / radius_clip 0.1)</td><td>预测图 <code>[V,3,H,W]</code> + alpha</td></tr>
+<tr><td>② RGB 残差</td><td>预测图 vs 输入图</td><td>逐像素相减 + mask</td><td><code>[3,H,W]</code></td></tr>
+<tr><td>③ CNN 残差</td><td>预测图与输入图配对</td><td>MobileNetV3(冻结,4 层 → 192 通道)逐层相减</td><td>4 张特征残差图</td></tr>
+<tr><td>④ 贡献加权归因</td><td>残差图 + 渲染权重</td><td>CUDA kernel 按深度序遍历高斯,累加 <code>mask·T·α·error</code></td><td>每组 <code>[N,C]</code> + coverage <code>[N,1]</code></td></tr>
+<tr><td>⑤ 组归一化</td><td>每组累加结果</td><td>除以该组 RMS,追加均值 + log 方差</td><td>共 <code>[N,205]</code> = $E_k$</td></tr>
+<tr><td>⑥ 误差编码</td><td>$E_k$ <code>[N,205]</code></td><td><code>error_encoder</code>(LN → Linear 205→192 → SiLU → Linear 192→192)</td><td><code>[N,192]</code></td></tr>
+<tr><td>⑦ 特征融合</td><td>$Z_k$ <code>[N,192]</code> + 误差嵌入</td><td><code>input_projection</code>(concat 384 → 192)</td><td><code>[N,192]</code></td></tr>
+<tr><td>⑧ 稀疏 U-Net</td><td><code>[N,192]</code></td><td>$\psi_R$:192→384(2 bottleneck blocks)→192 + skip</td><td><code>[N,192]</code></td></tr>
+<tr><td>⑨ 残差头</td><td><code>[N,192]</code></td><td><code>residual_head</code>(零初始化)</td><td>残差 → $Z_{k+1}$</td></tr>
+</tbody></table>
+<p class="note">维度来源:<code>configs/4k.json:230-239</code>(<code>error_channels=205</code>)、<code>4k4World/models/refiner/gaussian_error_voxel_refiner.py:17-99</code>、<code>4k4World/models/gaussian_error_attributer.py:46-50,172-302</code>、<code>4k4World/models/cuda_attribution/attributer.py:140-227</code>。</p>
+
+<h3>6.2 205 维误差描述子的精确构成(源码实测)</h3>
+<p>论文正文只写「RGB 与 CNN feature residual」,源码给出精确构成:<code>loss_feature_channels = 3 + cnn_channels + 2*(1+layer_count)</code>(<code>gaussian_error_attributer.py:46-50</code>)。代入 4 层 MobileNetV3(<code>cnn_channels=192</code>、<code>layer_count=4</code>):</p>
+<table>
+<thead><tr><th>组</th><th>通道</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td>RGB 残差</td><td>3</td><td>渲染预测 − 输入图像,按渲染贡献加权累加后除以该组 RMS</td></tr>
+<tr><td>CNN 残差(4 层)</td><td>16 + 24 + 40 + 112 = 192</td><td>MobileNetV3-Large layers 1/3/6/12 的逐层特征差,各自归一化</td></tr>
+<tr><td>统计量(5 组 × 2)</td><td>10</td><td>每组残差的均值与 log 方差(仅对可见高斯填值)</td></tr>
+<tr class="best"><td>合计</td><td>205</td><td>与 <code>error_channels=205</code> 及 <code>reconstruction.py:443</code> 的 <code>expected=(N,205)</code> 一致</td></tr>
+</tbody></table>
+
+<h3>6.3 数学形式化</h3>
+<div class="equation">
+$$E_{k}(q)=\sum_{j,y}w_{jyq}^{k}\,e_{j}^{k}(y).$$
+<span class="tag">(式 6)</span>
+</div>
+<div class="equation">
+$$Z_{k+1}=Z_{k}+\psi_{R}(Z_{k},E_{k}),\qquad Z_0=F_t.$$
+<span class="tag">(式 7)</span>
+</div>
+<p>附录 F.4 给出权重 $w$ 的展开形式与「转置聚合」的等价推导:</p>
+<div class="equation">
+$$w_{jpi}^{k}=T_{jpi}^{k}\alpha_{jpi}^{k},\qquad T_{jpi}^{k}=\prod_{t\prec_{j,p}i}(1-\alpha_{jpt}^{k}),\qquad \bm{a}_{i}^{k}=\sum_{j,p}M_{j}(p)\,w_{jpi}^{k}\,\bm{e}_{j}^{k}(p).$$
+<span class="tag">(式 8, 附录 F.4)</span>
+</div>
+<p>其中 $\alpha_{jpi}^k$ 是高斯 $i$ 在像素 $p$ 的有效不透明度(含投影高斯响应),$t\prec_{j,p}i$ 表示沿视线排在 $i$ 之前的高斯,$T_{jpi}^k$ 是透射率,$M_j(p)$ 是有效性掩码。</p>
+
+<h3>6.4 前向流程</h3>
+<ol>
+<li>$Z_0=F_t$(抬升后的体素特征)。</li>
+<li>从输入相机在分辨率 $r_t$ 渲染当前高斯,与输入图像比较得 RGB 残差与 CNN 特征残差 $e_j^k(y)$。</li>
+<li>式 (6)/(8):用 alpha-compositing 权重把残差<b>回传给有贡献的体素</b>,得 $E_k(q)$。原文解释:「a Gaussian receives stronger feedback from pixels to which it contributes more, whereas occluded or noncontributing Gaussians receive little or no feedback… These weights describe rendering contributions rather than geometric visibility alone.」</li>
+<li>式 (7):$\psi_R$ 预测残差更新体素特征。<b>误差描述子是 stop-gradient 输入</b>,梯度只沿递归特征更新传播。</li>
+<li>冻结的 $\psi_G$ 从 $Z_{k+1}$ 解码出更新后的高斯,重新渲染以重算误差特征。<b>占据体素与高斯数量在迭代中保持固定</b>。</li>
+<li>迭代 <b>1 或 2 次</b>(原文:「We use one or two recurrent updates, keeping the occupied cells and Gaussian count fixed.」)。</li>
+<li><b>推理期只用 context views</b> —— 「It uses context views only; target images are not required for refinement at inference.」且不做 per-scene 参数优化。</li>
+</ol>
+
+<h3>6.5 模块内部图</h3>
+<div class="mermaid">
+flowchart TD
+    Z["Z_k [N,192]"] --> HEAD["冻结 ψ_G<br/>解码高斯"]
+    HEAD --> RAS["gsplat 渲染<br/>@输入相机 r_t"]
+    RAS --> RGBR["RGB 残差<br/>[3,H,W]"]
+    RAS --> CNNR["MobileNetV3 冻结<br/>4 层特征残差 192ch"]
+    RGBR --> ATTR["CUDA 归因 kernel<br/>按深度序累加 mask·T·α·error"]
+    CNNR --> ATTR
+    ATTR --> NORM["分组 RMS 归一化<br/>+ 均值/log方差"]
+    NORM --> E["E_k [N,205]"]
+    E --> ENC["error_encoder<br/>205→192"]
+    ENC --> FUSE["input_projection<br/>concat(Z_k, E) 384→192"]
+    Z --> FUSE
+    FUSE --> UNET["ψ_R 稀疏 U-Net<br/>192→384→192"]
+    UNET --> RES["零初始化残差头"]
+    RES --> ADD["Z_{k+1} = Z_k + residual"]
+    Z --> ADD
+    ADD -->|下一次迭代| HEAD
+    ADD --> OUT["最终高斯"]
+    style ATTR fill:#fee2e2,stroke:#ef4444,color:#7f1d1d
+    style UNET fill:#dcfce7,stroke:#22c55e,color:#14532d
+    style OUT fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+</div>
+
+<h3>6.6 监督信号</h3>
+<p>refiner <b>跨分辨率训练</b>,前置模块(base + 抬升 + $\psi_G$)全部冻结。原文:「Error descriptors are treated as stop-gradient inputs, while gradients propagate through the recurrent feature updates. The refiner is trained across resolutions.」损失形式未给出(§8)。</p>
+
+<div class="callout tip">
+<p><b>为什么用 CUDA kernel 而不是 autograd:</b>式 (8) 等价于「对 masked residual 应用线性聚合的转置」,可用辅助属性 + rasterizer backward 实现(附录式 20),但那需要<b>额外的属性光栅化与一次反向传播</b>。源码里 autograd 版本(<code>gaussian_error_attributer.py:172-191</code>)用一个 <code>probe</code> 虚拟颜色张量 + <code>torch.autograd.grad</code> 走这条路;CUDA 版本(<code>cuda_attribution/attributer.py:67-99</code>)改为「按 tile 遍历深度序高斯、现算 alpha-compositing 权重、直接累加到 per-Gaussian buffer」,<b>不materialize pixel×Gaussian 权重张量</b>。论文实测:两次迭代、4K 下归因阶段从 <b>2.572 s 降到 0.695 s,约 3.70× 加速</b>(论文明确说明「This timing comparison concerns the attribution stage, rather than the complete reconstruction and rendering pipeline」)。</p>
+</div>
+
+<div class="figure"><img src="images/2612.01299/iterative_refinement.jpg" alt="不同精修迭代次数的渲染结果" loading="lazy">
+<div class="caption"><b>图5</b> 论文 Figure 15:不同精修迭代次数下的渲染结果(附录 B.4)。<span class="uncertain">⚠️【存疑】</span> 该图从 arXiv CDN 下载时<b>文件尾部缺 JPEG EOI 标记</b>(字节数 1,441,792 与服务器 Content-Length 一致,多次重试与断点续传结果相同,判断为源站文件本身不完整);用 PIL 容错模式可解码出 4800×2789 的完整画面,故按可用处理,但严格解码会报「image file is truncated (6 bytes not processed)」。</div></div>
+</section>
+
+<!-- ============ 7 ============ -->
+<section class="section" id="s7"><h2><span class="num">7</span>透视感知高斯解码 (附录 F.3)</h2>
+<p>这是 4K4World 相对常规 3DGS 的一个关键实现差异:高斯<b>尺度不在世界坐标下直接预测</b>,而是在「深度加权投影视锥坐标系」里预测,再转成 3D 协方差喂给光栅化器。</p>
+
+<h3>7.1 数学形式化</h3>
+<div class="equation">
+$$\bm{s}^{\mathrm{final}}=\bm{s}^{\mathrm{base}}\odot\bm{m}(\Delta\bm{s}),\qquad s_{x}^{\mathrm{base}}=z\frac{2p}{W},\quad s_{y}^{\mathrm{base}}=z\frac{2p}{H},\quad s_{z}^{\mathrm{base}}=\gamma\sqrt{s_{x}^{\mathrm{base}}s_{y}^{\mathrm{base}}}.$$
+<span class="tag">(式 9, 附录 F.3)</span>
+</div>
+<div class="equation">
+$$\bm{\Sigma}_{\mathrm{frustum}}=\bm{R}(\bm{r})\operatorname{diag}\big((\bm{s}^{\mathrm{final}})^{2}\big)\bm{R}(\bm{r})^{\mathsf{T}},\qquad \bm{\Sigma}_{\mathrm{3D}}=\bm{A}\bm{\Sigma}_{\mathrm{frustum}}\bm{A}^{\mathsf{T}}.$$
+<span class="tag">(式 10, 附录 F.3)</span>
+</div>
+<p>其中 $p$ 是 pixel-coverage 参数(取 $p=1$),$\gamma$ 是轴向尺度比(所有实验 $\gamma=1$),$z$ 是体素所在深度,$H\times W$ 是视锥格点的横向分辨率,$\bm{r}\in\mathbb{R}^4$ 是预测四元数,$\bm{A}$ 由视锥平面内参 $(f_x,f_y,c_x,c_y)$ 构成。协方差最后打包为 6 个值直接供 rasterizer 消费。</p>
+
+<h3>7.2 源码层面的实现</h3>
+<ul>
+<li><b>base scale:</b><code>_base_scale_from_frustum_cell</code>(<code>frustumgs.py:668-693</code>)按 <code>scale_ndc_x = depth * (2·pixel_coverage / width)</code> 计算;轴向用 <code>lateral_geomean</code> 模式(几何平均),与式 (9) 的 $\gamma\sqrt{s_x s_y}$ 一致。</li>
+<li><b>有界缩放:</b><code>_scale_activation</code>(<code>frustumgs.py:637-651</code>)用 <code>bounded_sigmoid</code> 把网络输出映射到 <code>[min_scale_resize, max_scale_resize]</code> 乘子区间。发布的 4K 配置里 <code>min_scale_resize=0.0 / max_scale_resize=12.0</code> —— 注意 <code>min=0</code> 意味着理论上可以把高斯缩到零。</li>
+<li><b>位置偏移:</b><code>compose_xyz</code>(<code>frustumgs.py:656-666</code>)用 <code>position_offset_range * tanh(delta)</code>,配置为 1.0(即最多偏移 1 个体素),并把坐标 clamp 到网格范围内。</li>
+<li><b>分层不透明度:</b><code>opacity_mode="layered_base_delta"</code>(<code>frustumgs.py:579-626</code>)—— 基础不透明度由「使所有 head 合成后目标体素不透明度为 0.5」反推:<code>base_opacity = 1 - 0.5^(1/num_heads)</code>,网络只预测 logit 增量。</li>
+<li><b>预计算协方差:</b><code>load_planes2gs(..., scales_are_ndc=True)</code>(<code>frustumgs.py:339-364</code>)会走 <code>_unproject_covariance</code>,把 <code>_scaling</code> / <code>_rotation</code> 置为 <code>None</code>,只留 <code>_covariance_precomp</code>。所以渲染时 <code>_render_view</code>(<code>reconstruction.py:358-389</code>)传的是 <code>covars=</code> 而不是 quats/scales。类里还有显式断言:「This Gaussian uses precomputed Cartesian covariance; scale parameters are intentionally unavailable」。</li>
+</ul>
+
+<div class="callout warn">
+<p><b>值得注意的实现约束:</b>发布配置里 <code>gaussian_heads_per_voxel=1</code>、<code>channels_per_head=59</code>、<code>pred_subdiv=false</code>(<code>configs/4k.json:140-142</code>)—— 也就是<b>每个体素只出 1 个高斯、不做体素细分</b>。但 <code>HighResolutionGaussianHead</code> 的默认签名是 <code>out_channels=59</code> 且强制 <code>out_channels % 59 == 0</code>,<code>compose_multi_gaussian_feats</code> 默认 <code>num_heads=4</code> —— 说明<b>多 head / 细分的能力在代码里存在,但发布的 4K 推理配置没有启用</b>。论文正文也只说「Each active frustum voxel produces one Gaussian」。</p>
+</div>
+</section>
+
+<!-- ============ 8 ============ -->
+<section class="section" id="s8"><h2><span class="num">8</span>损失函数与训练策略</h2>
+
+<h3>8.1 损失函数总表</h3>
+<div class="callout red">
+<p><b>论文未给出任何损失函数的显式公式或权重数值。</b>全文只出现单一记号 $\mathcal{L}_{r_t}$(rendering loss),未拆分为具体子项,也没有给出 MSE / L1 / perceptual / LPIPS 的组合方式或权重。这是本篇笔记无法补齐的空白 —— 训练代码<b>未开源</b>(README 的 TODO 里「Release the staged training code and reproducible training configurations」仍未勾选)。</p>
+</div>
+<table>
+<thead><tr><th>阶段</th><th>损失记号</th><th>公式</th><th>权重</th><th>原文表述</th></tr></thead>
+<tbody>
+<tr><td>base(FVR)</td><td>—</td><td class="fail">原文未给出</td><td class="fail">原文未给出</td><td>「using input images and rendering supervision at lower resolution, i.e. 1K」</td></tr>
+<tr><td>抬升(HHRL)</td><td>$\mathcal{L}_{r_t}$</td><td class="fail">原文未给出</td><td class="fail">原文未给出</td><td>「only the current module is optimized using the rendering loss $\mathcal{L}_{r_t}$」</td></tr>
+<tr><td>精修(ESR)</td><td>—</td><td class="fail">原文未给出</td><td class="fail">原文未给出</td><td>「Error descriptors are treated as stop-gradient inputs, while gradients propagate through the recurrent feature updates」</td></tr>
+</tbody></table>
+<p class="note">补充说明:「rendering supervision」在同类工作里通常指 RGB 重建损失(L1/L2)+ 可能的感知项,但<b>本篇不能据此推断</b>。评测指标(不是训练损失)为 PSNR(masked RGB MSE)、SSIM、VGG-LPIPS。</p>
+
+<h3>8.2 训练策略</h3>
+<table>
+<thead><tr><th>项</th><th>值</th><th>出处</th></tr></thead>
+<tbody>
+<tr><td>训练数据</td><td>DL3DV 10K+ 场景中筛出 ~8K;4K 抬升阶段只用 3,500 场景子集</td><td>§4.1</td></tr>
+<tr><td>训练输入视角数</td><td>5 张,光轴 yaw 约 −35° ~ +35°,覆盖 30–300 帧</td><td>§4.1</td></tr>
+<tr><td>4K 子集规模的理由</td><td>「many video-derived 4K images provide limited additional detail over their 2K counterparts, potentially due to motion blur and illumination variations」</td><td>§4.1 / 附录 D</td></tr>
+<tr><td>训练迭代</td><td>base 40K / 2K 20K / 4K 20K</td><td>§4.1</td></tr>
+<tr><td>训练分辨率</td><td>960×512 / 1920×1024 / 3840×2048(输入与监督分辨率一致)</td><td>§4.1</td></tr>
+<tr><td>硬件</td><td>8 × NVIDIA RTX 4090(48 GB each)</td><td>§4.1</td></tr>
+<tr><td>优化器 / 学习率 / batch size</td><td class="fail">原文未给出</td><td>—</td></tr>
+<tr><td>训练总时长</td><td class="fail">原文未给出</td><td>—</td></tr>
+<tr><td>优化器状态</td><td>权重仓库明确不含 optimizer states / 训练数据</td><td>HF model card</td></tr>
+</tbody></table>
+
+<div class="callout warn">
+<p><b>一个值得记下的数据观察:</b>论文自己承认 DL3DV 的 4K 图像相对 2K 提升有限(「Although DL3DV provides 4K images, most scenes show limited improvements over 2K resolution. This may be attributed to motion blur and other artifacts introduced by video-based frame extraction」)。这直接解释了为什么 Table 5 里 2K 渲染下 4K 阶段<b>反而略差于</b> 2K 阶段(LPIPS 0.138 vs 0.139、PSNR 25.372 vs 25.378)—— 论文也明确说「For 2K rendering, the 2K stage performs best. This is expected, as evaluation is conducted at 2K」。</p>
+</div>
+</section>
+
+<!-- ============ 9 ============ -->
+<section class="section" id="s9"><h2><span class="num">9</span>训练 / 推理逻辑流程图</h2>
+
+<h3>9.1 训练流程(分阶段冻结)</h3>
+<div class="mermaid">
+flowchart TD
+    D["DL3DV ~8K 场景<br/>每样本 5 视角,yaw ±35°"] --> S1
+    subgraph S1["阶段 1: base 训练 @960×512, 40K iters"]
+        S1A["联合训练 ψ_P / ψ_U / ψ_G"] --> S1B["1K 渲染监督"]
+    end
+    S1 --> FR["冻结 ψ_P / ψ_U / ψ_G"]
+    FR --> S2
+    subgraph S2["阶段 2: 2K 抬升 @1920×1024, 20K iters"]
+        S2A["只训练 ψ_U^1 (32M)"] --> S2B["L_r1 渲染监督<br/>梯度停在 F_0"]
+    end
+    S2 --> FR2["冻结 ψ_U^1"]
+    FR2 --> S3
+    subgraph S3["阶段 3: 4K 抬升 @3840×2048, 20K iters<br/>仅 3,500 场景子集"]
+        S3A["只训练 ψ_U^2 (32M)"] --> S3B["L_r2 渲染监督<br/>梯度停在 F_1"]
+    end
+    S3 --> FR3["冻结全部抬升模块"]
+    FR3 --> S4
+    subgraph S4["阶段 4: refiner 训练 (跨分辨率)"]
+        S4A["只训练 ψ_R (33M)"] --> S4B["误差描述子 stop-gradient<br/>梯度沿递归更新传播"]
+    end
+    S4 --> OUT["发布权重: 17 个模块<br/>约 1.12 GB"]
+    style S1 fill:#dcfce7,stroke:#22c55e,color:#14532d
+    style S2 fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style S3 fill:#fed7aa,stroke:#ea580c,color:#7c2d12
+    style S4 fill:#fee2e2,stroke:#ef4444,color:#7f1d1d
+</div>
+
+<h3>9.2 推理流程(含 README 实测的三种 FoV 模式)</h3>
+<div class="mermaid">
+flowchart TD
+    A["输入 3~9 张图像(5 张最佳)"] --> B{"--input-mode"}
+    B -->|unposed| C["COLMAP 估计位姿<br/>失败自动回退 DA3"]
+    B -->|posed| D["读 scene.json<br/>OpenCV c2w 约定"]
+    C --> E["深度: unimatch(默认)<br/>可选 da3 / pi3x"]
+    D --> E
+    E --> F{"--fov-mode"}
+    F -->|none| G["单视锥<br/>~1 次前向"]
+    F -->|expand 默认 2×| H["横向纵向各扩 2×<br/>960×512×402 → 1920×1024×402<br/>~2.08 s"]
+    F -->|folded| I["左右各铰接一个透视 facet<br/>2880×512×402<br/>~1.90 s"]
+    F -->|three-base 默认| J["中/左/右三次推理后合并<br/>~4.8 s"]
+    G --> K["ψ_U → ψ_U^1 → ψ_U^2"]
+    H --> K
+    I --> K
+    J --> K
+    K --> L{"--iterations"}
+    L -->|0 默认| M["直接输出高斯"]
+    L -->|1/2/3| N["ESR 精修(three-base 仅中 base 精修)"]
+    N --> M
+    M --> O["gaussians.ply<br/>+ interpolation.mp4 + spiral.mp4"]
+    style C fill:#e0e7ff,stroke:#6366f1,color:#1e1b4b
+    style E fill:#e0e7ff,stroke:#6366f1,color:#1e1b4b
+    style N fill:#fee2e2,stroke:#ef4444,color:#7f1d1d
+    style O fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+</div>
+<p class="note">时间数据来源:仓库 README「Expand FoV」小节的表格(<code>iter=0</code> 实测),并注明「<code>iter=2</code> adds approximately 1.4 s to the times above」。<b>注意:README 的 three-base 模式默认 4.8 s,远高于论文声称的 ~2 s</b> —— 论文的 ~2 s 对应单视锥场景(与 Table 1 的 2.16 s 一致)。</p>
+</section>
+
+<!-- ============ 10 ============ -->
+<section class="section" id="s10"><h2><span class="num">10</span>⚙️ 工程实现细节(源码级)</h2>
+<p>仓库状态(2026-12-22 核实):<code>weiyixue999/4K4World</code>,138 stars,<b>已放出推理代码 + 权重</b>,但 README 的 TODO 里「Release the staged training code and reproducible training configurations」<b>未勾选</b> —— 即无训练代码。许可:源码 <b>CC BY-NC 4.0</b>,原始权重 <b>MIT</b>。</p>
+
+<h3>10.1 环境与依赖</h3>
+<table>
+<thead><tr><th>项</th><th>值</th><th>出处</th></tr></thead>
+<tbody>
+<tr><td>Python</td><td>3.10</td><td>README「validated setup」</td></tr>
+<tr><td>PyTorch / CUDA</td><td>2.6 / 12.4</td><td>README</td></tr>
+<tr><td>安装</td><td><code>bash support/environment/install_4k_environment.sh</code> → <code>pip install -e . --no-deps</code> → <code>verify_4k_environment.py</code></td><td>README</td></tr>
+<tr><td>自研模块</td><td><code>4k4World/modules/sparse/</code>(稀疏卷积,含 <code>conv_flex_gemm.py</code>)、<code>models/cuda_attribution/</code>(CUDA 归因 kernel)</td><td>仓库文件树</td></tr>
+<tr><td>渲染器</td><td>gsplat <code>rasterization</code>(<code>rasterize_mode="classic"</code>,<code>packed=False</code>)</td><td><code>reconstruction.py:371-389</code></td></tr>
+<tr><td>权重体积</td><td>17 个模块 state dict,合计 <b>1,119,789,929 字节 ≈ 1.12 GB</b>(实测 <code>checkpoint_manifest.json</code> 求和)</td><td>仓库文件</td></tr>
+<tr><td>权重加载</td><td><code>torch.load(..., weights_only=True)</code> + <code>load_state_dict(strict=True)</code></td><td><code>runtime.py:44-45</code></td></tr>
+<tr><td>显存配置</td><td><code>PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True</code></td><td><code>runtime.py:10</code></td></tr>
+</tbody></table>
+
+<h3>10.2 关键超参(全部来自发布配置,非论文)</h3>
+<table>
+<thead><tr><th>超参</th><th>4K 配置值</th><th>2K 配置值</th><th>出处</th></tr></thead>
+<tbody>
+<tr><td><code>num_plane</code> / <code>first_level_num_plane</code></td><td>402 / 384</td><td>402 / 384</td><td><code>configs/*.json</code> pipeline</td></tr>
+<tr><td><code>first_level_scale</code> / <code>far_scale</code> / <code>near_scale</code></td><td>10.0 / 75.0 / 1.0(默认)</td><td>同</td><td><code>configs/*.json</code> / <code>reconstruction.py:79</code></td></tr>
+<tr><td><code>delta_M</code></td><td>0(走均匀分支)</td><td>0</td><td><code>configs/*.json</code></td></tr>
+<tr><td><code>plane_sampling_mode</code></td><td><code>hybrid_uniform_disparity</code></td><td>同</td><td><code>configs/*.json</code></td></tr>
+<tr><td><code>frustum_plane_resolution</code></td><td><code>full</code>(平面分辨率 = 1K 图像全分辨率)</td><td>同</td><td><code>configs/*.json</code></td></tr>
+<tr><td><code>pointfusion_max_points_per_voxel</code></td><td>10</td><td>10</td><td><code>configs/*.json</code></td></tr>
+<tr><td><code>point_conf_threshold</code></td><td>0.0</td><td>0.0</td><td><code>configs/*.json</code></td></tr>
+<tr><td><code>use_confidence_weight</code></td><td>false</td><td>false</td><td><code>configs/4k.json:279</code></td></tr>
+<tr><td><code>min/max_scale_resize</code></td><td>0.0 / 12.0</td><td>0.0 / 12.0</td><td><code>configs/*.json</code></td></tr>
+<tr><td><code>position_offset_range</code></td><td>1.0(最多偏 1 体素)</td><td>1.0</td><td><code>configs/*.json</code></td></tr>
+<tr><td><code>pixel_coverage</code> $p$ / <code>axial_scale_ratio</code> $\gamma$</td><td>1.0 / 1.0</td><td>1.0 / 1.0</td><td><code>configs/*.json</code> + 论文 F.3</td></tr>
+<tr><td><code>opacity_mode</code></td><td><code>layered_base_delta</code></td><td>同</td><td><code>configs/*.json</code></td></tr>
+<tr><td><code>render_scales_are_ndc</code></td><td>true</td><td>true</td><td><code>configs/*.json</code></td></tr>
+<tr><td><code>error_attribution_backend</code></td><td><code>cuda</code>(带 autograd 回退)</td><td class="fail">未配置(2K 强制 iter=0)</td><td><code>configs/4k.json:280</code> / <code>reconstruction.py:48-49</code></td></tr>
+<tr><td><code>refinement_iterations</code>(配置默认)</td><td><b>0</b></td><td>0</td><td><code>configs/*.json</code></td></tr>
+<tr><td>SH 阶数</td><td><b>3</b>(论文未给出,源码 <code>sh_degree=3</code>)</td><td>3</td><td><code>reconstruction.py:329</code> / <code>infer.py:58</code></td></tr>
+<tr><td>数据集预处理</td><td><code>max_image_side=960</code>、<code>image_2k_max_side=1920</code>、<code>image_4k_max_side=3840</code>、<code>center_crop_size=[512,960]</code></td><td>同(无 4K)</td><td><code>configs/*.json</code> dataset.args</td></tr>
+</tbody></table>
+
+<div class="callout warn">
+<p><b>⚠️ 与论文表格的关键差异:</b>论文 Table 4 中「Iter = 2」是 <b>4K 最佳结果</b>(Novel PSNR 23.286、Input PSNR 27.965,2.16 s),但<b>发布配置 <code>configs/4k.json</code> 的 <code>refinement_iterations</code> 是 0</b>,CLI <code>--iterations</code> 默认也是 0。README 解释为「Default: 0 for all modes; three-base defaults to iterations=0 to maintain feed-forward reconstruction efficiency」。也就是说<b>复现论文 Table 1/4 的最好数字需要显式加 <code>--iterations 2</code></b>。另外 2K 管线硬性禁止精修(<code>reconstruction.py:48-49</code> 抛 <code>ValueError: The 2K pipeline currently requires --iterations 0</code>)。</p>
+</div>
+
+<h3>10.3 资源账</h3>
+<table>
+<thead><tr><th>项</th><th>值</th><th>出处 / 说明</th></tr></thead>
+<tbody>
+<tr><td>推理耗时(4K,含预处理+预测+精修)</td><td><b>2.16 s</b>(iter=2);1.21 s(iter=0);1.70 s(iter=1)</td><td>Table 4</td></tr>
+<tr><td>推理耗时(2K)</td><td>1.72 s</td><td>Table 1 / Table 2</td></tr>
+<tr><td>显存</td><td>约 20 GB(论文自述)</td><td>§1「requiring only ~20 G VRAM」</td></tr>
+<tr><td>可训练参数</td><td>base 242 M / 2K 32 M / 4K 32 M / refiner 33 M</td><td>§4.1</td></tr>
+<tr><td>推理权重体积</td><td>1.12 GB(17 模块)</td><td><code>checkpoint_manifest.json</code> 实测求和</td></tr>
+<tr><td>训练硬件</td><td>8 × RTX 4090 48 GB</td><td>§4.1</td></tr>
+<tr><td>训练总时长</td><td class="fail">原文未给出</td><td>—</td></tr>
+<tr><td>README 实测三种 FoV 模式</td><td>expand ~2.08 s / folded ~1.90 s / three-base ~4.8 s(iter=0)</td><td>README「Expand FoV」表</td></tr>
+</tbody></table>
+<p class="note">⚠️ 论文 Table 1/2 的 Time 列说明为「includes preprocessing, prediction, and refinement」,但论文未说明测试所用 GPU 型号 —— 这一点<b>无法核实</b>,与 README 表格的硬件条件是否一致也不明确。</p>
+
+<h3>10.4 落地坑(README 明示的隐藏约束)</h3>
+<ul>
+<li><b>视角数与 yaw:</b>3–9 张(5 张最佳);推荐光轴 yaw 相对中心 base 视角在 <b>−35° ~ +35°</b>,总 yaw 跨度 <b>&lt; 70°</b>。相机路径可为圆弧或椭圆弧。</li>
+<li><b>不支持偏心裁剪图像:</b>「Off-center-cropped images are not supported in either posed or unposed mode.」必须用原图或绕原图中心裁剪的图。</li>
+<li><b>画幅:</b>推荐 16:9 横图;训练用的是横图,其它画幅「also works well」(README 给出 3 组手机拍摄示例)。</li>
+<li><b>posed 模式格式:</b><code>scene.json</code> 里 <code>c2w</code> 必须是 <b>OpenCV 约定</b>(+X right / +Y down / +Z forward)的 camera-to-world,不是 world-to-camera 外参;所有位姿必须同尺度;内参按<b>各自图像的存储分辨率</b>以像素给出。</li>
+<li><b>第三方权重许可:</b>默认 <code>unimatch</code> 深度后端用的是 <b>ReSplat checkpoint 的 depth 分量</b>(byte-identical 镜像,SHA256 <code>8179ed87…</code>,896,299,418 字节,MIT);Pi3X 权重仍是 <b>CC BY-NC 4.0</b> —— 商用要注意。</li>
+<li><b>位姿估计回退链:</b>默认先试 COLMAP;失败或无法注册全部图像则由 DA3 估计全部相机。<code>--pose-model</code> 可选 <code>colmap / da3 / pi3x</code>。</li>
+<li><b>TODO 未完成项:</b>「Support any trajectory」与「Optimize the code and pipeline for faster inference」均未勾选 —— 即当前只支持前向弧形轨迹。</li>
+</ul>
+
+<h3>10.5 仓库结构与第三方来源</h3>
+<pre><code>4K4World-main/
+├── infer.py                 # CLI 入口(unposed/posed, fov-mode, iterations)
+├── preprocess.py            # 图像预处理
+├── runtime.py               # 配置加载 + strict checkpoint 加载
+├── configs/{2k,4k}.json     # 发布推理配置
+├── checkpoint_manifest.json # 17 个模块的 sha256 + bytes
+├── 4k4World/
+│   ├── pipeline/frustum/reconstruction.py   # 主编排(Network-A / 抬升 / 精修)
+│   ├── pipeline/frustum/observations.py     # 点采样 + 体素化(49KB,最大文件)
+│   ├── pipeline/multi_base.py               # three-base 合并
+│   ├── representations/frustumgs/           # 平面采样 + 高斯合成 + folded 视锥
+│   ├── models/sparse_backbone/              # 稀疏 U-Net + 坐标对齐 skip
+│   ├── models/high_resolution_voxel_lift.py # 2K/4K 体素精修 + 高斯头
+│   ├── models/refiner/                      # 误差体素精修
+│   ├── models/cuda_attribution/             # CUDA 归因 kernel
+│   └── modules/sparse/                      # 自研稀疏卷积
+└── support/                 # 环境安装 / 权重下载 / 第三方许可
+</code></pre>
+</section>
+
+<!-- ============ 11 ============ -->
+<section class="section" id="s11"><h2><span class="num">11</span>实验结果</h2>
+
+<h3>11.1 评测协议要点</h3>
+<ul>
+<li><b>训练数据:</b>仅 DL3DV。评测覆盖约 <b>220 场景 / 300 序列</b>,所有评测场景对本文与基线都从训练中剔除。</li>
+<li><b>六个数据集:</b>DL3DV(in-domain,140 测试场景,2K/4K)、DTU(受控物体级,至 2K)、Tanks and Temples(大规模真实,至 2K)、Mip-NeRF 360(9 场景)+ LLFF(6 场景)合并为 ML(2K/4K)、THuman 角色 + UE5 渲染的 4K 合成集 Syn。</li>
+<li><b>视角协议(Algorithm 1):</b>context yaw 槽位 <code>{−35°,−18°,0°,18°,35°}</code>,4 个 target 在交错位置 <code>{−27°,−9°,9°,27°}</code>;不覆盖所需范围时回退 ±20° 或 ±15°;用二分图匹配分配帧。3/5/9 视角平均跨度为 89 / 107 / 140 采样帧。</li>
+<li><b>指标:</b>PSNR(基于 masked RGB MSE,按有效像素数在 miniscene 内聚合后跨 miniscene 等权平均)、SSIM、VGG-LPIPS(掩码外置零)。</li>
+<li><b>公平性处理:</b>「Since our reconstruction is confined to the base-view frustum, we apply identical frustum masks to all methods for each target view.」</li>
+</ul>
+
+<h3>11.2 Table 1 — DL3DV 上与前馈方法对比</h3>
+<table>
+<thead><tr><th>方法</th><th>输入 LPIPS↓</th><th>输入 SSIM↑</th><th>输入 PSNR↑</th><th>新视角 LPIPS↓</th><th>新视角 SSIM↑</th><th>新视角 PSNR↑</th><th>Time (s)↓</th></tr></thead>
+<tbody>
+<tr><td colspan="8" style="background:var(--panel2);color:var(--accent);font-weight:600">2K Resolution</td></tr>
+<tr><td>ReSplat*</td><td>0.210</td><td>0.887</td><td>28.584</td><td>0.230</td><td>0.841</td><td>24.370</td><td>0.69</td></tr>
+<tr><td>LGTM-DS</td><td>0.206</td><td>0.852</td><td>23.318</td><td>0.221</td><td>0.815</td><td>22.236</td><td>0.80</td></tr>
+<tr><td>LGTM-NoPo</td><td>0.185</td><td>0.878</td><td>25.225</td><td>0.227</td><td>0.794</td><td>21.911</td><td>1.01</td></tr>
+<tr class="best"><td>Ours</td><td>0.111</td><td>0.931</td><td>28.601</td><td>0.165</td><td>0.863</td><td>24.542</td><td>1.72</td></tr>
+<tr><td colspan="8" style="background:var(--panel2);color:var(--accent);font-weight:600">4K Resolution</td></tr>
+<tr><td>ReSplat*</td><td>0.310</td><td>0.820</td><td>23.353</td><td>0.310</td><td>0.819</td><td>23.120</td><td>0.69</td></tr>
+<tr><td>LGTM-DS</td><td>0.282</td><td>0.842</td><td>22.827</td><td>0.291</td><td>0.815</td><td>21.737</td><td>0.87</td></tr>
+<tr><td>LGTM-NoPo</td><td>0.270</td><td>0.863</td><td>24.501</td><td>0.301</td><td>0.798</td><td>21.354</td><td>1.12</td></tr>
+<tr class="best"><td>Ours</td><td>0.170</td><td>0.916</td><td>27.965</td><td>0.239</td><td>0.838</td><td>23.286</td><td>2.16</td></tr>
+</tbody></table>
+<p class="note">表注:* 表示「ReSplat can only achieve 1K」;Time 含预处理、预测与精修。ReSplat 的 4K 行是「直接用其高斯在 4K 渲染」而非上采样,论文 Figure 4 注说明结果表现为「high-frequency, needle-like artifacts rather than blur」。</p>
+
+<h3>11.3 Table 2 — DL3DV 上与逐场景优化方法对比</h3>
+<table>
+<thead><tr><th>方法</th><th>LPIPS↓</th><th>SSIM↑</th><th>PSNR↑</th><th>Time (s)↓</th></tr></thead>
+<tbody>
+<tr><td colspan="5" style="background:var(--panel2);color:var(--accent);font-weight:600">2K Resolution</td></tr>
+<tr><td>BoundedGS</td><td>0.212</td><td>0.835</td><td>23.148</td><td>98.52</td></tr>
+<tr><td>Mip-Splatting</td><td>0.214</td><td>0.837</td><td>23.043</td><td>227.02</td></tr>
+<tr class="best"><td>Ours</td><td>0.165</td><td>0.863</td><td>24.542</td><td>1.72</td></tr>
+<tr><td colspan="5" style="background:var(--panel2);color:var(--accent);font-weight:600">4K Resolution</td></tr>
+<tr><td>BoundedGS</td><td>0.279</td><td>0.821</td><td>22.277</td><td>226.57</td></tr>
+<tr><td>Mip-Splatting</td><td>0.280</td><td>0.831</td><td>22.255</td><td>796.89</td></tr>
+<tr class="best"><td>Ours</td><td>0.239</td><td>0.838</td><td>23.286</td><td>2.16</td></tr>
+</tbody></table>
+
+<h3>11.4 Table 3 — 跨数据集泛化</h3>
+<table>
+<thead><tr><th>方法</th><th>DTU-2K LPIPS↓</th><th>DTU-2K SSIM↑</th><th>DTU-2K PSNR↑</th><th>TT-2K LPIPS↓</th><th>TT-2K SSIM↑</th><th>TT-2K PSNR↑</th><th>ML-2K LPIPS↓</th><th>ML-2K SSIM↑</th><th>ML-2K PSNR↑</th><th>ML-4K LPIPS↓</th><th>ML-4K SSIM↑</th><th>ML-4K PSNR↑</th><th>Syn-4K LPIPS↓</th><th>Syn-4K SSIM↑</th><th>Syn-4K PSNR↑</th></tr></thead>
+<tbody>
+<tr><td colspan="16" style="background:var(--panel2);color:var(--accent);font-weight:600">Feed-Forward</td></tr>
+<tr><td>ReSplat*</td><td>0.406</td><td>0.715</td><td>14.082</td><td>0.242</td><td>0.830</td><td>24.299</td><td>0.299</td><td>0.759</td><td>23.910</td><td>0.363</td><td>0.762</td><td>23.501</td><td>0.345</td><td>0.846</td><td>24.920</td></tr>
+<tr><td>LGTM-DS</td><td>0.328</td><td>0.798</td><td>17.886</td><td>0.256</td><td>0.805</td><td>21.496</td><td>0.280</td><td>0.721</td><td>21.521</td><td>0.339</td><td>0.742</td><td>21.241</td><td>0.354</td><td>0.824</td><td>22.164</td></tr>
+<tr><td>LGTM-NoPo</td><td>0.417</td><td>0.703</td><td>13.533</td><td>0.209</td><td>0.800</td><td>22.291</td><td>0.309</td><td>0.625</td><td>19.389</td><td>0.363</td><td>0.681</td><td>19.180</td><td>0.364</td><td>0.770</td><td>19.303</td></tr>
+<tr><td colspan="16" style="background:var(--panel2);color:var(--accent);font-weight:600">Per-scene Optimization</td></tr>
+<tr><td>BoundedGS</td><td>0.296</td><td>0.777</td><td>21.785</td><td>0.201</td><td>0.813</td><td>23.175</td><td>0.2380</td><td>0.758</td><td>22.900</td><td>0.2841</td><td>0.7661</td><td>23.130</td><td>0.217</td><td>0.904</td><td>25.330</td></tr>
+<tr><td>Mip-Splatting</td><td>0.295</td><td>0.778</td><td>21.750</td><td>0.203</td><td>0.822</td><td>23.244</td><td>0.2384</td><td>0.761</td><td>22.914</td><td>0.2874</td><td>0.7813</td><td>23.021</td><td>0.249</td><td>0.901</td><td>25.424</td></tr>
+<tr class="best"><td>Ours</td><td>0.250</td><td>0.809</td><td>21.520</td><td>0.145</td><td>0.859</td><td>24.330</td><td>0.190</td><td>0.800</td><td>24.120</td><td>0.257</td><td>0.784</td><td>23.519</td><td>0.167</td><td>0.891</td><td>25.490</td></tr>
+</tbody></table>
+<p class="note">TT = Tanks and Temples;ML = Mip-NeRF 360(9 场景)+ LLFF(6 场景)合并;Syn = THuman + UE5 渲染的 4K 合成集。原文表格中 BoundedGS / Mip-Splatting 的 ML 列给到 4 位小数,已按原样保留。</p>
+
+<h3>11.5 Table 6 — 输入视角数泛化(2K)</h3>
+<table>
+<thead><tr><th>方法</th><th>3 视角 LPIPS↓</th><th>3 视角 SSIM↑</th><th>3 视角 PSNR↑</th><th>9 视角 LPIPS↓</th><th>9 视角 SSIM↑</th><th>9 视角 PSNR↑</th></tr></thead>
+<tbody>
+<tr><td>ReSplat*</td><td>0.263</td><td>0.798</td><td>22.452</td><td>0.213</td><td>0.851</td><td>24.315</td></tr>
+<tr><td>LGTM-DS</td><td>0.244</td><td>0.778</td><td>20.350</td><td>0.232</td><td>0.806</td><td>20.290</td></tr>
+<tr><td>BoundedGS</td><td>0.274</td><td>0.761</td><td>19.986</td><td>0.192</td><td>0.856</td><td>24.154</td></tr>
+<tr><td>Mip-Splatting</td><td>0.279</td><td>0.759</td><td>19.852</td><td>0.193</td><td>0.861</td><td>24.023</td></tr>
+<tr class="best"><td>Ours</td><td>0.203</td><td>0.813</td><td>22.150</td><td>0.164</td><td>0.865</td><td>24.421</td></tr>
+</tbody></table>
+
+<h3>11.6 论文表述的相对改进值 vs 表格复核值</h3>
+<p>论文正文把表格数字二次加工成结论句。这类表述最易出错,故逐条与表格原始值并列复核:</p>
+<table>
+<thead><tr><th>论文表述</th><th>依据的表格原始值</th><th>我的复算</th><th>是否一致</th></tr></thead>
+<tbody>
+<tr><td>4K 输入视角 LPIPS 降 37.0%</td><td>0.270(LGTM-NoPo)→ 0.170</td><td>37.04%</td><td class="best">✅</td></tr>
+<tr><td>4K 新视角 LPIPS 降 17.9%(对前馈)</td><td>0.291(LGTM-DS)→ 0.239</td><td>17.87%</td><td class="best">✅</td></tr>
+<tr><td>4K 新视角 LPIPS 降 14.3%(对优化)</td><td>0.279(BoundedGS)→ 0.239</td><td>14.34%</td><td class="best">✅</td></tr>
+<tr><td>4K 约 105× 快于最快优化基线</td><td>226.57 s / 2.16 s</td><td>104.9×</td><td class="best">✅</td></tr>
+<tr><td>DTU-2K LPIPS 降 15.3%</td><td>0.295(Mip-Splatting)→ 0.250</td><td>15.25%</td><td class="best">✅</td></tr>
+<tr><td>TT-2K LPIPS 降 27.9%</td><td>0.201(BoundedGS)→ 0.145</td><td>27.86%</td><td class="best">✅</td></tr>
+<tr><td>TT-2K 相对 LGTM-NoPo 降 30.6%</td><td>0.209 → 0.145</td><td>30.62%</td><td class="best">✅</td></tr>
+<tr><td>ML-2K LPIPS 降 20.2%</td><td>0.2380(BoundedGS)→ 0.190</td><td>20.17%</td><td class="best">✅</td></tr>
+<tr><td>ML-4K LPIPS 降 9.5%</td><td>0.2841(BoundedGS)→ 0.257</td><td>9.54%</td><td class="best">✅</td></tr>
+<tr><td>Syn-4K 相对 BoundedGS 降 23.0%</td><td>0.217 → 0.167</td><td>23.04%</td><td class="best">✅</td></tr>
+<tr><td>Syn-4K 相对 ReSplat 降 51.6%</td><td>0.345 → 0.167</td><td>51.59%</td><td class="best">✅</td></tr>
+<tr><td>3 视角 LPIPS 降 16.8%</td><td>0.244(LGTM-DS)→ 0.203</td><td>16.80%</td><td class="best">✅</td></tr>
+<tr><td>3→9 视角 PSNR +2.27 dB</td><td>22.150 → 24.421</td><td>+2.271</td><td class="best">✅</td></tr>
+<tr><td>3→9 视角 LPIPS 降 19.2%</td><td>0.203 → 0.164</td><td>19.21%</td><td class="best">✅</td></tr>
+<tr><td>精修两次后 PSNR +2.30 / +0.40 dB</td><td>Input 25.670→27.965;Novel 22.890→23.286</td><td>+2.295 / +0.396</td><td class="best">✅</td></tr>
+<tr><td>Pi3X 初始化差异</td><td>24.3323→23.2874;0.8586→0.8358;0.1453→0.1636</td><td>−1.0449 / −0.0228 / +0.0183</td><td class="best">✅</td></tr>
+<tr class="fail"><td><b>摘要「4K benchmarks 平均降 15.6%」</b></td><td>原文<b>未说明</b>取平均的 benchmark 集合</td><td>若取 DL3DV-4K(优化基线 14.34%)+ ML-4K(9.54%)+ Syn-4K(23.04%)三项平均 = <b>15.64%</b>;若 DL3DV-4K 改用前馈次优(17.87%)则 = 16.82%</td><td class="fail">⚠️ 未明示</td></tr>
+</tbody></table>
+<p class="note"><span class="uncertain">⚠️【推测】</span>「15.6% on average」最吻合的组合是「DL3DV-4K 取 Table 2 的 14.3%」+ ML-4K + Syn-4K 三项等权平均(15.64%)。论文未写明口径,故此为推测而非核实结论。<b>这是本篇唯一一处论文自述数字无法完全对齐的地方。</b></p>
+
+<div class="figure"><img src="images/2612.01299/DL3DV_versonfinal.jpg" alt="DL3DV benchmark 定性对比" loading="lazy">
+<div class="caption"><b>图6</b> 论文 Figure 4:DL3DV benchmark 上的定性对比。原文图注:「Our method produces more stable results with fewer overfitting-induced…」。</div></div>
+
+<div class="figure"><img src="images/2612.01299/NVS_comparison_verson3.jpg" alt="跨数据集定性对比" loading="lazy">
+<div class="caption"><b>图7</b> 论文 Figure 5:跨数据集泛化定性对比。原文图注:「Our method produces sharp renderings with the fewest visual artifacts across all evaluated datasets.」</div></div>
+</section>
+
+<!-- ============ 12 ============ -->
+<section class="section" id="s12"><h2><span class="num">12</span>消融实验</h2>
+
+<h3>12.1 Table 4 — 误差引导稀疏精修(4K,DL3DV)</h3>
+<table>
+<thead><tr><th>方法</th><th>新视角 LPIPS↓</th><th>新视角 SSIM↑</th><th>新视角 PSNR↑</th><th>输入 LPIPS↓</th><th>输入 SSIM↑</th><th>输入 PSNR↑</th><th>Time (s)↓</th></tr></thead>
+<tbody>
+<tr><td>Iter = 0</td><td>0.246</td><td>0.832</td><td>22.890</td><td>0.195</td><td>0.891</td><td>25.670</td><td>1.21</td></tr>
+<tr><td>Iter = 1</td><td>0.240</td><td>0.838</td><td>23.250</td><td>0.175</td><td>0.911</td><td>27.256</td><td>1.70</td></tr>
+<tr class="best"><td>Iter = 2</td><td>0.239</td><td>0.838</td><td>23.286</td><td>0.170</td><td>0.916</td><td>27.965</td><td>2.16</td></tr>
+</tbody></table>
+<div class="callout key">
+<p><b>关键读数:</b>精修的收益<b>极不均衡</b> —— 输入视角 PSNR 涨 <b>+2.30 dB</b>,新视角只涨 <b>+0.40 dB</b>。也就是说 ESR 主要在「把输入视角拟合得更准」,对新视角泛化的贡献小得多。论文的说法是「The gains on novel views indicate that input-view residuals provide useful feedback for correcting the shared 3D representation」,但从数字看这个「shared 3D representation」的修正量很有限。<b>每多一次迭代多花约 0.46 s</b>,换来新视角 +0.04 dB —— 性价比很低。</p>
+</div>
+
+<h3>12.2 Table 5 — 分层高分辨率抬升(合成数据集)</h3>
+<table>
+<thead><tr><th>方法</th><th>2K 渲染 LPIPS↓</th><th>2K SSIM↑</th><th>2K PSNR↑</th><th>4K 渲染 LPIPS↓</th><th>4K SSIM↑</th><th>4K PSNR↑</th></tr></thead>
+<tbody>
+<tr><td>Base Stage</td><td>0.183</td><td>0.882</td><td>24.938</td><td>0.286</td><td>0.855</td><td>24.190</td></tr>
+<tr class="best"><td>2K Stage</td><td>0.139</td><td>0.897</td><td>25.378</td><td>0.230</td><td>0.880</td><td>24.975</td></tr>
+<tr><td>4K Stage</td><td>0.138</td><td>0.896</td><td>25.372</td><td class="best">0.167</td><td class="best">0.891</td><td class="best">25.490</td></tr>
+</tbody></table>
+<p class="note">该消融在<b>合成数据集</b>上做(「This ablation is conducted on our synthetic dataset, which provides high-quality 4K ground-truth images」)。4K 渲染下 Base→2K→4K 的 LPIPS 为 0.286→0.230→0.167,逐级收益显著;2K 渲染下 4K 阶段反而略逊于 2K 阶段(论文解释为评测分辨率就是 2K,引入 4K 特征无额外收益)。</p>
+
+<h3>12.3 Table 8 — 体素统计:与 VolSplat 均匀网格的对比</h3>
+<table>
+<thead><tr><th>方法</th><th>输入分辨率</th><th>体素尺寸</th><th>网格 (XYZ)</th><th>激活体素 / 点数</th></tr></thead>
+<tbody>
+<tr><td>VolSplat</td><td>256×144</td><td>0.1</td><td>1137×506×971</td><td>69.380%</td></tr>
+<tr><td>VolSplat</td><td>256×144</td><td>0.05</td><td>2271×1010×1940</td><td>84.399%</td></tr>
+<tr class="fail"><td>VolSplat</td><td>256×144</td><td>0.01</td><td>11353×5046×9698</td><td class="fail">99.868%</td></tr>
+<tr><td>VolSplat</td><td>960×512</td><td>0.01</td><td>16648×5995×11369</td><td>95.776%</td></tr>
+<tr class="fail"><td>VolSplat</td><td>960×512</td><td>0.001</td><td>166467×59940×113689</td><td class="fail">99.998%</td></tr>
+<tr class="best"><td>Ours</td><td>3840×2048</td><td>—</td><td>960×512×402</td><td class="best">66.134%</td></tr>
+</tbody></table>
+<p class="note">原文表格中 VolSplat 的 Input 列用 rowspan 合并,纯文本化后为空,此处按正文描述补齐分组(附录 B.3)。论文结论:「At a voxel size of 0.1, VolSplat produces substantial holes in foreground regions… Halving the voxel size increases the number of cells in the full grid eightfold, yet holes persist even as the number of active voxels approaches the number of initialization points.」</p>
+
+<div class="figure"><img src="images/2612.01299/abla_voxel.png" alt="视锥体素与笛卡尔体素在不同分辨率和体素尺寸下的对比" loading="lazy">
+<div class="caption"><b>图8</b> 论文 Figure 14:不同输入分辨率与体素尺寸下的视锥体素 vs 笛卡尔体素表示,百分比为激活体素/初始化点数。</div></div>
+
+<h3>12.4 Table 9 — NoPoSplat 两种输入视角策略(基线实现消融)</h3>
+<table>
+<thead><tr><th>分辨率</th><th>策略</th><th>PSNR↑</th><th>SSIM↑</th><th>LPIPS↓</th></tr></thead>
+<tbody>
+<tr class="best"><td>2K</td><td>nearest2(每个目标视角取最近 2 个 context)</td><td>21.9107</td><td>0.7938</td><td>0.2269</td></tr>
+<tr class="fail"><td>2K</td><td>stack5 / worldscale fusion(5 视角配对聚合)</td><td>17.9568</td><td>0.7173</td><td>0.3253</td></tr>
+<tr class="best"><td>4K</td><td>nearest2</td><td>21.3536</td><td>0.7983</td><td>0.3013</td></tr>
+<tr class="fail"><td>4K</td><td>stack5 / worldscale fusion</td><td>17.7172</td><td>0.7487</td><td>0.3684</td></tr>
+</tbody></table>
+<p class="note">论文说明:「Since NoPoSplat accepts only two input images per forward pass」,直接配对聚合会「severe performance degradation」,故改用对 NoPoSplat <b>更有利</b>的 nearest2 设置;「Although this introduces an unfair advantage for NoPoSplat, its performance remains slightly inferior to LGTM with DepthSplat」。<b>这是本篇在基线公平性上处理得比较诚实的一处。</b></p>
+
+<h3>12.5 Table 10 / 11 — Mip-Splatting 初始化与分裂阈值(基线调优)</h3>
+<table>
+<thead><tr><th>初始化</th><th>点数</th><th>阈值</th><th>PSNR↑</th><th>SSIM↑</th><th>LPIPS↓</th></tr></thead>
+<tbody>
+<tr class="fail"><td>COLMAP</td><td>5K</td><td>0.0002</td><td>15.43</td><td>0.6708</td><td>0.3844</td></tr>
+<tr class="fail"><td>COLMAP</td><td>80K</td><td>0.0002</td><td>15.78</td><td>0.7231</td><td>0.3453</td></tr>
+<tr><td>MultiviewUnimatch</td><td>80K</td><td>0.0002</td><td>21.11</td><td>0.7929</td><td>0.2561</td></tr>
+<tr><td>MultiviewUnimatch</td><td>300K</td><td>0.0002</td><td>21.68</td><td>0.7976</td><td>0.2336</td></tr>
+<tr class="best"><td>MultiviewUnimatch</td><td>1000K</td><td>0.0002</td><td>21.71</td><td>0.7981</td><td>0.2322</td></tr>
+<tr><td colspan="6" style="background:var(--panel2);color:var(--accent);font-weight:600">Table 11: splitting threshold(5 视角 2K)</td></tr>
+<tr><td>MultiviewUnimatch</td><td>80K</td><td>Off</td><td>22.41</td><td>0.8093</td><td>0.2181</td></tr>
+<tr><td>MultiviewUnimatch</td><td>300K</td><td>Off</td><td>22.93</td><td>0.8245</td><td>0.2345</td></tr>
+<tr class="best"><td>MultiviewUnimatch</td><td>300K</td><td>0.0004</td><td>22.99</td><td>0.8302</td><td>0.2347</td></tr>
+<tr><td>MultiviewUnimatch</td><td>1000K</td><td>0.0004</td><td>22.38</td><td>0.8088</td><td>0.2143</td></tr>
+</tbody></table>
+<div class="callout tip">
+<p><b>这组消融的价值:</b>它给出两条对本库其它笔记也有用的结论 —— ① <b>稀疏视角下 COLMAP 初始化远不如前馈深度初始化</b>(80K 点下 15.78 vs 21.11 dB,差 5.3 dB),因为稀疏视角下 COLMAP 本身重建质量不足;② <b>更多高斯不等于更好</b> —— 论文原话:「under sparse-view settings, more Gaussians do not necessarily lead to better reconstruction quality due to insufficient geometric constraints. While excessive Gaussians can achieve an input-view PSNR of up to 40 dB, they often generalize poorly to novel views.」最终采用 300K MultiviewUnimatch 点 + 阈值 0.0004,5/3/9 视角分别优化 5000/3000/9000 迭代。</p>
+</div>
+</section>
+
+<!-- ============ 13 ============ -->
+<section class="section" id="s13"><h2><span class="num">13</span>附录关键发现: 初始化鲁棒性与视锥扩展</h2>
+
+<h3>13.1 Table 7 — 深度初始化骨干替换(Tanks and Temples, 2K)</h3>
+<table>
+<thead><tr><th>初始化</th><th>PSNR↑</th><th>SSIM↑</th><th>LPIPS↓</th></tr></thead>
+<tbody>
+<tr class="best"><td>MultiviewUnimatch</td><td>24.3323</td><td>0.8586</td><td>0.1453</td></tr>
+<tr><td>Pi3X</td><td>23.2874</td><td>0.8358</td><td>0.1636</td></tr>
+</tbody></table>
+<p>论文解释:「Trained with MultiviewUnimatch initialization, our model learns to refine its characteristic errors, but has not been trained to handle the distinct error patterns introduced by Pi3X.」并且 <b>Pi3X 并非在所有场景都更差</b> —— Figure 12 展示两个 Pi3X 反而更好的例子(更高 PSNR、更低 LPIPS、更好保留前景细节),「the aggregate performance drop does not reflect a consistent disadvantage across all scenes and regions」。</p>
+
+<div class="callout key">
+<p><b>为什么对深度骨干有一定鲁棒性:</b>「Since our method uses 2D features from DINOv2 and MobileNetV3 without relying on 3D prior features from the depth backbone, it can robustly accommodate different depth initializations while partially correcting errors in the initial point clouds.」配合附录 B.2 的机制:网络学会<b>给错误几何分配低不透明度</b>(「the network learns to assign low opacity to erroneous geometry, suppressing its contribution to rendering」),可视化时用 <code>opacity ≥ 0.05</code> 过滤掉大量噪声点与伪表面层(Figure 13)。</p>
+</div>
+
+<div class="figure"><img src="images/2612.01299/initialization_depth_distribution_compressed.jpg" alt="MultiviewUnimatch 与 Pi3X 初始化点云的空间分布与误差模式" loading="lazy">
+<div class="caption"><b>图9</b> 论文 Figure 10:MultiviewUnimatch 与 Pi3X 产生的点云空间分布与误差模式明显不同。原文图注指出「Pi3X places background regions, such as the sky, closer to the foreground and yields more compact background point distributions」。</div></div>
+
+<div class="img-row">
+<img src="images/2612.01299/pi3x_background_artifacts_compressed.jpg" alt="Pi3X 初始化的背景伪影" loading="lazy">
+<img src="images/2612.01299/pi3x_success_cases_compressed.jpg" alt="Pi3X 初始化的成功案例" loading="lazy">
+</div>
+<p class="note" style="text-align:center"><b>图10 / 图11</b> 左:论文 Figure 11,Pi3X 初始化导致的背景伪影(原文:「missing background foliage and ghosting around trees」,源于其背景误差分布与 MultiviewUnimatch 不匹配)。右:论文 Figure 12,Pi3X 初始化反而更好的案例。</p>
+
+<div class="figure"><img src="images/2612.01299/gaussian_geometry_refinement_compressed.jpg" alt="初始化点云与精修后高斯中心对比" loading="lazy">
+<div class="caption"><b>图12</b> 论文 Figure 13:初始化点云、按 0.05 不透明度阈值过滤后的精修高斯中心、以及高斯渲染。原文结论:「this removes many noisy points and spurious surface layers」。</div></div>
+
+<div class="figure"><img src="images/2612.01299/point_refine.jpg" alt="初始化点云与精修后高斯中心的对比" loading="lazy">
+<div class="caption"><b>图13</b> 论文 Figure 7:初始化点云、按 <code>opacity ≥ 0.05</code> 过滤的预测高斯中心、以及高斯渲染的对比。</div></div>
+
+<h3>13.2 视锥外重建(附录 C + README 三种模式)</h3>
+<p>论文附录 C 的做法:<b>对称扩展视锥格点的横向维度、保持深度平面不变</b>。实验里横向各加倍使格点从 <code>402×512×960</code> 变为 <code>402×1024×1920</code>($\lambda=2$)。关键设计:</p>
+<ul>
+<li>保持「视锥像素单位」下的焦距不变,把主点平移新增宽高的一半 —— <b>扩大 FoV 是靠加体素,不是靠放大单个体素</b>(「It adds more voxels around the original lattice and extends the representable spatial region while retaining the original lateral sampling density」)。</li>
+<li>只有被观测 context 点支撑的体素才被激活,扩展后的表示由<b>同一个网络处理,无需任何重训练</b>。</li>
+</ul>
+<p>仓库 README 把这一能力做成三种 CLI 模式(与论文附录描述的对应关系见 §9.2):<code>expand</code>(横向纵向各扩 2×,网格 <code>960×512×402 → 1920×1024×402</code>,~2.08 s)、<code>folded</code>(左右各铰接一个透视 facet,合成 <code>2880×512×402</code> 稀疏网格,~1.90 s)、<code>three-base</code>(三次推理合并,~4.8 s,默认)。</p>
+
+<div class="figure"><img src="images/2612.01299/garden_base00052_original_vs_expanded_2x5_drop_first.jpg" alt="原始视锥与扩展视锥在螺旋轨迹 1 上的对比" loading="lazy">
+<div class="caption"><b>图14</b> 论文 Figure 16(轨迹 1):原始视锥 vs 扩展视锥($\lambda=2$)沿螺旋相机轨迹的对比,上下两行分别对应原始与扩展重建视锥。原文结论:「Expanding the reconstruction frustum reduces missing regions near image boundaries.」</div></div>
+
+<div class="figure"><img src="images/2612.01299/garden_base00071_original_vs_expanded_2x5_drop_first.jpg" alt="原始视锥与扩展视锥在螺旋轨迹 2 上的对比" loading="lazy">
+<div class="caption"><b>图15</b> 论文 Figure 16(轨迹 2):同一条 Figure 的第二条螺旋相机轨迹,同样上下两行对应原始与扩展重建视锥。与图14 合并说明「扩展视锥」在两条不同轨迹上都减少了图像边界处的缺失区域。</div></div>
+
+<h3>13.3 与更多基线的定性对比(附录 A)</h3>
+<ul>
+<li><b>SplatAnything</b>(基于 WorldMirror 2.0 + GSNorm):在 TT 2K 协议、47 miniscenes / 168 target frames 下,本文 PSNR <b>24.33 dB</b> vs SplatAnything <b>19.10 dB</b>。论文观察到 SplatAnything 有「ghosting and local distortions」。</li>
+<li><b>BoundedGS</b>「exhibits limited generalization to novel viewpoints and produces visible artifacts」;<b>LGTM-NoPoSplat</b>「produces numerous floaters and geometric distortions」。</li>
+</ul>
+
+<div class="img-row">
+<img src="images/2612.01299/appendix_comparison_otherbaselines.jpg" alt="与 BoundedGS / LGTM-NoPoSplat / SplatAnything 的定性对比" loading="lazy">
+<img src="images/2612.01299/splatanything_local_artifacts_compressed.jpg" alt="SplatAnything 在 Tanks and Temples 上的伪影" loading="lazy">
+</div>
+<p class="note" style="text-align:center"><b>图16 / 图17</b> 左:论文 Figure 8,与 BoundedGS / LGTM-NoPoSplat / SplatAnything 的定性对比。右:论文 Figure 9,SplatAnything 在 Tanks and Temples 上的局部伪影。</p>
+</section>
+
+<!-- ============ 14 ============ -->
+<section class="section" id="s14"><h2><span class="num">14</span>🔄 同类方法对比分析</h2>
+
+<h3>14.1 横向对比表(固定维度)</h3>
+<table>
+<thead><tr><th>方法</th><th>年份</th><th>输入假设</th><th>场景表示</th><th>监督信号</th><th>训练数据</th><th>训练时长</th><th>推理耗时</th><th>显存</th><th>关键指标</th><th>开源</th></tr></thead>
+<tbody>
+<tr class="best"><td><b>4K4World</b></td><td>2026-12</td><td>3–9 张前向 4K 图像 + 位姿(COLMAP/DA3 可估)</td><td>稀疏非均匀视锥体素,1 高斯/占据体素,NDC 尺度 + 预计算协方差</td><td>各分辨率渲染监督 $\mathcal{L}_{r_t}$(<b>公式未公开</b>)</td><td>仅 DL3DV(~8K 场景)</td><td class="fail">未给出(8×RTX 4090)</td><td><b>1.21–2.16 s</b>(4K,iter 0–2)</td><td>~20 GB</td><td>DL3DV-4K 新视角 LPIPS 0.239 / PSNR 23.286</td><td>✅ 推理代码 + 权重(无训练代码)</td></tr>
+<tr><td><a href="3D-20260326-LGTM.html">LGTM</a></td><td>2026-03</td><td>1/2/多视角,带位姿或不带</td><td>2DGS 骨架 + 每基元纹理贴图(8×8)</td><td>论文自有高分辨率监督</td><td>RE10K / DL3DV 等</td><td>—</td><td>175 ms/帧(A100,4K 渲染)</td><td>4K 训练 28.23 GB / 推理峰值 5.51 GB</td><td>4K 免优化前馈;基元 512×288 → 4096×2304</td><td>✅ apple/ml-lgtm</td></tr>
+<tr><td><a href="3D-20251009-ReSplat.html">ReSplat</a></td><td>2025-10</td><td>多视角 + 位姿</td><td>逐像素高斯 + 递归高斯更新</td><td>渲染误差传播到高斯</td><td>DL3DV / RE10K</td><td>—</td><td>0.69 s(本论文实测)</td><td>—</td><td>DL3DV-2K 新视角 LPIPS 0.230 / PSNR 24.370(本论文实测)</td><td>✅ cvg/resplat</td></tr>
+<tr><td><a href="3D-20261112-SplatAnything.html">SplatAnything</a></td><td>2026-11</td><td>4–64 视角,任意场景类型</td><td>WorldMirror 2.0 冻结几何 + GSNorm + voxel merging</td><td>从头训练 GSHead</td><td>多 benchmark</td><td>—</td><td>—</td><td>—</td><td>TT-2K PSNR <b>19.10 dB</b>(本论文实测,47 miniscenes)</td><td>✅ 推理代码 + 权重</td></tr>
+<tr><td>VolSplat</td><td>ECCV 2026</td><td>多视角 + 位姿</td><td>均匀笛卡尔体素,逐占据体素预测高斯</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>体素 0.01 时激活/点数 <b>99.868%</b>(本论文实测)</td><td>—</td></tr>
+<tr><td>BoundedGS</td><td>2026-10</td><td>多视角 + 位姿</td><td>3DGS + 显存受限高分辨率训练</td><td>逐场景优化</td><td>无需训练</td><td>—</td><td>98.52 s(2K)/ 226.57 s(4K)</td><td>—</td><td>DL3DV-4K LPIPS 0.279 / PSNR 22.277</td><td>—</td></tr>
+<tr><td>Mip-Splatting</td><td>CVPR 2024</td><td>多视角 + 位姿</td><td>3DGS + 抗锯齿</td><td>逐场景优化</td><td>无需训练</td><td>—</td><td>227.02 s(2K)/ 796.89 s(4K)</td><td>—</td><td>DL3DV-4K LPIPS 0.280 / PSNR 22.255</td><td>✅</td></tr>
+<tr><td><a href="3D-20261018-FineSplat.html">FineSplat</a></td><td>2026-10</td><td>稀疏视角</td><td>4×4 子块绑点 + 双分组 + 误差反馈</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>细节 splat 两段式前馈</td><td>—</td></tr>
+<tr><td><a href="3D-20261105-QuerySplat.html">QuerySplat</a></td><td>2026-08</td><td>pose-free 稀疏视角</td><td>几何/外观双查询解耦 + VGM 先验</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>pose-free 前馈 3DGS</td><td>—</td></tr>
+</tbody></table>
+<p class="note">「—」表示该维度在本次调研中未核实到可引用数值,<b>不省略列</b>。4K4World / ReSplat / LGTM / SplatAnything / VolSplat / BoundedGS / Mip-Splatting 的指标均取自本论文 Table 1–3 与附录 A(同一评测协议下),因此横向可比;库内笔记自身报告的数字(如 LGTM 的 28.23 GB 训练显存)来自其原文,协议不同,<b>不可与本表其它行直接比大小</b>。</p>
+
+<h3>14.2 对比结论(机制原因)</h3>
+<ol>
+<li><b>vs LGTM(同为 4K 前馈,路线不同):</b>LGTM 走「<b>少量基元 + 纹理贴图</b>」,把高频外观塞进每基元纹理,绕开高斯数量随分辨率平方增长;4K4World 走「<b>体素特征逐级抬升</b>」,高斯数量固定在 1K 网格上,靠特征分辨率提升细节。LGTM 的代价是<b>受限于 2 个输入视角</b>(像素对齐表示的可扩展性),4K4World 的代价是<b>需要 3–9 张前向图且必须是前向场景</b>。本论文 Table 1 显示 4K 新视角 LPIPS 0.239 优于 LGTM-DS 的 0.291 与 LGTM-NoPo 的 0.301;但注意 4K4World 是 5 视角、LGTM-NoPo 只有 2 视角,论文也承认给 NoPoSplat 用了更有利的 nearest2 设置。</li>
+<li><b>vs ReSplat(同为误差迭代精修):</b>两者都用「渲染误差 → 更新表示」的递归思路,差别在<b>更新对象</b>:ReSplat 更新<b>高斯本身</b>(从子采样图像网格初始化),4K4World 更新<b>体素特征</b>。后者能成立的前提是「每个占据体素恰好 1 个高斯」—— 这让误差聚合可以直接按体素索引对齐(附录 F.4:「Since each occupied voxel produces one Gaussian, the aggregated RGB and feature residuals can be associated directly with that voxel」)。ReSplat 在 2K 上 PSNR 仍有竞争力(24.370 vs 24.542),但它的 1K 预测在 4K 直接渲染会出现「针状高频伪影」而非模糊,4K PSNR 掉到 23.120。</li>
+<li><b>vs VolSplat(同为体素路线):</b>这是本论文最有价值的一组对比。VolSplat 的均匀笛卡尔网格面临「场景尺度 vs 体素尺寸」的两难:体素粗则前景出洞,体素细则<b>网格立方增长</b>且激活比趋近 100%(聚合失效)。4K4World 用「沿相机射线 pixel-aligned 的非均匀视锥格点」绕开了<b>需要显式指定体素尺寸</b>这件事(附录 F.1 明确),激活比 66.134% 反而更低。代价是<b>只能前向</b> —— 视锥外的世界无法表示。</li>
+<li><b>vs 逐场景优化(BoundedGS / Mip-Splatting):</b>本论文在 4K 上质量反超这两者(LPIPS 0.239 vs 0.279 / 0.280),机制原因是<b>稀疏输入下优化方法会过拟合输入视角</b> —— 论文原话:「with sparse inputs, limited geometric constraints allow the optimization baselines to overfit the input views, producing artifacts when rendered from novel viewpoints」。附录 E.3 还给了佐证:过多高斯能让输入视角 PSNR 到 40 dB 却泛化很差。此外论文给优化基线用了 300K MultiviewUnimatch 点 + 调优迭代数(而非 COLMAP 默认),<b>基线是被认真调过的</b>。</li>
+<li><b>vs SplatAnything(同为前馈,面向任意场景):</b>SplatAnything 用 GSNorm 追求「一个模型通吃七类场景」(物体/人体/室内/街景/航拍/车载/全景),4K4World 则明确<b>只做前向视锥内</b>。TT-2K 上 24.33 vs 19.10 dB 的差距,论文归因于 SplatAnything 的 ghosting 与局部畸变;但这更像「专用 vs 通用」的口径差异 —— SplatAnything 覆盖 360° 全景与外推视角,而 4K4World 的评测被限制在 base 视锥掩码内。<b>不宜把这个 5 dB 差距直接读作方法优劣。</b></li>
+</ol>
+
+<h3>14.3 演进定位表</h3>
+<table>
+<thead><tr><th>范式</th><th>代表方法</th><th>核心先验</th><th>局限</th></tr></thead>
+<tbody>
+<tr><td>逐像素高斯(view-based)</td><td>pixelSplat / MVSplat / DepthSplat / ReSplat</td><td>像素对齐,高斯数 ∝ 分辨率 × 视角</td><td>重叠区冗余不一致;高分辨率下算力/显存爆炸</td></tr>
+<tr><td>体素高斯(voxel-based)</td><td>VolSplat / AnchorSplat</td><td>共享 3D 网格聚合多视角,逐占据体素出高斯</td><td>均匀世界空间网格对场景尺度敏感,网格立方增长</td></tr>
+<tr><td>token 高斯(token-based)</td><td>TokenGS 及变体</td><td>可学习 token 自由放置</td><td>无显式 3D 邻域;token 预算固定、分辨率低</td></tr>
+<tr><td>纹理化高斯</td><td>LGTM</td><td>几何低频 / 纹理高频的频率分离</td><td>像素对齐表示限制视角数(4K 训练 ≤2 视角)</td></tr>
+<tr><td>归一化空间前馈</td><td>SplatAnything(GSNorm)</td><td>用高斯间距中位数替代径向距离做归一</td><td>追求通用性,单场景质量非最优</td></tr>
+<tr class="best"><td><b>视锥体素 + 分层抬升 + 误差精修</b></td><td><b>4K4World</b></td><td>前向场景的信息密度随深度衰减 ⇒ 非均匀视锥格点;高分辨率细节可分阶段注入固定网格</td><td>仅前向视锥内;需深度估计器;损失函数未公开</td></tr>
+</tbody></table>
+
+<h3>14.4 库内交叉引用</h3>
+<ul>
+<li>与 <a href="3D-20260326-LGTM.html">LGTM</a> 的差异:两者都是 4K 前馈,但 LGTM 用「纹理贴图承载高频」,4K4World 用「特征逐级抬升」;LGTM 受限于 2 视角,4K4World 需要 3–9 视角前向。</li>
+<li>与 <a href="3D-20251009-ReSplat.html">ReSplat</a> 的差异:ESR 借鉴了 ReSplat 的「渲染误差递归更新」,但更新对象从高斯参数换成体素特征;4K4World 的默认深度骨干直接复用 ReSplat checkpoint 的 depth 分量。</li>
+<li>与 <a href="3D-20261112-SplatAnything.html">SplatAnything</a> 的差异:GSNorm 解决的是跨场景归一化歧义,4K4World 解决的是高分辨率算力;前者求通用,后者求单场景质量。</li>
+<li>与 <a href="3D-20261018-FineSplat.html">FineSplat</a> / <a href="3D-20261105-QuerySplat.html">QuerySplat</a> / <a href="3D-20261006-DensiTok.html">DensiTok</a> 的差异:这三者分别从「细 patch 绑点」「几何外观双查询」「未观测视角补全」角度改进前馈重建,均未把目标定在 4K 分辨率。</li>
+<li>综述定位:<a href="3D-20261015-前馈式高斯重建2026下半年调研.html">前馈式高斯重建 2026 下半年调研</a>、<a href="3D-20260814-三维重建质量速度Pareto全谱调研.html">三维重建质量-速度 Pareto 全谱调研</a>。</li>
+</ul>
+</section>
+
+<!-- ============ 15 ============ -->
+<section class="section" id="s15"><h2><span class="num">15</span>🎯 应用场景与落地适配性</h2>
+
+<h3>15.1 能否进我们的 pipeline</h3>
+<div class="grid-2">
+<div class="card"><h4>✅ 适配的场景</h4>
+<ul>
+<li><b>前向拍摄的高质量场景重建:</b>手机/相机沿弧线拍的 3–9 张 4K 照片 → 2 秒出可渲染高斯。这正是「3D 照片」类应用的标准形态,README 也给了 6 组手机拍摄示例。</li>
+<li><b>需要 4K 细节的展示类渲染:</b>4K 新视角 LPIPS 0.239 已是同类最优,且比逐场景优化快 100× 以上。</li>
+<li><b>显存受限的高分辨率训练/推理:</b>约 20 GB 显存即可跑 4K,单卡 3090(24 GB)在容量上<b>理论可行</b>。</li>
+</ul></div>
+<div class="card"><h4>❌ 不适配的场景</h4>
+<ul>
+<li><b>环绕 / 360° 重建:</b>只能重建参考相机视锥内的内容。README TODO 里「Support any trajectory」<b>未完成</b>。</li>
+<li><b>人体 / 数字人主线:</b>我们的 vggt_human 场景是「多视角重建人脸与人体 + 3DGS 拆分架构」,人体采集通常是环绕多视角且需要时序一致,不属于 forward-facing 假设。论文的 Syn 数据集虽用 THuman 角色,但那是<b>前向视角下的 UE5 渲染</b>。</li>
+<li><b>需要训练/微调的场景:</b>无训练代码,损失函数未公开,无法在自己的数据上重训或微调。</li>
+<li><b>商用:</b>源码 CC BY-NC 4.0;Pi3X 权重也是 CC BY-NC 4.0(虽然默认 unimatch 路径是 MIT)。</li>
+</ul></div>
+</div>
+
+<h3>15.2 工程门槛与成本</h3>
+<table>
+<thead><tr><th>项</th><th>要求</th><th>备注</th></tr></thead>
+<tbody>
+<tr><td>GPU 显存</td><td>约 20 GB(论文自述)</td><td>单卡 3090 24 GB 理论可行,<b>但未实测</b> <span class="uncertain">⚠️【待核实】</span></td></tr>
+<tr><td>环境</td><td>Python 3.10 + PyTorch 2.6 + CUDA 12.4 + 自研稀疏卷积 + gsplat</td><td>自研 <code>modules/sparse</code> 与 <code>cuda_attribution</code> 需要编译</td></tr>
+<tr><td>位姿</td><td>posed 模式可直接喂;unposed 需 COLMAP(失败回退 DA3)</td><td>posed 模式要求 OpenCV c2w 约定</td></tr>
+<tr><td>深度</td><td>默认 unimatch(ReSplat checkpoint 的 depth 分量,896 MB)</td><td>可换 da3 / pi3x,但 Table 7 显示换 pi3x 会掉点</td></tr>
+<tr><td>权重</td><td>1.12 GB / 17 个模块</td><td>HF 下载,<code>download_weights.py</code></td></tr>
+<tr><td>采集约束</td><td>3–9 张,yaw ±35°、总跨度 &lt;70°,不支持偏心裁剪</td><td>README 明示</td></tr>
+</tbody></table>
+
+<h3>15.3 一个可借鉴的工程点</h3>
+<div class="callout tip">
+<p><b>「沿相机射线 pixel-aligned 的非均匀体素」这个表示值得单独记住。</b>它把「体素尺寸」这个超参从系统里消掉了(附录 F.1:「This eliminates the need to explicitly specify the voxel size」),代价是绑定前向假设。对我们自己的场景:<b>只要采集是前向的</b>(例如人物正面特写的多角度拍摄、场景漫游的前向片段),这套格点 + 逐级抬升的思路可以直接借用来做高分辨率细节恢复,而不必照搬其完整 pipeline。附录 C 的「横向扩格点、不重训」更是提供了一个低成本扩 FoV 的手法。</p>
+</div>
+</section>
+
+<!-- ============ 16 ============ -->
+<section class="section" id="s16"><h2><span class="num">16</span>可改进方向分析</h2>
+
+<div class="grid-3">
+<div class="card" style="border-left:4px solid var(--red)"><h4>[高优先级] 方法层面</h4>
+<p><b>① 精修收益严重偏向输入视角。</b>Table 4:两次迭代输入视角 PSNR +2.30 dB,新视角仅 +0.40 dB,代价是 +0.95 s(1.21→2.16 s)。<b>代码佐证:</b><code>reconstruction.py:630-645</code> 的迭代循环里,每次迭代都用 <code>image_4k_gaussian_head</code> 重新解码 + <code>_attribute_context_error</code> 重新渲染归因,误差描述子 <code>E_k</code> 完全由 context view 残差构成。<b>改进建议:</b>把误差归因与「跨视角一致性」解耦 —— 例如对 context 视角做留一交叉验证,只用「被留出的 context 视角」的残差做更新;或显式加入新视角一致性正则。</p></div>
+
+<div class="card" style="border-left:4px solid var(--red)"><h4>[高优先级] 工程实用性</h4>
+<p><b>② 发布配置默认 <code>refinement_iterations=0</code>,与论文最优数字不一致。</b>论文 Table 1/4 的最好结果都是 iter=2,而 <code>configs/4k.json:277</code> 与 <code>infer.py:194</code> 的默认值都是 0,README 理由是「maintain feed-forward reconstruction efficiency」。<b>代码佐证:</b><code>reconstruction.py:48-49</code> 还硬性禁止 2K 管线做精修。<b>改进建议:</b>README 应在显眼位置说明「复现 Table 1 需 <code>--iterations 2</code>」;更根本的是把 iter=1 设为默认(1.70 s 拿到新视角 23.250,已接近 iter=2 的 23.286)。</p></div>
+
+<div class="card" style="border-left:4px solid var(--orange)"><h4>[中优先级] 方法层面</h4>
+<p><b>③ 单高斯/体素是硬约束,细分数能力被配置关掉。</b><code>configs/4k.json:140-142</code> 设 <code>gaussian_heads_per_voxel=1</code>、<code>pred_subdiv=false</code>,但 <code>HighResolutionGaussianHead</code> 支持 <code>out_channels = 59×k</code>、<code>compose_multi_gaussian_feats</code> 默认 <code>num_heads=4</code>(<code>frustumgs.py:706-712</code>)。<b>改进建议:</b>在 4K 阶段启用多 head 或体素细分,让细节密集区域能分配更多高斯 —— 这是「网格固定、高斯数固定」这一设计目前最大的扩展瓶颈。</p></div>
+
+<div class="card" style="border-left:4px solid var(--orange)"><h4>[中优先级] 数据与评估</h4>
+<p><b>④ 训练数据的 4K 质量本身不足。</b>论文自述 DL3DV 的 4K 图像相对 2K 提升有限(motion blur + 视频抽帧伪影),所以 4K 抬升阶段只用 3,500 场景子集。Table 5 里 2K 渲染下 4K 阶段<b>反而略差</b>。<b>改进建议:</b>构建真正高质量的 4K 训练集(静态照片而非视频抽帧),或引入 4K 真实感合成数据做混合训练。</p></div>
+
+<div class="card" style="border-left:4px solid var(--orange)"><h4>[中优先级] 数据与评估</h4>
+<p><b>⑤ 评测被限制在 base 视锥掩码内,削弱了与通用方法的可比性。</b>论文明确「we apply identical frustum masks to all methods for each target view」,附录 D 还用两个深度估计器掩码的<b>交集</b>。这对所有方法公平,但意味着<b>视锥外的能力完全不计分</b> —— 与 SplatAnything 的 24.33 vs 19.10 dB 差距在此口径下不宜直接读作方法优劣。<b>改进建议:</b>补一组「视锥外区域」的独立评测,或报告掩码外区域的失败率。</p></div>
+
+<div class="card" style="border-left:4px solid var(--accent)"><h4>[低优先级] 工程实用性</h4>
+<p><b>⑥ 摘要的「15.6% on average」口径未写明。</b>我复算发现只有「DL3DV-4K 取 Table 2 的 14.3%」+ ML-4K + Syn-4K 三项等权平均才能得到 15.64%;换用 Table 1 的 17.9% 则为 16.82%。<b>改进建议:</b>在正文写明取平均的 benchmark 集合与所用基线,避免读者无法复核。</p></div>
+</div>
+
+<h3>16.1 优先级总览</h3>
+<table>
+<thead><tr><th>优先级</th><th>问题</th><th>维度</th><th>佐证</th></tr></thead>
+<tbody>
+<tr class="fail"><td>高</td><td>精修收益偏向输入视角(+2.30 vs +0.40 dB)</td><td>方法</td><td>Table 4 + <code>reconstruction.py:630-645</code></td></tr>
+<tr class="fail"><td>高</td><td>发布配置默认 iter=0,与论文最优数字不一致</td><td>工程</td><td><code>configs/4k.json:277</code> / <code>infer.py:194</code></td></tr>
+<tr><td>中</td><td>单高斯/体素硬约束,多 head 与细分能力被配置关闭</td><td>方法</td><td><code>configs/4k.json:140-142</code> / <code>frustumgs.py:706-712</code></td></tr>
+<tr><td>中</td><td>DL3DV 4K 训练数据质量不足</td><td>数据</td><td>§4.1 / 附录 D / Table 5</td></tr>
+<tr><td>中</td><td>评测限 base 视锥掩码内,削弱与通用方法可比性</td><td>数据</td><td>§4.2 / 附录 D</td></tr>
+<tr><td>低</td><td>摘要 15.6% 平均口径未写明</td><td>工程</td><td>摘要 vs Table 1/2/3 复算</td></tr>
+</tbody></table>
+
+<h3>16.2 个人认为最关键的三点</h3>
+<ol>
+<li><b>精修模块的性价比存疑。</b>0.95 s 的额外开销换来新视角 +0.40 dB,而输入视角 +2.30 dB —— 这更像「用前馈方式拟合输入视角」而非「提升表示质量」。如果我们的目标是新视角质量,ESR 的价值需要独立验证。</li>
+<li><b>真正起作用的其实是表示(FVR)而不是精修(ESR)。</b>Table 8 的 66.134% vs VolSplat 的 99.868% 才是本文最有说服力的数字:非均匀视锥格点让「体素聚合」在高分辨率下仍然有意义。Table 5 的 Base→2K→4K 逐级收益(4K LPIPS 0.286→0.230→0.167)也证明 HHRL 有效。相比之下 ESR 的新视角贡献只有 0.003 LPIPS。</li>
+<li><b>复现门槛在损失函数。</b>论文完全没给损失公式与权重,训练代码也未开源 —— 这意味着「想在自己的数据上训练」这条路目前是断的,只能当推理模型用。这对选型决策影响很大:它是可用工具,不是可扩展框架。</li>
+</ol>
+</section>
+
+<!-- ============ 17 ============ -->
+<section class="section" id="s17"><h2><span class="num">17</span>总结与演进定位</h2>
+<p><b>4K4World 把「高分辨率前馈 3DGS」从一个算力问题重新定义成表示问题。</b>它的三个模块各自解决一件事:<b>FVR</b> 用沿相机射线 pixel-aligned 的非均匀视锥格点替代均匀世界空间体素,消掉了「体素尺寸」这个场景相关超参,把激活体素/点数压到 66.134%;<b>HHRL</b> 在固定网格上逐级注入 2K/4K 特征,让高分辨率训练可以分阶段、梯度停在上一阶段从而省显存;<b>ESR</b> 把 ReSplat 式的递归误差更新搬到体素特征上,用 33M 参数的稀疏 U-Net + 专用 CUDA 归因 kernel 完成 4K 精修。</p>
+
+<p><b>量化上:</b>4K 重建 2.16 s、约 20 GB 显存,DL3DV-4K 新视角 LPIPS 0.239 / PSNR 23.286,跨 5 个数据集设置取得最低 LPIPS(4 个取得最高 PSNR)。</p>
+
+<p><b>它的边界同样清楚:</b>只做前向视锥内重建(README 的「Support any trajectory」仍为 TODO);依赖前馈深度估计器给出合理点云分布(换 Pi3X 掉 1.04 dB);损失函数与训练代码均未公开;评测口径把视锥外区域整体掩掉。</p>
+
+<p><b>演进定位:</b>在「逐像素 → 体素 → token → 纹理化」的前馈高斯谱系里,4K4World 补上了「<b>体素路线在高分辨率下如何不退化</b>」这一块 —— 它没有否定体素路线,而是指出体素的立方增长问题来自「均匀世界空间采样」,换成「非均匀视锥采样」后体素路线重新在高分辨率可用。这与库内 <a href="3D-20260326-LGTM.html">LGTM</a>(纹理化路线)、<a href="3D-20261112-SplatAnything.html">SplatAnything</a>(归一化路线)构成 2026 年前馈 3DGS 高分辨率化的三条并行解法。</p>
+</section>
+
+<!-- ============ 18 ============ -->
+<section class="section" id="s18"><h2><span class="num">18</span>👥 研究团队 + 🔗 资源链接</h2>
+<h3>18.1 作者与机构</h3>
+<table>
+<thead><tr><th>作者</th><th>机构</th><th>备注</th></tr></thead>
+<tbody>
+<tr><td>Weiyi Xue</td><td>HKUST</td><td>第一作者,arXiv 提交人(<code>wxueaj@connect.ust.hk</code>)</td></tr>
+<tr><td>Jialiang Chen / Jiahao Lu / Yuanhao Su / Siqi Li / Yulou Liu / Yiheng Zhang</td><td>HKUST</td><td>共同作者</td></tr>
+<tr><td>Wenhao Hong / Yi Wei / Siwei Liu</td><td>华为 2012 实验室</td><td>共同作者</td></tr>
+<tr><td>Sirui Han</td><td>HKUST</td><td>共同作者</td></tr>
+<tr><td>Haiping Wang / Yuan Liu</td><td>HKUST</td><td><b>通讯作者</b></td></tr>
+</tbody></table>
+<p class="note">作者列表与机构已从 arXiv abs 页与仓库 README 交叉核实;abs 页 comments 字段仅含项目页链接,<b>无会议信息</b>,按库规范不加会议 badge。</p>
+
+<h3>18.2 资源链接</h3>
+<div class="links" style="margin:12px 0">
+<a href="https://arxiv.org/abs/2612.01299">📄 arXiv abs 2612.01299</a>
+<a href="https://arxiv.org/html/2612.01299v1">🌐 arXiv HTML 全文</a>
+<a href="https://arxiv.org/pdf/2612.01299">📥 PDF</a>
+<a href="https://github.com/weiyixue999/4K4World">💻 GitHub(推理代码 + 权重)</a>
+<a href="https://weiyixue999.github.io/4K4World.github.io/">🌐 项目主页</a>
+<a href="https://huggingface.co/WEIYIXUE/4K4World">🤗 HuggingFace 权重</a>
+<a href="https://huggingface.co/spaces/WEIYIXUE/4K4World">🎮 HuggingFace 在线 Demo</a>
+</div>
+<p class="refs"><b>第三方权重来源与许可:</b>默认 unimatch 深度后端 = ReSplat checkpoint 的 depth 分量(byte-identical 镜像,SHA256 <code>8179ed879d9f1d88abd2f3374af61ca6ccdfe6121c822f87cdf55ba8cbcfff59</code>,896,299,418 字节,MIT);Pi3X 可选(CC BY-NC 4.0);DA3-LARGE-1.1 可选(Apache 2.0)。原始 4K4World 权重 MIT,源码 CC BY-NC 4.0。</p>
+</section>
+
+<div class="footer">
+📝 阅读笔记 · 生成于 2026-12-22 · 领域: 3D 重建 / 前馈 3DGS / 高分辨率新视角合成 · depth: deep<br>
+数据来源:arXiv 2612.01299v1 全文(Table 1–11 逐格抄录并抽验)、GitHub 仓库源码(<code>configs/*.json</code>、<code>reconstruction.py</code>、<code>frustumgs.py</code> 等,已标注 file:line)、项目页、HF model card
+</div>
+</div>
+
+<script>mermaid.initialize({startOnLoad:true, theme:'default', flowchart:{curve:'basis', useMaxWidth:true}});</script>
+</body>
+</html>
