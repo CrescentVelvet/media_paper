@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HD-VGGT:双分支 + 学习式特征上采样 + 特征调制,把前馈重建推到高分辨率</title>
+<script>MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}}</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+:root{
+  --bg:#0f1419; --panel:#1a2029; --panel2:#222a36; --accent:#60a5fa; --accent2:#a78bfa;
+  --green:#34d399; --orange:#fb923c; --red:#f87171; --yellow:#fbbf24; --code-bg:#0d1117;
+  --text:#e6edf3; --text-dim:#9aa4b2; --border:#2d3748; --tag-bg:#252f3d;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;line-height:1.7;font-size:16px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px 80px}
+.hero{background:linear-gradient(135deg,#1e3a5f 0%,#2d1b4e 50%,#1a2029 100%);border-bottom:3px solid var(--accent);padding:56px 0 44px;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 85% 15%,rgba(96,165,250,.18),transparent 55%),radial-gradient(circle at 10% 90%,rgba(167,139,250,.14),transparent 50%)}
+.hero .inner{max-width:1080px;margin:0 auto;padding:0 24px;position:relative;z-index:1}
+.badge{display:inline-block;background:rgba(96,165,250,.15);color:var(--accent);border:1px solid rgba(96,165,250,.4);padding:5px 14px;border-radius:20px;font-size:13px;font-weight:600;margin-bottom:18px}
+h1{font-size:30px;font-weight:800;letter-spacing:-.5px;margin-bottom:10px;line-height:1.25}
+.subtitle{color:var(--text-dim);font-size:17px;margin-bottom:20px}
+.authors{color:#c2cad6;font-size:14px;margin-bottom:8px}
+.org{color:var(--accent);font-size:14px;margin-bottom:22px}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+.links a{display:inline-block;background:var(--panel);color:var(--text);border:1px solid var(--border);padding:7px 15px;border-radius:8px;font-size:14px;text-decoration:none;transition:.2s}
+.links a:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-1px)}
+.toc{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px 28px;margin:28px 0}
+.toc h3{font-size:14px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px}
+.toc ol{columns:2;column-gap:40px;padding-left:20px}
+.toc li{margin-bottom:5px;break-inside:avoid}
+.toc a{color:#a9b4c0;text-decoration:none;font-size:14.5px}
+.toc a:hover{color:var(--accent)}
+.section{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:30px 32px;margin:24px 0}
+.section h2{font-size:22px;font-weight:700;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+.num{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#0f1419;border-radius:8px;font-size:15px;font-weight:800;flex-shrink:0}
+.section h3{font-size:17px;font-weight:600;color:#d4dbe6;margin:22px 0 12px;padding-left:12px;border-left:3px solid var(--accent)}
+.section h4{font-size:15px;font-weight:600;color:var(--accent2);margin:16px 0 8px}
+p{margin-bottom:12px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin:18px 0}
+.card{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:18px}
+.card h4{margin-top:0}
+.callout{background:var(--panel2);border-left:4px solid var(--accent);border-radius:8px;padding:14px 18px;margin:16px 0}
+.callout.key{border-left-color:var(--accent)}
+.callout.warn{border-left-color:var(--orange)}
+.callout.tip{border-left-color:var(--green)}
+.callout.red{border-left-color:var(--red)}
+.callout b{color:var(--accent)}
+.callout.warn b{color:var(--orange)}
+.callout.tip b{color:var(--green)}
+.callout.red b{color:var(--red)}
+.equation{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px 20px;margin:14px 0;overflow-x:auto;position:relative}
+.equation .tag{float:right;color:var(--text-dim);font-size:13px;margin-top:4px}
+.stat-row{display:flex;gap:14px;margin:18px 0;flex-wrap:wrap}
+.stat{flex:1;min-width:120px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:16px;text-align:center}
+.stat .v{font-size:26px;font-weight:800;color:var(--accent)}
+.stat .l{font-size:12.5px;color:var(--text-dim);margin-top:3px}
+.tag-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.tag{background:var(--tag-bg);border:1px solid var(--border);color:#b8c2d0;padding:3px 10px;border-radius:14px;font-size:12.5px}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+th{background:var(--panel2);color:#cfd6e0;text-align:left;padding:9px 11px;border-bottom:2px solid var(--border);font-weight:600}
+td{padding:8px 11px;border-bottom:1px solid var(--border);color:#c2cad6}
+tr.best{background:rgba(52,211,153,.10);font-weight:600}
+tr.best td{color:#a7f3d0}
+tr.fail{background:rgba(248,113,113,.08)}
+tr.fail td{color:#fca5a5}
+.mermaid{background:#f8fafc;border-radius:10px;padding:20px;margin:16px 0;text-align:center}
+.figure{margin:18px 0;text-align:center}
+.figure img{max-width:100%;border-radius:10px;border:1px solid var(--border)}
+.figure .caption{font-size:13px;color:var(--text-dim);margin-top:8px;text-align:left;background:var(--panel2);padding:10px 14px;border-radius:8px;border-left:3px solid var(--accent)}
+code{background:var(--code-bg);color:#c9d1d9;padding:1.5px 6px;border-radius:4px;font-family:'SF Mono',Consolas,monospace;font-size:13px}
+pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:14px;overflow-x:auto;font-size:13px;line-height:1.5}
+pre code{background:none;padding:0}
+ul,ol{padding-left:22px;margin-bottom:12px}
+li{margin-bottom:6px}
+.refs{font-size:13px;color:var(--text-dim)}
+.refs a{color:var(--accent);text-decoration:none}
+.refs a:hover{text-decoration:underline}
+.footer{text-align:center;color:var(--text-dim);font-size:13px;padding:40px 0 0;border-top:1px solid var(--border);margin-top:40px}
+.note{font-size:13.5px;color:var(--text-dim);background:var(--code-bg);border-radius:8px;padding:12px 16px;margin:12px 0;border-left:3px solid var(--accent2)}
+.uncertain{display:inline-block;background:rgba(251,191,36,.12);border-left:3px solid var(--yellow);color:#fcd34d;padding:2px 8px;border-radius:4px;font-size:13.5px}
+.hdiag{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap;margin:16px 0}
+.hbox{flex:1;min-width:150px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;text-align:center}
+.hbox b{color:var(--accent);display:block;margin-bottom:4px;font-size:14px}
+.hbox small{color:var(--text-dim);font-size:12px}
+.harrow{align-self:center;color:var(--accent2);font-size:20px;font-weight:700}
+@media(max-width:760px){.grid-2,.grid-3{grid-template-columns:1fr}.toc ol{columns:1}.hero{padding:36px 0 28px}h1{font-size:24px}}
+</style>
+</head>
+<body>
+<div class="hero"><div class="inner">
+<div class="badge">arXiv:2603.27222v2 · 2026-03-28 · cs.CV · 📊 deep · 前馈重建 / 高分辨率</div>
+<h1>HD-VGGT:双分支 + 学习式特征上采样 + 特征调制,把前馈重建推到高分辨率</h1>
+<div class="subtitle">HD-VGGT: High-Resolution Visual Geometry Transformer —— 低分辨率分支定全局骨架,高分辨率分支用 AnyUp 式引导上采样补细节,再用训练无关的 Gram 统计调制掉不稳定 token</div>
+<div class="authors">Tianrun Chen · Yuanqi Hu · Yidong Han · Hanjie Xu · Deyi Ji · Qi Zhu · Chunan Yu · Xin Zhang · Cheng Chen · Chaotao Ding · Ying Zang · Xuanfu Li · Jin Ma · Lanyun Zhu</div>
+<div class="org">KOKONI 3D, Moxin Technology(魔芯科技)· 浙江大学 · 湖州师范学院 · 中国科学技术大学 · 南京理工大学 · 华为 · 同济大学</div>
+<div class="links">
+<a href="https://arxiv.org/abs/2603.27222" target="_blank">📄 arXiv abs</a>
+<a href="https://arxiv.org/html/2603.27222v2" target="_blank">🌐 arXiv HTML 全文(v2)</a>
+<a href="https://arxiv.org/pdf/2603.27222v2" target="_blank">📥 PDF</a>
+<a href="https://arxiv.org/abs/2511.19971" target="_blank">🔗 VGGT4D(特征调制来源)</a>
+<a href="https://arxiv.org/abs/2510.12764" target="_blank">🔗 AnyUp(上采样来源)</a>
+</div>
+</div></div>
+
+<div class="wrap">
+<div class="toc">
+<h3>目录</h3>
+<ol>
+<li><a href="#s1">论文摘要</a></li>
+<li><a href="#s2">研究背景与动机</a></li>
+<li><a href="#s3">算法总体框架</a></li>
+<li><a href="#s4">模块一:低分辨率分支(VGGT 骨架)</a></li>
+<li><a href="#s5">模块二:学习式特征上采样</a></li>
+<li><a href="#s6">模块三:高分辨率 Refiner</a></li>
+<li><a href="#s7">模块四:特征调制(三阶段)</a></li>
+<li><a href="#s8">损失函数与监督信号</a></li>
+<li><a href="#s9">逻辑流程图</a></li>
+<li><a href="#s10">⚙️ 工程实现细节</a></li>
+<li><a href="#s11">实验结果</a></li>
+<li><a href="#s12">消融实验</a></li>
+<li><a href="#s13">🔄 同类方法对比分析</a></li>
+<li><a href="#s14">🎯 应用场景与落地适配性</a></li>
+<li><a href="#s15">可改进方向分析</a></li>
+<li><a href="#s16">总结与演进定位</a></li>
+<li><a href="#s17">👥 研究团队 + 🔗 资源链接</a></li>
+</ol>
+</div>
+<section class="section" id="s1">
+<h2><span class="num">1</span>论文摘要</h2>
+<p>高分辨率图像对精确三维重建是必要的——很多几何细节只在细空间尺度上才显现。但前馈式模型(如 <a href="3D-20250314-VGGT.html">VGGT</a>)扩展到高分辨率输入时会撞上两堵墙:① Transformer 的 token 数随分辨率与视角数同时增长,全局自注意力的计算/显存代价二次方爆炸;② 视觉歧义区域(重复纹理、弱纹理、镜面高光)在浅层会产生<strong>统计上不稳定的特征 token</strong>,这些 token 跨视角响应不一致、噪声沿层传播,最终破坏几何推理——而且分辨率越高这类区域越显眼。</p>
+<p>HD-VGGT 用<strong>双分支架构</strong>应对:低分辨率分支(标准 VGGT 骨架)先算出全局一致的粗几何与初始相机参数;高分辨率分支通过一个<strong>学习式、图像引导的特征上采样模块</strong>把粗特征抬到高分辨率,再交给一个<strong>轻量 refiner transformer</strong> 精修出最终点图与位姿。针对不稳定 token,提出<strong>特征调制(Feature Modulation)</strong>:在 transformer 浅层识别并抑制不可靠特征。论文声称由此在不必承担全分辨率 transformer 成本的前提下,同时用上了高分辨率图像与高分辨率监督,在相机位姿、点图重建、单目深度三类任务上全面超过 VGGT / π³ / WorldMirror。</p>
+<div class="callout key"><b>一句话核心贡献:</b>把「全局粗推理」与「局部细节精修」解耦成低/高分辨率两个分支(用引导式上采样跨越分辨率鸿沟),并把 <a href="https://arxiv.org/abs/2511.19971" target="_blank">VGGT4D</a> 的「动态区域 = 跨视角特征统计不稳定」这一洞察<strong>迁移到静态几何奇点</strong>上,做成训练无关的特征调制。</div>
+
+<div class="stat-row">
+<div class="stat"><div class="v">87.01</div><div class="l">RealEstate10K<br>AUC@30 (%)</div></div>
+<div class="stat"><div class="v">86.5</div><div class="l">CO3Dv2<br>Pose AUC@10 (%)</div></div>
+<div class="stat"><div class="v">3.9</div><div class="l">7-Scenes 点图<br>Acc. (cm) ↓</div></div>
+<div class="stat"><div class="v">0.049</div><div class="l">ScanNet 深度<br>AbsRel ↓</div></div>
+<div class="stat"><div class="v">16×910C</div><div class="l">训练算力<br>Ascend, 2 周</div></div>
+</div>
+<div class="note">以上五个数字分别来自 Table 1、Table 2、Table 3、Table 4 与 §4.1 Implementation Details,均已在原文逐格核对(见 §11)。<b>注意</b>:训练算力是<strong>昇腾 910C ×16 卡 / CloudMatrix384 超节点</strong>,不是 NVIDIA GPU——这直接影响复现门槛(见 §14)。</div>
+</section>
+
+<section class="section" id="s2">
+<h2><span class="num">2</span>研究背景与动机</h2>
+
+<h3>2.1 现有方法的具体失败模式</h3>
+<p>论文把前馈重建的现状归为两类瓶颈,都不是「效果不好」这种空话,而是可量化的机制性失效:</p>
+<div class="grid-2">
+<div class="card">
+<h4>失败模式 A:二次方 token 爆炸</h4>
+<p>VGGT 对 N 张图各取 $K_0$ 个 patch token,拼成 $N\cdot K_0$ 个 token 做<strong>全局自注意力</strong>,复杂度 $O((N\cdot K_0)^2\cdot C)$。分辨率翻倍到 $2H_0\times 2W_0$ → 每图 token 数 $K\approx 4K_0$ → 全局注意力复杂度涨 <strong>$4^2=16$ 倍</strong>(原文 §3.1)。这直接导致现有前馈模型「被迫在分辨率与视角数上取严格上限」,无法利用高分辨率图像里的细薄结构信息。</p>
+</div>
+<div class="card">
+<h4>失败模式 B:浅层不稳定 token 传播</h4>
+<p>论文观察到:在重复纹理、弱纹理、镜面高光等<strong>视觉歧义区域</strong>,transformer 浅层产生的 token「跨视角响应不一致」,噪声沿后续层传播并最终降低几何推理质量。原文措辞是这些区域在特征流形上构成「<strong>几何奇点(geometric singularities)</strong>」,破坏流形的平滑结构、引入高频噪声与拓扑缺陷。<b>关键附加条件</b>:原文明确说「<em>As image resolution increases, such unstable regions become more prominent</em>」——即高分辨率会<strong>放大</strong>这个问题,两个瓶颈是耦合的。</p>
+</div>
+</div>
+
+<h3>2.2 作者的关键假设</h3>
+<div class="callout key">
+<p><b>假设 H1(可解耦性):</b>全局粗几何(相机位姿、房间整体布局)<strong>可以从下采样图像推断</strong>,而局部细节(锐利边缘、小物体)才需要高分辨率信息。因此「建立全局骨架」与「精修局部细节」是两个可以分开做的任务。</p>
+<p><b>假设 H2(图像即高频来源):</b>双线性/最近邻插值本质是低通滤波器(式 2 是邻域特征向量的线性组合),必然丢高频。但<strong>高分辨率图像本身含有所需的高频线索</strong>,可以拿来「引导」上采样,把条件生成建模成 $F^{hr}=\mathcal{U}(F^{coarse},I^{HR})$。</p>
+<p><b>假设 H3(奇点 ≅ 动态事件):</b>静态的几何奇点在统计意义上与动态事件<strong>同构</strong>——两者都表现为「跨视角时空特征一致性崩溃」,即观测同一 3D 点在多视角下的特征时呈现<strong>高方差随机过程</strong>。这条假设直接来自 VGGT4D 对动态场景的分析,也是特征调制全部设计的起点。</p>
+</div>
+
+<h3>2.3 假设在什么条件下会失效</h3>
+<ul>
+<li><b>H1 失效条件:</b>如果高分辨率细节反过来影响全局结构判断(例如细薄结构是正确位姿的唯一线索,低分辨率下被完全抹平),则「先低分辨率定骨架再精修」会给出错误的骨架,后续 refiner 只能在错误框架上补细节。论文<b>未做此类诊断实验</b>,属于未验证的边界。</li>
+<li><b>H2 失效条件:</b>引导上采样假设高频几何信息可从 RGB 恢复。若细节几何与 RGB 外观不一致(镜面反射导致外观随视角变化、纯几何形状无纹理),引导信号本身就是噪声——而这恰好与 H3 声称要处理的奇点区域重叠。<span class="uncertain">⚠️【推测】</span>引导上采样与特征调制在镜面区域可能互相抵消:一边注入高频、一边抑制 token。原文未分析两者交互。</li>
+<li><b>H3 失效条件:</b>把「跨视角特征高方差」等同于「几何不可信」,在真实动态场景里会<strong>误伤真实运动物体</strong>——HD-VGGT 在 Sintel / TUM-dynamics 上取得更好 ATE,说明该机制在动态数据上没崩,但论文没有给出「静态奇点 vs 真实运动」的分离能力评估。</li>
+</ul>
+<div class="callout warn"><b>⚠️ 宣称 vs 证据的边界:</b>论文摘要与结论都写「achieving state-of-the-art reconstruction quality」,但<b>全文没有给出任何显存 / 耗时 / 吞吐量的量化对比表</b>——「高效」是架构层面的复杂度论证(避免 $16\times$ 爆炸),不是实测效率数字。凡涉及效率的判断,本笔记一律标 <span class="uncertain">【待核实】</span>。</div>
+</section>
+
+<section class="section" id="s3">
+<h2><span class="num">3</span>算法总体框架</h2>
+
+<h3>3.1 输入 / 输出定义</h3>
+<ul>
+<li><b>输入:</b>$N$ 张高分辨率 RGB 图像 $\{I_i\in\mathbb{R}^{H\times W\times 3}\}_{i=1}^{N}$。论文只举了低分辨率分支的输入规格「e.g., $518\times518$」,<b>从未给出高分辨率分支的确切输入分辨率</b>(见 §15 改进点 1)。</li>
+<li><b>输出:</b>① 最终高保真点图 $D^{final}$;② 精修后的相机参数 $g^{final}$。低分辨率分支另有中间产物:粗 3D 感知特征图 $\{F_i^{coarse}\}$ 与初始相机参数 $g^{coarse}$。</li>
+</ul>
+
+<h3>3.2 符号表</h3>
+<table>
+<thead><tr><th>符号</th><th>含义</th><th>形状 / 约束</th><th>出处</th></tr></thead>
+<tbody>
+<tr><td>$N$</td><td>输入图像(视角)数量</td><td>标量,原文未给上限</td><td>§3.1</td></tr>
+<tr><td>$I_i^{LR}$</td><td>下采样后的低分辨率图像</td><td>原文举例 $518\times518\times3$</td><td>§3.2.1</td></tr>
+<tr><td>$I^{HR}$</td><td>高分辨率引导图像</td><td>$H\times W\times3$(具体数值未给)</td><td>§3.2.2</td></tr>
+<tr><td>$K_0$</td><td>低分辨率下每图 patch token 数</td><td>标量</td><td>§3.1</td></tr>
+<tr><td>$K$</td><td>分辨率翻倍后每图 token 数</td><td>$K\approx 4K_0$</td><td>§3.1</td></tr>
+<tr><td>$C$</td><td>特征通道维</td><td>标量,<b>原文未给具体值</b></td><td>§3.1</td></tr>
+<tr><td>$F_i^{coarse}$</td><td>低分辨率分支输出的粗 3D 感知特征图</td><td>$h\times w\times c$</td><td>§3.2.1</td></tr>
+<tr><td>$g^{coarse}$</td><td>低分辨率分支输出的初始相机参数</td><td>—</td><td>式(1)</td></tr>
+<tr><td>$\mathcal{T}_{coarse}$</td><td>低分辨率分支的深层 transformer(VGGT 骨架)</td><td>论文举例 <b>24 层</b></td><td>§3.2.2</td></tr>
+<tr><td>$\mathcal{U}$</td><td>学习式、引导式特征上采样模块</td><td>映射 $(\mathbb{R}^{h\times w\times c},\mathbb{R}^{H\times W\times3})\to\mathbb{R}^{H\times W\times c}$</td><td>§3.2.2</td></tr>
+<tr><td>$\phi_{guidance}$</td><td>从引导图提高频细节的<strong>浅层卷积网</strong></td><td>—</td><td>式(3)</td></tr>
+<tr><td>$\phi_{feat}$</td><td>插值后做卷积精修的网络</td><td>—</td><td>式(4)</td></tr>
+<tr><td>$\phi_{fuse}$</td><td>融合两路特征的最终卷积网</td><td>—</td><td>式(5)</td></tr>
+<tr><td>$F_i^{hr}$</td><td>上采样后的高分辨率特征图</td><td>$H\times W\times c$</td><td>式(5)</td></tr>
+<tr><td>$\mathcal{T}_{refine}$</td><td>高分辨率 refiner transformer</td><td>论文举例 <b>6 层</b>(vs 骨架 24 层)</td><td>§3.2.2,式(6)</td></tr>
+<tr><td>$D^{final},g^{final}$</td><td>最终点图与精修相机参数</td><td>—</td><td>式(6)</td></tr>
+<tr><td>$s$</td><td>下采样因子</td><td>标量</td><td>式(2)</td></tr>
+<tr><td>$Q_{l,t},K_{l,t}$</td><td>第 $l$ 层、视角 $t$ 的 Query / Key 特征</td><td>—</td><td>式(7)</td></tr>
+<tr><td>$G^{QQ}_{l,t,s},G^{KK}_{l,t,s}$</td><td>跨视角 Gram 矩阵(核矩阵)</td><td>—</td><td>式(7)</td></tr>
+<tr><td>$\mathcal{W}(t)$</td><td>视角 $t$ 的时间窗(邻近视角集合)</td><td>—</td><td>§3.3.1</td></tr>
+<tr><td>$\mathcal{L}_{i,j}$</td><td>第 $i$ 到 $j$ 层的层集合</td><td>—</td><td>式(8)(9)</td></tr>
+<tr><td>$\mathbb{E}_{\mathcal{W}},\mathbb{V}_{\mathcal{W}}$</td><td>时间窗上的期望 / 方差算子</td><td>—</td><td>式(8)(9)</td></tr>
+<tr><td>$S^{X}_{i-j},V^{X}_{i-j}$</td><td>Gram 统计的平稳分量 / 波动量($X\in\{QQ,QK,KK\}$)</td><td>—</td><td>式(8)(9)</td></tr>
+<tr><td>$\mathcal{S}_{anomaly}$</td><td>后验异常显著性图</td><td>—</td><td>式(10)</td></tr>
+<tr><td>$\omega_{shallow/middle/deep}$</td><td>浅/中/深层先验</td><td>—</td><td>式(11)(12)(13)</td></tr>
+<tr><td>$\mathcal{M}_{initial},\mathcal{M}_{refined}$</td><td>初始 / 精修后的异常掩码</td><td>二值</td><td>§3.3.2,式(15)</td></tr>
+<tr><td>$\alpha$</td><td>异常图阈值</td><td>标量,<b>原文未给具体值</b></td><td>§3.3.2</td></tr>
+<tr><td>$\lambda$</td><td>光度残差项权重</td><td>标量,<b>原文未给具体值</b></td><td>式(14)</td></tr>
+<tr><td>$w_i$</td><td>仅在初始稳定区域上计算的掩码权重</td><td>—</td><td>式(14)</td></tr>
+<tr><td>$r_{d,i},r_{c,i}$</td><td>几何残差(重投影) / 光度残差</td><td>—</td><td>式(14)</td></tr>
+<tr><td>$\nabla_{\mathcal{A}}$</td><td>点云上聚合后的流形扭曲梯度</td><td>标量(逐点)</td><td>式(14)</td></tr>
+<tr><td>$\mathcal{L}_{shallow}$</td><td>施加门控的浅层集合</td><td><b>原文未给具体层索引</b></td><td>式(15)</td></tr>
+</tbody>
+</table>
+<div class="note"><b>符号表的重要空白:</b>本文把双分支、调制机制讲清楚了,但 <b>$C$ / $c$ 通道数、$h,w$ 网格尺寸、$\alpha$、$\lambda$、$\mathcal{L}_{shallow}$ 的具体层索引、高分辨率分支的输入分辨率</b>全部没给。加上无开源代码(见 §10),这些值<b>无法通过源码反解</b>——这是本篇最大的可复现性缺口。</div>
+
+<h3>3.3 阶段划分与总体数据流</h3>
+<div class="mermaid">
+flowchart TD
+    IN["输入: N 张高分辨率 RGB 图像<br/>I_i ∈ R^{H×W×3}"] --> DOWN["下采样<br/>(e.g. 518×518)"]
+    IN --> HRIMG["高分辨率原图<br/>I^{HR} 作为引导"]
+    DOWN --> LR["① 低分辨率分支<br/>VGGT 骨架 = DINOv2 + T_coarse (24 层)<br/>全局自注意力, N·K_0 tokens"]
+    LR --> FC["粗 3D 感知特征图<br/>F^{coarse} ∈ R^{h×w×c}"]
+    LR --> GC["初始相机参数 g^{coarse}"]
+    FC --> UP["② 学习式特征上采样 U<br/>φ_guidance(I^{HR}) 与 φ_feat(Interp(F^{coarse}))<br/>concat → φ_fuse"]
+    HRIMG --> UP
+    UP --> FHR["高分辨率特征 F^{hr} ∈ R^{H×W×c}"]
+    FHR --> REF["③ 高分辨率 Refiner<br/>T_refine (6 层, 可用局部注意力)"]
+    REF --> OUT["最终输出<br/>D^{final} 点图 + g^{final} 位姿"]
+    FM["④ 特征调制 (训练无关)<br/>Gram 统计 → 异常图 → 掩码"] -.->|"浅层 K 向量置零"| LR
+    FM -.->|"注入"| REF
+    style IN fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style LR fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style UP fill:#ede9fe,stroke:#8b5cf6,color:#3b1d7a
+    style REF fill:#ede9fe,stroke:#8b5cf6,color:#3b1d7a
+    style FM fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style OUT fill:#d1fae5,stroke:#10b981,color:#064e3b
+    style FC fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    style GC fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    style FHR fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    style HRIMG fill:#fce7f3,stroke:#ec4899,color:#831843
+</div>
+
+<div class="figure">
+<img src="images/2603.27222/x1.png" alt="HD-VGGT 总体架构图" loading="lazy">
+<div class="caption"><b>图1</b> HD-VGGT 总体架构(原文 Figure 1)。上方虚线框为高分辨率分支的 <strong>Learned Feature Lifting</strong>:输入经 Residual Block 后,一方面走 <strong>Feature Agnostic Layer</strong> 产生 Q,另一方面与 K/V 一同进入 <strong>Window Attention</strong>,拼成 tokens 后过若干 Transformer Layer,最终输出 High-Resolution 3D Point Maps。中间为低分辨率分支:DINO(Attention Layer ×N)→ Global/Frame Attention 交替 → tokens → <strong>Discard</strong> 操作 → DPT Head(点图)与 Pose Head(相机位姿)。下方黄框为 <strong>Token Masking</strong>:Temporal Window × Selected Layer → Mean / Var 两路 → Aggregate → Mask Refine → 输出 Mask,再回灌到底部 global attention 区域。<b>「Feature Agnostic Layer」与「Window Attention」正是 AnyUp(arXiv 2510.12764)的两个核心组件命名</b>,可确认上采样模块直接基于 AnyUp 改造。</div>
+</div>
+<div class="callout key"><b>图1 比正文多给出的三点信息:</b>① 上采样模块内部含 <code>Feature Agnostic Layer</code> + <code>Window Attention</code>,即 AnyUp 的架构;② 低分辨率分支 token 序列上存在 <code>Discard</code> 操作(论文正文<b>完全未提</b>这步在丢什么、依据什么);③ Token Masking 的完整链路是 Temporal Window + Selected Layer → Mean/Var → Aggregate → Mask Refine,与 §7 的三阶段描述一致。<b>凡图中有而正文无的细节,本笔记一律标注为图读信息,不当作论文陈述。</b></div>
+</section>
+<section class="section" id="s4">
+<h2><span class="num">4</span>模块一:低分辨率分支(VGGT 骨架)</h2>
+<p>这一分支<b>不是本文的创新</b>,而是原封不动地复用 VGGT 骨干。列出它的意义在于:它是整个分层设计的成本锚点——所有昂贵计算都被关在这个低分辨率笼子里。</p>
+
+<h3>4.1 网络结构表</h3>
+<table>
+<thead><tr><th>阶段</th><th>输入张量</th><th>层 / 算子</th><th>输出张量</th><th>出处</th></tr></thead>
+<tbody>
+<tr><td>下采样</td><td>$I_i\in\mathbb{R}^{H\times W\times3}$</td><td>插值下采样到标准分辨率</td><td>$I_i^{LR}\in\mathbb{R}^{518\times518\times3}$(举例)</td><td>§3.2.1</td></tr>
+<tr><td>patch 嵌入</td><td>$I_i^{LR}$</td><td>DINOv2 ViT backbone</td><td>$F_i\in\mathbb{R}^{K_0\times C}$</td><td>§3.1</td></tr>
+<tr><td>跨视角交互</td><td>$N$ 个视角的 tokens 拼接,共 $N\cdot K_0$ 个</td><td>深层 transformer $\mathcal{T}_{coarse}$,<strong>全局自注意力</strong>(24 层,原文举例)</td><td>粗 3D 感知特征图 + 初始相机参数</td><td>§3.1、§3.2.1</td></tr>
+<tr><td>输出</td><td>—</td><td>—</td><td>$F_i^{coarse}\in\mathbb{R}^{h\times w\times c}$、$g^{coarse}$</td><td>式(1)</td></tr>
+</tbody>
+</table>
+<div class="note"><b>原文未明说的约束:</b>低分辨率分支<b>是否冻结</b>、是否与高分辨率分支联合训练、还是先训好再挂分支——论文只在 §4.1 说「We adopt a similar training strategy to VGGT, including data scheduling, optimizer settings, and loss formulations」,<b>没有说明双分支的优化关系</b>(见 §10 落地坑)。</div>
+
+<h3>4.2 数学形式化</h3>
+<div class="equation">
+$$\{F_i^{coarse},g^{coarse}\}=\mathcal{T}_{coarse}\big(\{I_i^{LR}\}_{i=1}^{N}\big)\qquad\text{(式 1)}$$
+</div>
+<p>全局自注意力的复杂度(原文 §3.1 的核心论证):</p>
+<div class="equation">
+$$O\big((N\cdot K_0)^2\cdot C\big)\qquad\text{全局注意力复杂度}$$
+</div>
+<p>分辨率翻倍的代价推导:令输入从 $H_0\times W_0$ 变为 $2H_0\times 2W_0$,则每图 token 数 $K\approx 4K_0$,代入得:</p>
+<div class="equation">
+$$\frac{(N\cdot 4K_0)^2\cdot C}{(N\cdot K_0)^2\cdot C}=4^2=16\qquad\text{分辨率 ×2 → 成本 ×16}$$
+</div>
+
+<h3>4.3 前向流程</h3>
+<ol>
+<li>把 N 张高分辨率输入图各自下采样到标准分辨率(原文举例 $518\times518$),得到 $\{I_i^{LR}\}$。</li>
+<li>每张图过 DINOv2 ViT 得到 $K_0$ 个 patch token $F_i\in\mathbb{R}^{K_0\times C}$。</li>
+<li>把 N 个视角的 token <strong>拼成一条序列</strong>(共 $N\cdot K_0$ 个 token),过深层 transformer $\mathcal{T}_{coarse}$ 做全局自注意力——<b>这是全流程唯一一处跨全部视角的全局交互</b>,也是唯一一处二次方成本。</li>
+<li>输出粗 3D 感知特征图 $\{F_i^{coarse}\in\mathbb{R}^{h\times w\times c}\}$ 与初始相机参数 $g^{coarse}$。</li>
+</ol>
+
+<h3>4.4 模块内部图</h3>
+<div class="mermaid">
+flowchart LR
+    A["I_i^{LR}<br/>518×518×3"] --> B["DINOv2 ViT<br/>patch embed"]
+    B --> C["K_0 个 patch token<br/>[K_0, C]"]
+    C --> D["N 视角拼接<br/>[N·K_0, C]"]
+    D --> E["T_coarse: 全局自注意力<br/>(24 层)"]
+    E --> F["F_i^{coarse}<br/>[h, w, c]"]
+    E --> G["g^{coarse}<br/>初始相机参数"]
+    style A fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style B fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style C fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    style D fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    style E fill:#ede9fe,stroke:#8b5cf6,color:#3b1d7a
+    style F fill:#d1fae5,stroke:#10b981,color:#064e3b
+    style G fill:#d1fae5,stroke:#10b981,color:#064e3b
+</div>
+
+<h3>4.5 监督信号 / 损失</h3>
+<p>低分辨率分支<b>直接产出点图与位姿</b>(图1 中的 DPT Head / Pose Head),因此受 VGGT 的原有损失监督。原文仅声明「采用与 VGGT 相似的 loss formulations」,<b>没有列出任何损失项与权重</b>。原文 §3.2.2 还提到高分辨率分支的动机之一是「benefiting from high-resolution supervision」,但<b>全文没有任何一节定义高分辨率监督如何施加</b>(见 §8)。</p>
+</section>
+
+<section class="section" id="s5">
+<h2><span class="num">5</span>模块二:学习式特征上采样(Learned Feature Upsampling)</h2>
+<p>这是双分支之间的桥,也是本文<b>唯一的真正架构创新</b>。要解决的问题很具体:从 $h\times w$ 的粗特征到 $H\times W$ 的高分辨率特征,朴素插值会当低通滤波器用。</p>
+
+<h3>5.1 为什么朴素插值不行</h3>
+<p>原文先把双线性插值写成显式的线性组合形式:</p>
+<div class="equation">
+$$F^{hr}(p)=\sum_{q\in\mathcal{N}(p')}\big(1-|p'_x-q_x|\big)\big(1-|p'_y-q_y|\big)F^{coarse}(q)\qquad\text{(式 2)}$$
+</div>
+<p>其中 $p$ 是高分辨率网格坐标,$p'=p/s$ 是其在低分辨率网格中的缩放坐标($s$ 为下采样因子),$\mathcal{N}(p')$ 是四个最近的整数坐标邻居。原文的判断是:「This operation, while computationally trivial, acts as a <b>low-pass filter</b>, inevitably leading to the loss of high-frequency geometric and textural details」。</p>
+<div class="callout key"><b>机制解释:</b>式(2) 的权重是<b>与内容无关</b>的固定几何权重,新特征必然落在四个邻居的凸包内——它无法凭空产生四个邻居都不包含的信息。高分辨率网格上新增的像素位只能拿到「邻居均值的某种加权」,这在数学上就是低通。所以要恢复高频,<b>必须引入外部信息源</b>,论文选的正是高分辨率图像本身。</div>
+
+<h3>5.2 网络结构表</h3>
+<table>
+<thead><tr><th>阶段</th><th>输入张量</th><th>层 / 算子</th><th>输出张量</th><th>出处</th></tr></thead>
+<tbody>
+<tr><td>引导路</td><td>$I^{HR}\in\mathbb{R}^{H\times W\times3}$</td><td>浅层卷积网 $\phi_{guidance}$</td><td>$F_{guide}$(形状原文未给)</td><td>式(3)</td></tr>
+<tr><td>插值</td><td>$F^{coarse}\in\mathbb{R}^{h\times w\times c}$</td><td>简单插值(双线性/最近邻)</td><td>$H\times W\times c$</td><td>式(4)</td></tr>
+<tr><td>特征精修路</td><td>插值结果</td><td>卷积精修网 $\phi_{feat}$</td><td>$F_{interp}$(形状原文未给)</td><td>式(4)</td></tr>
+<tr><td>融合</td><td>$\text{concat}(F_{guide},F_{interp})$</td><td>最终卷积网 $\phi_{fuse}$</td><td>$F^{hr}\in\mathbb{R}^{H\times W\times c}$</td><td>式(5)</td></tr>
+</tbody>
+</table>
+<p>整体映射被形式化为:</p>
+<div class="equation">
+$$\mathcal{U}:\big(\mathbb{R}^{h\times w\times c},\ \mathbb{R}^{H\times W\times3}\big)\longrightarrow\mathbb{R}^{H\times W\times c}$$
+</div>
+<div class="note"><b>从图1 读到的补充:</b>上采样模块在图1 中标为 <code>Learned Feature Lifting</code>,内部含 <code>Residual Block</code> → <code>Feature Agnostic Layer</code>(产生 Q)→ <code>Window Attention</code>(与 K/V)→ tokens → 若干 <code>Transformer Layer</code>。<b>这三个命名(Feature Agnostic Layer / Window Attention / 残差结构)与 AnyUp(arXiv 2510.12764)完全一致</b>,可确认该模块基于 AnyUp 改造,而非论文正文描述的「三个卷积网」那么简单——<b>正文描述与图示结构存在粒度落差</b>(见 §15 改进点 2)。</div>
+
+<h3>5.3 数学形式化</h3>
+<div class="equation">
+$$F_{guide}=\phi_{guidance}(I^{HR})\qquad\text{(式 3)}$$
+</div>
+<div class="equation">
+$$F_{interp}=\phi_{feat}\big(\text{Interpolate}(F^{coarse})\big)\qquad\text{(式 4)}$$
+</div>
+<div class="equation">
+$$F^{hr}=\phi_{fuse}\big(\text{concat}(F_{guide},F_{interp})\big)\qquad\text{(式 5)}$$
+</div>
+
+<h3>5.4 前向流程</h3>
+<ol>
+<li>取高分辨率原图 $I^{HR}$,过<b>浅层</b>卷积网 $\phi_{guidance}$ 提取高频细节 → $F_{guide}$。这一步<b>不走 transformer</b>,是纯卷积,成本低。</li>
+<li>同时把粗特征 $F^{coarse}$ 用简单插值抬到目标分辨率,再过卷积精修网 $\phi_{feat}$ → $F_{interp}$。<b>注意插值本身仍被保留</b>,只是后面接了卷积做补偿。</li>
+<li>两路特征沿通道维 <code>concat</code> 后过 $\phi_{fuse}$ → $F^{hr}\in\mathbb{R}^{H\times W\times c}$。</li>
+<li>输出 $F^{hr}$ 交给高分辨率 refiner(§6)。</li>
+</ol>
+<p><b>可导性:</b>$\phi_{guidance}$ / $\phi_{feat}$ / $\phi_{fuse}$ 均为可训练卷积网,梯度可从 $F^{hr}$ 一路回传到 $\phi_{fuse}$ 的两路输入;<code>Interpolate</code> 本身可导(双线性权重对 $F^{coarse}$ 线性),因此梯度<b>可以</b>从高分辨率分支流回低分辨率分支的粗特征——即两分支在这一点上是可联合训练的。<span class="uncertain">⚠️【推测】</span>但论文未说明是否真的做了端到端联合训练,也没说 $\mathcal{T}_{coarse}$ 是否冻结。</p>
+
+<h3>5.5 模块内部图</h3>
+<div class="mermaid">
+flowchart TD
+    IHR["高分辨率原图 I^{HR}<br/>[H, W, 3]"] --> PG["φ_guidance<br/>浅层卷积网"]
+    PG --> FG["F_guide<br/>高频细节特征"]
+    FC["粗特征 F^{coarse}<br/>[h, w, c]"] --> INT["Interpolate<br/>(双线性 / 最近邻)"]
+    INT --> PF["φ_feat<br/>卷积精修网"]
+    PF --> FI["F_interp<br/>[H, W, c]"]
+    FG --> CAT["concat<br/>(通道维拼接)"]
+    FI --> CAT
+    CAT --> PFU["φ_fuse<br/>最终卷积网"]
+    PFU --> OUT["F^{hr}<br/>[H, W, c]"]
+    style IHR fill:#fce7f3,stroke:#ec4899,color:#831843
+    style FC fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style INT fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style PG fill:#ede9fe,stroke:#8b5cf6,color:#3b1d7a
+    style PF fill:#ede9fe,stroke:#8b5cf6,color:#3b1d7a
+    style PFU fill:#ede9fe,stroke:#8b5cf6,color:#3b1d7a
+    style FG fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    style FI fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    style CAT fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    style OUT fill:#d1fae5,stroke:#10b981,color:#064e3b
+</div>
+
+<h3>5.6 监督信号 / 损失</h3>
+<p>论文<b>没有为上采样模块单独定义损失</b>。它只作为 refiner 的上游,其监督来自下游点图/位姿损失经 $\mathcal{T}_{refine}$ 反传。<span class="uncertain">⚠️【待核实】</span>AnyUp 原文为其上采样器专门设计了三个损失(余弦-MSE 主损失 + 自一致性正则 + 输入一致性正则),HD-VGGT 是否沿用这些上采样专属损失,<b>论文完全未提</b>——这是「宣称 vs 实现」无法核对的一处。</p>
+</section>
+
+<section class="section" id="s6">
+<h2><span class="num">6</span>模块三:高分辨率 Refiner</h2>
+
+<h3>6.1 网络结构表</h3>
+<table>
+<thead><tr><th>阶段</th><th>输入张量</th><th>层 / 算子</th><th>输出张量</th><th>出处</th></tr></thead>
+<tbody>
+<tr><td>精修</td><td>$\{F_i^{hr}\in\mathbb{R}^{H\times W\times c}\}_{i=1}^{N}$</td><td>轻量 refiner transformer $\mathcal{T}_{refine}$(原文举例 <b>6 层</b>,vs 骨架 24 层;可用更高效的<b>局部注意力</b>)</td><td>$D^{final}$ 点图、$g^{final}$ 位姿</td><td>§3.2.2、式(6)</td></tr>
+</tbody>
+</table>
+
+<h3>6.2 数学形式化</h3>
+<div class="equation">
+$$\{D^{final},g^{final}\}=\mathcal{T}_{refine}\big(\{F_i^{hr}\}_{i=1}^{N}\big)\qquad\text{(式 6)}$$
+</div>
+
+<h3>6.3 前向流程与设计理由</h3>
+<ol>
+<li>把 N 个视角上采样后的 $F_i^{hr}$ 送入 $\mathcal{T}_{refine}$。</li>
+<li>该网络<b>显著浅于</b>骨干(原文举例 6 层 vs 24 层),并且「can employ more efficient, localized attention mechanisms, <b>as the global geometry has already been resolved</b>」——<b>这是关键的机制解释</b>:因为全局几何已经在低分辨率阶段解出,refiner 不需要再做跨全部视角的全局推理,只需在局部尺度上强制多视角一致性。</li>
+<li>三个职责:① 精修高分辨率特征;② 在细尺度上强制多视角一致性;③ 回归最终高保真输出。</li>
+</ol>
+<div class="callout key"><b>为什么 6 层就够:</b>原文的逻辑是「全局结构与相机位姿属于低频信息,可以在 $518\times518$ 下可靠解出;refiner 只需处理高频残差」。这与 Depth Pro 2 的思路形成对比——后者用原生分辨率多帧注意力(编码器跨帧共享信息)直接从高分辨率输入学几何(见 §13 对比)。<span class="uncertain">⚠️【待核实】</span>但「6 层 vs 24 层」是原文用「e.g.」给出的<b>举例而非实测配置</b>,不能当作已确认的架构参数。</div>
+
+<h3>6.4 模块内部图</h3>
+<div class="mermaid">
+flowchart LR
+    A["F_i^{hr}<br/>[H, W, c] × N 视角"] --> B["T_refine<br/>6 层 (vs 骨架 24)<br/>局部注意力"]
+    B --> C["精修高分辨率特征"]
+    C --> D["细尺度多视角一致性"]
+    D --> E["D^{final}<br/>高保真点图"]
+    D --> F["g^{final}<br/>精修相机参数"]
+    style A fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    style B fill:#ede9fe,stroke:#8b5cf6,color:#3b1d7a
+    style C fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    style D fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    style E fill:#d1fae5,stroke:#10b981,color:#064e3b
+    style F fill:#d1fae5,stroke:#10b981,color:#064e3b
+</div>
+
+<h3>6.5 监督信号 / 损失</h3>
+<p>$\mathcal{T}_{refine}$ 是最终输出头,受点图重建与相机位姿损失直接监督。同 §4.5,论文<b>未给任何损失公式与权重</b>,仅声明「与 VGGT 相似的 loss formulations」。</p>
+</section>
+<section class="section" id="s7">
+<h2><span class="num">7</span>模块四:特征调制(Feature Modulation,三阶段)</h2>
+<p>这是本文最需要仔细读的一节——它<b>不是新方法,而是把 VGGT4D 的动态掩码机制整体搬到静态几何奇点上</b>。原文自己写明灵感来源:「Inspired by the analysis of dynamic scenes [vggt4d], we posit that these static geometric singularities are, from a statistical standpoint, <b>isomorphic to dynamic events</b>」。</p>
+
+<h3>7.1 出发点:几何奇点与特征流形</h3>
+<p>原文 §3.3 的论证链是:理想的多视角特征表示应当构成一个<b>低维、等距嵌入的黎曼流形</b>,其测地距离对应语义与几何相异度。但真实场景不可避免地包含「几何奇点」(重复纹理、无纹理表面、镜面高光),它们破坏流形平滑结构、引入高频噪声与拓扑缺陷。从信息论角度,这些区域是<b>高 Kolmogorov 复杂度、高 Shannon 熵</b>的点,从根本上挑战跨视角特征一致性假设。</p>
+<div class="callout key"><b>核心洞察(H3 的具体化):</b>奇点区域与动态事件在统计上同构——「Both phenomena manifest as a breakdown in spatio-temporal feature consistency, leading to a <b>high-variance stochastic process</b> when observing a 3D point's features across multiple views」。因此可以用<b>同一套高阶统计工具</b>去找它们。原文还补了一句:标准注意力机制「operates on <b>first-order</b> feature vectors, is insufficient to capture the complex, non-linear distortions」,所以要把分析提升到 <b>RKHS</b>(再生核希尔伯特空间),用 Gram 矩阵刻画二阶几何。</div>
+
+<h3>7.2 阶段一:流形异常检测(Manifold Anomaly Detection)</h3>
+<h4>网络结构 / 算子表</h4>
+<table>
+<thead><tr><th>步骤</th><th>输入</th><th>算子</th><th>输出</th><th>出处</th></tr></thead>
+<tbody>
+<tr><td>跨视角 Gram</td><td>$Q_{l,t},K_{l,t}$(第 $l$ 层、视角 $t$ 的 Q/K 特征)</td><td>外积 / $\sqrt{c}$ 归一化</td><td>$G^{QQ}_{l,t,s}$、$G^{KK}_{l,t,s}$</td><td>式(7)</td></tr>
+<tr><td>层内期望</td><td>$G^{X}_{l,t,s}$,层集合 $\mathcal{L}_{i,j}$</td><td>$\mathbb{E}_{\mathcal{L}_{i,j}}[\cdot]$</td><td>层集合上的平均 Gram</td><td>式(8)</td></tr>
+<tr><td>时间窗期望</td><td>上一步结果,时间窗 $\mathcal{W}(t)$</td><td>$\mathbb{E}_{\mathcal{W}}[\cdot]$</td><td>$S^{X}_{i-j}$(平稳分量)</td><td>式(8)</td></tr>
+<tr><td>时间窗方差</td><td>同上</td><td>$\mathbb{V}_{\mathcal{W}}[\cdot]$</td><td>$V^{X}_{i-j}$(波动量 / 「信息论惊讶度」)</td><td>式(9)</td></tr>
+<tr><td>多尺度先验融合</td><td>浅/中/深三组统计量</td><td>逐元素乘 $\odot$</td><td>$\mathcal{S}_{anomaly}$ 后验异常显著性图</td><td>式(10)–(13)</td></tr>
+</tbody>
+</table>
+
+<h4>数学形式化</h4>
+<div class="equation">
+$$G^{QQ}_{l,t,s}=\frac{Q_{l,t}Q_{l,s}^{T}}{\sqrt{c}},\qquad G^{KK}_{l,t,s}=\frac{K_{l,t}K_{l,s}^{T}}{\sqrt{c}}\qquad\text{(式 7)}$$
+</div>
+<div class="equation">
+$$S^{X}_{i-j}=\mathbb{E}_{\mathcal{W}}\Big[\mathbb{E}_{\mathcal{L}_{i,j}}\big[G^{X}_{l,t,s}\big]\Big]\qquad\text{(式 8)}$$
+</div>
+<div class="equation">
+$$V^{X}_{i-j}=\mathbb{V}_{\mathcal{W}}\Big[\mathbb{E}_{\mathcal{L}_{i,j}}\big[G^{X}_{l,t,s}\big]\Big]\qquad\text{(式 9)}$$
+</div>
+<div class="equation">
+$$\mathcal{S}_{anomaly}=\omega_{shallow}\odot\omega_{middle}\odot\omega_{deep}\qquad\text{(式 10)}$$
+</div>
+<div class="equation">
+$$\omega_{shallow}=(\mathbf{1}-S^{KK}_{shallow})\odot V^{QK}_{shallow}\qquad\text{(式 11)}$$
+</div>
+<div class="equation">
+$$\omega_{middle}=\mathbf{1}-S^{QQ}_{middle}\qquad\text{(式 12)}$$
+</div>
+<div class="equation">
+$$\omega_{deep}=(\mathbf{1}-V^{QQ}_{deep})\odot S^{QQ}_{deep}\qquad\text{(式 13)}$$
+</div>
+
+<h4>三个先验的分工(原文解释)</h4>
+<table>
+<thead><tr><th>先验</th><th>公式</th><th>原文赋予的物理含义</th><th>频率角色</th></tr></thead>
+<tbody>
+<tr><td>$\omega_{shallow}$</td><td>$(\mathbf{1}-S^{KK}_{shallow})\odot V^{QK}_{shallow}$</td><td>high-frequency <b>semantic anomaly</b> prior</td><td>高频</td></tr>
+<tr><td>$\omega_{middle}$</td><td>$\mathbf{1}-S^{QQ}_{middle}$</td><td>mid-frequency <b>geometric instability</b> prior</td><td>中频</td></tr>
+<tr><td>$\omega_{deep}$</td><td>$(\mathbf{1}-V^{QQ}_{deep})\odot S^{QQ}_{deep}$</td><td>low-frequency <b>spatial regularization</b> prior</td><td>低频</td></tr>
+</tbody>
+</table>
+
+<h4>前向流程</h4>
+<ol>
+<li>对给定层 $l$ 与视角对 $(t,s)$,计算跨视角 Gram 矩阵 $G^{QQ}$ 与 $G^{KK}$(式 7)——它们作为<b>核矩阵</b>编码两视角间特征流形的完整二阶几何。</li>
+<li>把视角 $t$ 的邻域 $\mathcal{W}(t)$ 内的 Gram 序列建模为<b>矩阵值随机过程</b>。</li>
+<li>在层集合 $\mathcal{L}_{i,j}$ 上先取期望(式 8 内层),再在时间窗上取期望 / 方差(式 8、9 外层),得到平稳分量 $S$ 与波动量 $V$。</li>
+<li>按「分层贝叶斯推断」框架融合三组深度的先验,乘出后验异常概率图 $\mathcal{S}_{anomaly}$(式 10–13)。</li>
+</ol>
+<div class="callout warn"><b>⚠️ 关键实现缺口:</b>式(8)(9) 用了 $\mathbb{E}_{\mathcal{L}_{i,j}}$ 与 $\mathbb{E}_{\mathcal{W}}$ 两层聚合,但<b>原文从未给出 $\mathcal{L}_{i,j}$ 的具体层索引、$\mathcal{W}(t)$ 的窗口大小</b>。对比 VGGT4D 原文(§6.2)明确写出「shallow layers」「Middle layers (e.g., layers 4–8)」「Deep layers (e.g., layers 18–22)」,HD-VGGT 把这些全留空了。这直接影响方法的可复现性(见 §15 改进点 3)。</div>
+
+<h3>7.3 阶段二:流形正则化(Projection Gradient Flow)</h3>
+<p>初始异常图 $\mathcal{M}_{initial}=[\mathcal{S}_{anomaly}>\alpha]$ 是对流形奇点的<b>粗分割</b>。为了锐化边界,做一步由投影误差梯度流引导的流形正则化。</p>
+<div class="equation">
+$$\nabla_{\mathcal{A}}=\frac{1}{N}\sum_{i}^{N}\big\|w_i\,r_{d,i}\,\nabla r_{d,i}\big\|+\lambda\frac{1}{N}\sum_{i}^{N}\big\|w_i\,r_{c,i}\big\|\qquad\text{(式 14)}$$
+</div>
+<ul>
+<li>把 3D 点云视为场景流形的离散采样,在其上基于<b>重投影误差</b>定义一个向量场。</li>
+<li>总聚合梯度 $\nabla_{\mathcal{A}}$ 是<b>几何残差</b> $r_{d,i}$ 与<b>光度残差</b> $r_{c,i}$ 的函数;$w_i$ 把计算<b>限制在初始稳定区域内</b>。</li>
+<li>该梯度的模长代表流形的<b>局部扭曲程度</b>;对其阈值化即得到精修掩码 $\mathcal{M}_{refined}$,「更准确地刻画几何奇点的边界」。</li>
+</ul>
+<div class="note"><b>原文未给的值:</b>$\alpha$(式 14 前的阈值)、$\lambda$(光度项权重)均无具体数值;$w_i$ 如何构造也只说是「masks the computation to the initially stable regions」。</div>
+
+<h3>7.4 阶段三:信息门控注意力抑制(Information-Gated Attentional Suppression)</h3>
+<div class="equation">
+$$K'_{p,l}=(1-\mathcal{M}_{refined,p})\cdot K_{p,l},\qquad\forall l\in\mathcal{L}_{shallow}\qquad\text{(式 15)}$$
+</div>
+<p><b>机制解释(原文):</b>把精修掩码<b>只施加到浅层</b> $\mathcal{L}_{shallow}$,通过<b>把异常 token 的 Key 向量置零</b>来实现门控。原文的理由是:「A naive, full-depth suppression would be equivalent to completely closing the information channel, leading to <b>out-of-distribution behavior</b>」——即全深度抑制会把模型推离训练分布。浅层门控「在源头关闭被污染数据流的信息门,阻止误差在深层放大」,同时让深层仍工作在预训练流形上。</p>
+<div class="callout key"><b>为什么是置零 Key 而不是删 token:</b>置零 Key 后,异常 token 作为 <b>Query</b> 仍可主动查询其他 token(保留其输出通道),只是<b>不再被别人查询到</b>——这与直接 mask 掉该 token 的输出有本质区别,属于「切断被动传播路径、保留主动查询路径」。<span class="uncertain">⚠️【推测】</span>这是对式(15) 的机制解读,原文未展开论证为何选 Key 而非 Value 或 attention mask。</div>
+
+<h3>7.5 模块内部图</h3>
+<div class="mermaid">
+flowchart TD
+    QK["浅/中/深层 Q、K 特征<br/>(第 l 层, 视角 t)"] --> GRAM["式7: 跨视角 Gram<br/>G^{QQ}, G^{KK}"]
+    GRAM --> TW["时间窗 W(t) 内<br/>视为矩阵值随机过程"]
+    TW --> STAT["式8/9: 层内期望 → 时间窗期望/方差<br/>S (平稳分量) / V (波动量)"]
+    STAT --> P1["式11: ω_shallow<br/>(1-S^{KK})⊙V^{QK}<br/>高频语义异常"]
+    STAT --> P2["式12: ω_middle<br/>1-S^{QQ}<br/>中频几何不稳定"]
+    STAT --> P3["式13: ω_deep<br/>(1-V^{QQ})⊙S^{QQ}<br/>低频空间正则"]
+    P1 --> FUSE["式10: 逐元素乘<br/>S_anomaly 后验异常图"]
+    P2 --> FUSE
+    P3 --> FUSE
+    FUSE --> TH["阈值 α<br/>M_initial"]
+    TH --> PGF["式14: 投影梯度流正则化<br/>几何残差 r_d + 光度残差 r_c<br/>(w_i 限制在稳定区域)"]
+    PGF --> MREF["M_refined<br/>精修异常掩码"]
+    MREF --> GATE["式15: 浅层门控<br/>K' = (1-M)·K<br/>仅 L_shallow"]
+    GATE --> OUT["异常 token 不再被其他 token 查询<br/>深层仍在训练分布内"]
+    style QK fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style GRAM fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    style TW fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    style STAT fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    style P1 fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style P2 fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style P3 fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style FUSE fill:#ede9fe,stroke:#8b5cf6,color:#3b1d7a
+    style TH fill:#ede9fe,stroke:#8b5cf6,color:#3b1d7a
+    style PGF fill:#ede9fe,stroke:#8b5cf6,color:#3b1d7a
+    style MREF fill:#d1fae5,stroke:#10b981,color:#064e3b
+    style GATE fill:#d1fae5,stroke:#10b981,color:#064e3b
+    style OUT fill:#d1fae5,stroke:#10b981,color:#064e3b
+</div>
+
+<h3>7.6 监督信号 / 损失</h3>
+<div class="callout tip"><b>该模块完全训练无关(training-free)。</b>原文明确写「we introduce a principled, <b>training-free</b> framework for identifying and suppressing these anomalous feature tokens」。式(7)–(15) 里<b>没有任何可学习参数</b>——Gram 统计、阈值化、梯度流、Key 置零全是确定性算子。$\alpha$、$\lambda$ 是<b>超参而非权重</b>。这也意味着:该模块可以<b>直接套到任何已有的 VGGT 类模型上</b>,不需要重训。</div>
+
+<h3>7.7 ⭐ 与 VGGT4D 的逐项对照(本笔记的原创发现)</h3>
+<p>把 HD-VGGT §3.3 的三阶段与 <a href="https://arxiv.org/abs/2511.19971" target="_blank">VGGT4D</a>(arXiv 2511.19971,港科广 + 地平线)正文逐式比对后可以确认:<b>两者的数学形式几乎逐项一致,差别只在「被检测对象」的名字</b>。这是本篇最重要的判断,直接影响对其创新性的评估。</p>
+<table>
+<thead><tr><th>环节</th><th>HD-VGGT(2603.27222)</th><th>VGGT4D(2511.19971)</th><th>一致性</th></tr></thead>
+<tbody>
+<tr><td>跨视角 Gram</td><td>式(7):$G^{QQ}=\frac{Q_{l,t}Q_{l,s}^T}{\sqrt{c}}$,$G^{KK}=\frac{K_{l,t}K_{l,s}^T}{\sqrt{c}}$</td><td>式(2):$A^{QQ}_{l,t,s}=\frac{Q_{l,t}Q_{l,s}^T}{\sqrt{c}}$,$A^{KK}_{l,t,s}=\frac{K_{l,t}K_{l,s}^T}{\sqrt{c}}$</td><td><b>完全相同</b>(仅符号名 G/A)</td></tr>
+<tr><td>层内 + 时间窗聚合</td><td>式(8)(9):$S^{X}_{i-j}=\mathbb{E}_{\mathcal{W}}[\mathbb{E}_{\mathcal{L}_{i,j}}[G]]$,$V$ 为方差</td><td>式(3)(4):$S=\mathrm{Mean}_s(\frac{1}{|\mathcal{W}|}\sum\frac{1}{L}\sum A)$,$V=\mathrm{Var}_s(\dots)$</td><td><b>结构相同</b>(HD-VGGT 用期望/方差算子抽象表述,VGGT4D 写出显式求和)</td></tr>
+<tr><td>三先验乘积</td><td>式(10):$\mathcal{S}_{anomaly}=\omega_{shallow}\odot\omega_{middle}\odot\omega_{deep}$</td><td>式(5):$\mathrm{Dyn}=w_{shallow}\odot w_{middle}\odot w_{deep}$</td><td><b>完全相同</b>(仅 S_anomaly/Dyn 命名)</td></tr>
+<tr><td>浅层先验</td><td>式(11):$(\mathbf{1}-S^{KK}_{shallow})\odot V^{QK}_{shallow}$</td><td>式(6):$(1-S^{KK}_{shallow})\odot V^{QK}_{shallow}$</td><td><b>逐项相同</b></td></tr>
+<tr><td>中层先验</td><td>式(12):$\mathbf{1}-S^{QQ}_{middle}$</td><td>式(7):$1-S^{QQ}_{middle}$</td><td><b>逐项相同</b></td></tr>
+<tr><td>深层先验</td><td>式(13):$(\mathbf{1}-V^{QQ}_{deep})\odot S^{QQ}_{deep}$</td><td>式(8):$(1-V^{QQ}_{deep})\odot S^{QQ}_{deep}$</td><td><b>逐项相同</b></td></tr>
+<tr><td>阈值化</td><td>$\mathcal{M}_{initial}=[\mathcal{S}_{anomaly}>\alpha]$</td><td>$M_t=[\mathrm{Dyn}>\alpha]$ + feature clustering 精修</td><td>相同(HD-VGGT 未提聚类)</td></tr>
+<tr><td>梯度流精修</td><td>式(14):几何残差 $r_{d,i}$ + 光度残差 $r_{c,i}$ 聚合梯度</td><td>投影梯度感知精修:深度残差梯度 + 光度差异,依赖投影雅可比</td><td><b>同类机制</b>(HD-VGGT 表述更简略)</td></tr>
+<tr><td>浅层 Key 抑制</td><td>式(15):$K'=(1-\mathcal{M}_{refined})\cdot K$,仅 $\mathcal{L}_{shallow}$</td><td>「mask dynamic tokens only in shallow semantic and mid-level layers (specifically, <b>layers 1-5</b>)」,抑制 K 向量</td><td><b>完全相同机制</b>(HD-VGGT 未给层索引)</td></tr>
+<tr><td>全深度抑制的批评</td><td>「full-depth suppression ... leading to out-of-distribution behavior」</td><td>「full-depth masking pushes the model into an out-of-distribution state」+ DyCheck 消融:<b>Full Mask ATE 0.0302 vs VGGT 0.0131 vs Ours 0.0106</b></td><td><b>论证与措辞均对应</b></td></tr>
+<tr><td>层组划分</td><td><b>未给具体索引</b></td><td>浅 = layer 1;中 = layers 4–8;深 = layers 18–22(§6.2)</td><td><b>HD-VGGT 缺失</b></td></tr>
+</tbody>
+</table>
+<div class="callout red"><b>结论(重要):</b>HD-VGGT 的 Feature Modulation 在数学形式上<b>是 VGGT4D 动态掩码机制的直接复用</b>,不是独立新方法。VGGT4D 原文已给出「浅/中/深层先验乘积 + 投影梯度精修 + 浅层 K 抑制 + 避免全深度 OOD」这一整套设计,并有 DyCheck 消融数据支撑;HD-VGGT 的贡献在于提出<b>「静态几何奇点与动态事件统计同构」这一迁移假设</b>,并把该机制接到高分辨率双分支架构上。<b>论文对 VGGT4D 的引用仅出现在 §3.3 的一句「Inspired by the analysis of dynamic scenes [vggt4d]」,没有在方法节做逐式对照</b>——这是本笔记独立核对后的判断,建议在选型时按「VGGT4D 机制 + 双分支高分辨率」来理解其技术栈。</div>
+<div class="note"><b>可迁移价值:</b>VGGT4D 是 training-free 且可直接套在预训练 VGGT 上的,HD-VGGT 的调制模块同样如此。若要把该机制用到自己的 pipeline,应<b>优先直接参考 VGGT4D 的实现</b>(已开源:<a href="https://github.com/3DAgentWorld/VGGT4D" target="_blank">github.com/3DAgentWorld/VGGT4D</a>),那里有完整层索引与消融数据。</div>
+</section>
+<section class="section" id="s8">
+<h2><span class="num">8</span>损失函数与监督信号</h2>
+<div class="callout warn"><b>本节是全篇信息密度最低的一节,原因在论文本身。</b>HD-VGGT 全文<b>没有独立的损失函数章节</b>,只在 §4.1 Implementation Details 写了一句:「We adopt a similar training strategy to VGGT, including data scheduling, optimizer settings, and <b>loss formulations</b>」。因此下表的「权重(真值)」一列<b>全部为无法验证</b>——这违反了本库对工程细节章节的精度要求,在此显式声明而非用「约」「大概」糊过去。</div>
+<table>
+<thead><tr><th>损失 / 监督项</th><th>公式</th><th>权重(真值)</th><th>作用</th><th>出处</th></tr></thead>
+<tbody>
+<tr><td>点图重建损失</td><td><span class="uncertain">⚠️【待核实】</span>原文未给公式,声明「与 VGGT 相似的 loss formulations」</td><td><b>无法验证</b></td><td>监督 $D^{final}$(低分辨率分支与 refiner 均有输出头)</td><td>§4.1</td></tr>
+<tr><td>相机位姿损失</td><td><span class="uncertain">⚠️【待核实】</span>同上</td><td><b>无法验证</b></td><td>监督 $g^{final}$ / $g^{coarse}$</td><td>§4.1</td></tr>
+<tr><td>高分辨率监督</td><td>原文仅在 §3.2.2 提到「the network can benefit from high-resolution supervision」,<b>未定义如何施加</b></td><td><b>无法验证</b></td><td>声称让模型用上高分辨率监督</td><td>§3.2.2</td></tr>
+<tr><td>上采样专属损失</td><td><span class="uncertain">⚠️【待核实】</span>AnyUp 原文为其上采样器定义了三个损失(余弦-MSE 主损失 + 自一致性正则 + 输入一致性正则),HD-VGGT 是否沿用<b>全文未提</b></td><td><b>无法验证</b></td><td>—</td><td>—</td></tr>
+<tr><td>特征调制</td><td><b>无损失</b>——式(7)–(15) 全部为确定性算子,trainning-free</td><td>不适用</td><td>仅做推理期干预</td><td>§3.3</td></tr>
+</tbody>
+</table>
+<div class="note"><b>可参照的间接信息:</b>VGGT 原版损失(相机 + 点图 + 深度 + 追踪的多任务加权)可从库内笔记 <a href="3D-20250314-VGGT.html">VGGT</a> 查得,但<b>不能直接当作 HD-VGGT 的损失配置</b>——「similar」不等于「相同」,且 HD-VGGT 新增了高分辨率分支,输出头的监督结构可能已变。</div>
+</section>
+
+<section class="section" id="s9">
+<h2><span class="num">9</span>逻辑流程图</h2>
+
+<h3>9.1 训练流程</h3>
+<div class="mermaid">
+flowchart TD
+    D["训练数据<br/>(原文未列具体数据集与规模)"] --> PRE["下采样生成 I^{LR}<br/>保留 I^{HR} 作引导"]
+    PRE --> FWD["前向: 低分辨率分支<br/>→ 上采样 → refiner"]
+    FWD --> LOSS["VGGT 式多任务损失<br/>(公式与权重原文未给)"]
+    LOSS --> BACK["反向传播<br/>梯度经 φ_fuse / φ_feat 回传"]
+    BACK --> OPT["优化器更新<br/>(settings 原文未给)"]
+    OPT --> SCHED["数据调度 data scheduling<br/>(沿用 VGGT 策略)"]
+    SCHED --> FWD
+    FWD2["特征调制不参与训练<br/>(training-free, 推理期才施加)"] -.-> NOTE["因此训练时无法学到<br/>「哪些 token 不稳定」"]
+    style D fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style PRE fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style FWD fill:#ede9fe,stroke:#8b5cf6,color:#3b1d7a
+    style LOSS fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style BACK fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    style OPT fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    style SCHED fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    style FWD2 fill:#fce7f3,stroke:#ec4899,color:#831843
+    style NOTE fill:#fce7f3,stroke:#ec4899,color:#831843
+</div>
+<div class="callout warn"><b>⚠️ 训练流程的关键未知:</b>① 训练数据集清单与规模<b>完全未提</b>(只列了评测数据集);② 双分支是否联合训练、$\mathcal{T}_{coarse}$ 是否冻结<b>未提</b>;③ 训练分辨率(高分辨率分支的输入尺寸)<b>未提</b>;④ 优化器 / lr / batch / 步数<b>未提</b>。已知的只有 §4.1 那一句:<b>16 张 Ascend 910C(CloudMatrix384 超节点),训练 2 周</b>。</div>
+
+<h3>9.2 推理流程</h3>
+<div class="mermaid">
+flowchart TD
+    IN["输入: N 张高分辨率图像"] --> SPLIT["① 下采样得 I^{LR}"]
+    IN --> KEEP["保留 I^{HR}"]
+    SPLIT --> PASS1["② 低分辨率分支首次前向<br/>T_coarse 全局注意力"]
+    PASS1 --> QK["③ 抽取浅/中/深层 Q、K"]
+    QK --> GRAM["④ 式7-13: Gram 统计<br/>→ S_anomaly"]
+    GRAM --> MASK["⑤ 式14: 投影梯度流<br/>→ M_refined"]
+    MASK --> PASS2["⑥ 重新前向, 浅层施加 K'=(1-M)·K"]
+    PASS2 --> FC["⑦ 粗特征 F^{coarse} + 位姿 g^{coarse}"]
+    KEEP --> UP["⑧ 上采样: φ_guidance(I^{HR})<br/>+ φ_feat(Interp(F^{coarse}))"]
+    FC --> UP
+    UP --> REF["⑨ T_refine 精修"]
+    REF --> OUT["⑩ 输出 D^{final} + g^{final}"]
+    style IN fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style SPLIT fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style KEEP fill:#fce7f3,stroke:#ec4899,color:#831843
+    style PASS1 fill:#ede9fe,stroke:#8b5cf6,color:#3b1d7a
+    style QK fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style GRAM fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style MASK fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style PASS2 fill:#ede9fe,stroke:#8b5cf6,color:#3b1d7a
+    style FC fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+    style UP fill:#ede9fe,stroke:#8b5cf6,color:#3b1d7a
+    style REF fill:#ede9fe,stroke:#8b5cf6,color:#3b1d7a
+    style OUT fill:#d1fae5,stroke:#10b981,color:#064e3b
+</div>
+<div class="callout warn"><b>⚠️ 推理流程的推断部分:</b>原文<b>没有明确说明特征调制需要「两次前向」还是「一次前向内在线施加」</b>。因为式(15) 要在浅层修改 K 向量,而 $\mathcal{S}_{anomaly}$ 需要用到浅/中/深层全部的 Q、K 统计(含深层!),因此<b>逻辑上必须先跑一遍拿到深层统计,再在第二次前向的浅层施加掩码</b>——这意味着推理成本至少翻倍。<span class="uncertain">⚠️【推测】</span>这是本笔记依据式(8)–(15) 的数据依赖关系推出的结论,<b>论文未讨论该开销</b>,也没有任何耗时/显存数据。VGGT4D 原文对同一问题也没有量化两次前向的代价。<b>若按此理解,HD-VGGT 的「高效」宣称存在未计入的额外前向成本。</b></div>
+</section>
+
+<section class="section" id="s10">
+<h2><span class="num">10</span>⚙️ 工程实现细节</h2>
+
+<div class="callout red"><b>可信度声明(必读):</b>本篇<b>无开源代码</b>。核实过程:① arXiv HTML 全文(v1 与 v2)<b>不含任何 GitHub / 项目主页链接</b>(全文外链仅 arXiv 自身、LaTeXML、Typekit 等基础设施链接);② GitHub 仓库搜索 <code>HD-VGGT</code> 与 <code>hd-vggt</code> 均返回 <b>0 个结果</b>。因此本节<b>无法提供任何 file:line 级源码引用</b>,所有配置值要么来自论文原文明确写出、要么标为无法验证。<b>本节可信度显著低于库内其它 deep 级笔记。</b></div>
+
+<h3>10.1 论文明确写出的配置</h3>
+<table>
+<thead><tr><th>项目</th><th>值</th><th>出处</th><th>备注</th></tr></thead>
+<tbody>
+<tr><td>训练硬件</td><td><b>16 × Ascend 910C</b>,CloudMatrix384 supernode</td><td>§4.1</td><td>华为昇腾,<b>非 NVIDIA GPU</b></td></tr>
+<tr><td>训练时长</td><td><b>2 周</b></td><td>§4.1</td><td>—</td></tr>
+<tr><td>训练策略</td><td>「similar training strategy to VGGT」:数据调度 / 优化器设置 / 损失公式均沿用</td><td>§4.1</td><td><b>未给任何具体值</b></td></tr>
+<tr><td>低分辨率分支输入</td><td>「e.g., $518\times518$」</td><td>§3.2.1</td><td><b>「e.g.」= 举例,非确认配置</b></td></tr>
+<tr><td>refiner 深度</td><td>「e.g., 6 layers vs. 24 layers」</td><td>§3.2.2</td><td><b>同样是举例</b></td></tr>
+<tr><td>骨干</td><td>DINOv2 ViT + 深层 transformer(VGGT 骨架)</td><td>§3.1、§3.2.1</td><td>—</td></tr>
+<tr><td>上采样模块</td><td>基于 <a href="https://arxiv.org/abs/2510.12764" target="_blank">AnyUp</a>(原文写「inspired by recent advances in this area [anyup]」)</td><td>§3.2.2</td><td>图1 中出现 AnyUp 的 <code>Feature Agnostic Layer</code> / <code>Window Attention</code> 命名</td></tr>
+<tr><td>特征调制</td><td><b>training-free</b>,无参数</td><td>§3.3</td><td>可套用已有模型</td></tr>
+<tr><td>评测协议</td><td>「following the protocols established by recent works like WorldMirror」;深度用最小二乘拟合对齐 GT 尺度</td><td>§4.2</td><td>—</td></tr>
+</tbody>
+</table>
+
+<h3>10.2 原文完全未给、无法验证的关键配置</h3>
+<table>
+<thead><tr><th>项目</th><th>状态</th><th>影响</th></tr></thead>
+<tbody>
+<tr><td>高分辨率分支的<b>输入分辨率</b>($H\times W$)</td><td><span class="uncertain">⚠️【待核实】</span>未给</td><td><b>最严重</b>:这是全篇立论基础(「高分辨率」),却没有一个数字。无法判断「HD」到底是 1036、1536 还是 4K</td></tr>
+<tr><td>通道数 $C$ / $c$</td><td><span class="uncertain">⚠️【待核实】</span>未给</td><td>无法估算参数量与显存</td></tr>
+<tr><td>粗特征网格 $h\times w$</td><td><span class="uncertain">⚠️【待核实】</span>未给</td><td>无法确认下采样因子 $s$</td></tr>
+<tr><td>上采样倍率 / 下采样因子 $s$</td><td><span class="uncertain">⚠️【待核实】</span>未给</td><td>式(2) 中定义但无值</td></tr>
+<tr><td>$\mathcal{L}_{i,j}$ 层索引 / $\mathcal{L}_{shallow}$ 层索引</td><td><span class="uncertain">⚠️【待核实】</span>未给</td><td>VGGT4D 明确给出 shallow=1 / middle=4–8 / deep=18–22,HD-VGGT 全留空</td></tr>
+<tr><td>时间窗 $\mathcal{W}(t)$ 大小</td><td><span class="uncertain">⚠️【待核实】</span>未给</td><td>影响推理时可用视角数下限</td></tr>
+<tr><td>阈值 $\alpha$、光度权重 $\lambda$</td><td><span class="uncertain">⚠️【待核实】</span>未给</td><td>式(14) 的关键超参</td></tr>
+<tr><td>训练数据集清单与规模</td><td><span class="uncertain">⚠️【待核实】</span>未给</td><td>无法判断数据成本</td></tr>
+<tr><td>参数量</td><td><span class="uncertain">⚠️【待核实】</span>未给</td><td>无法与 VGGT(1.26B)对比</td></tr>
+<tr><td>推理耗时 / 显存占用</td><td><span class="uncertain">⚠️【待核实】</span>未给</td><td><b>「高效」宣称无实测支撑</b></td></tr>
+<tr><td>最大支持视角数</td><td><span class="uncertain">⚠️【待核实】</span>未给</td><td>无法判断长序列能力</td></tr>
+<tr><td>图1 中的 <code>Discard</code> 操作</td><td><span class="uncertain">⚠️【待核实】</span>仅见于图,正文未提</td><td>不知丢什么、依据什么</td></tr>
+</tbody>
+</table>
+
+<h3>10.3 资源账(可参照的间接数字)</h3>
+<p>HD-VGGT 自身未给资源数字。为便于判断,以下列出<b>其直接依赖与本库兄弟笔记中可核实的数字</b>,并明确标注来源:</p>
+<table>
+<thead><tr><th>方法</th><th>资源数字</th><th>来源</th></tr></thead>
+<tbody>
+<tr><td>HD-VGGT</td><td>16 × Ascend 910C / 2 周(仅训练算力)</td><td>本文 §4.1</td></tr>
+<tr><td>AnyUp(上采样模块来源)</td><td>ImageNet 训练 100k 步;batch 4 × 4 random local crops;AdamW lr 2e-4;<b>单张 H100 约 5 小时</b>;窗口注意力比 JAFAR / LoftUp 省 <b>&gt;50%</b> 运行时与显存</td><td>AnyUp arXiv 2510.12764,Appendix C 与 §5.1</td></tr>
+<tr><td>VGGT(低分辨率分支骨架)</td><td>DINOv2 ViT-Large(frozen);24 层 transformer;隐藏维 1024;16 头;patch 16×16;每图 1 个 camera token;推理不到 1 秒</td><td>库内笔记 <a href="3D-20250314-VGGT.html">VGGT</a></td></tr>
+<tr><td>DA3(对比方法)</td><td>128×H100 / 200k 步;base resolution 504×504;全量 Giant 约 10 天</td><td>库内笔记 <a href="3D-20251113-Depth-Anything-3.html">DA3</a></td></tr>
+</tbody>
+</table>
+<div class="note"><b>算力换算的直观参考:</b>16 × Ascend 910C × 2 周 ≈ 5376 卡时(910C)。AnyUp 只需单卡 5 小时,<b>说明上采样模块本身的训练成本可忽略</b>——HD-VGGT 的算力几乎全花在 VGGT 骨架与高分辨率 refiner 上。<span class="uncertain">⚠️【推测】</span>不同芯片不能直接换算卡时,此处仅作量级参考。</div>
+
+<h3>10.4 落地坑</h3>
+<ul>
+<li><b>无代码、无权重:</b>要复现必须从零实现双分支 + 调制,且缺失的配置项(见 10.2)都要自己定。VGGT4D 与 AnyUp 两者均<b>已开源</b>,可作为实现基础,但两者的整合方式论文未说明。</li>
+<li><b>昇腾硬件路径:</b>训练在华为 Ascend 910C + CloudMatrix384 上完成,<b>不是 CUDA 栈</b>。若要在 NVIDIA 卡上复现,需确认是否有算子兼容问题(AnyUp 依赖 $\mathcal{N}$ATTEN 库的 CUDA kernel)。<span class="uncertain">⚠️【推测】</span></li>
+<li><b>推理需两次前向(见 §9.2):</b>特征调制依赖深层统计,逻辑上必须先跑一遍拿统计再施加浅层门控,<b>推理成本可能至少翻倍</b>。论文未讨论该开销——在单卡 3090 这类小显存设备上,这是决定性因素。</li>
+<li><b>依赖 GT 位姿的评测:</b>§4.2.3 的 ScanNet 深度分「w/ GT Pose」与「w/o GT Pose」两种设置,论文未说明训练时是否用到 GT depth / GT pose。</li>
+<li><b>高分辨率监督不明:</b>§3.2.2 声称「benefiting from high-resolution supervision」,但如何构造高分辨率 GT(是否需要高分辨率深度 GT)未说明——这直接决定数据采集成本。</li>
+</ul>
+</section>
+
+<section class="section" id="s11">
+<h2><span class="num">11</span>实验结果</h2>
+<p>评测覆盖三类任务,原文 §4.2 声明协议「following the protocols established by recent works like WorldMirror」。以下表格<b>全部逐格对照 arXiv HTML v2 原文核对</b>,并已验证 <b>v1 → v2 表格数值完全一致</b>(v2 仅修正了 π³ 的引用 key)。</p>
+
+<h3>11.1 相机位姿估计(Table 1)</h3>
+<table>
+<thead><tr>
+<th rowspan="2">方法</th><th colspan="3">RealEstate10K(混合,静态)</th><th colspan="3">Sintel(室外,动态)</th><th colspan="3">TUM-dynamics(室内,动态)</th>
+</tr><tr><th>RRA@30 ↑</th><th>RTA@30 ↑</th><th>AUC@30 ↑</th><th>ATE ↓</th><th>RPE t ↓</th><th>RPE r ↓</th><th>ATE ↓</th><th>RPE t ↓</th><th>RPE r ↓</th></tr></thead>
+<tbody>
+<tr><td>Fast3R</td><td>99.05</td><td>81.86</td><td>61.68</td><td>0.371</td><td>0.298</td><td>13.75</td><td>0.090</td><td>0.101</td><td>1.425</td></tr>
+<tr><td>CUT3R</td><td>99.82</td><td>95.10</td><td>81.47</td><td>0.217</td><td>0.070</td><td>0.636</td><td>0.047</td><td>0.015</td><td>0.451</td></tr>
+<tr><td>FLARE</td><td>99.69</td><td>95.23</td><td>80.01</td><td>0.207</td><td>0.090</td><td>3.015</td><td>0.026</td><td>0.013</td><td>0.475</td></tr>
+<tr><td>VGGT</td><td>99.97</td><td>93.13</td><td>77.62</td><td>0.167</td><td>0.062</td><td>0.491</td><td>0.012</td><td>0.010</td><td>0.312</td></tr>
+<tr><td>π³</td><td>99.99</td><td>95.62</td><td>85.90</td><td>0.074</td><td>0.040</td><td>0.282</td><td>0.014</td><td>0.009</td><td>0.312</td></tr>
+<tr><td>WorldMirror</td><td>99.99</td><td>95.81</td><td>86.28</td><td>0.096</td><td>0.058</td><td>0.490</td><td>0.010</td><td>0.009</td><td>0.297</td></tr>
+<tr class="best"><td>HD-VGGT (Ours)</td><td>99.99</td><td>96.15</td><td>87.01</td><td>0.071</td><td>0.038</td><td>0.275</td><td>0.009</td><td>0.008</td><td>0.281</td></tr>
+</tbody>
+</table>
+<div class="note"><b>逐格核对结果:</b>9 列数值全部命中原文。<b>HD-VGGT 在 9 列中全部最优</b>,但差距结构值得注意——RealEstate10K RRA@30 有 4 个方法并列 99.99(已饱和),TUM-dynamics 的 RTA@30 / RPE t / RPE r 上 π³、WorldMirror、HD-VGGT 差距在 0.001–0.005 量级(接近饱和)。真正有区分度的是 <b>RealEstate10K AUC@30(87.01 vs 86.28,+0.73)</b> 与 <b>Sintel ATE(0.071 vs 0.074)</b>。</div>
+
+<h3>11.2 CO3Dv2 相机位姿(Table 2)</h3>
+<table>
+<thead><tr><th>方法</th><th>Pose AUC@10 ↑</th><th>Pose AUC@30 ↑</th></tr></thead>
+<tbody>
+<tr><td>DUSt3R</td><td>70.1</td><td>76.7</td></tr>
+<tr><td>MASt3R</td><td>78.2</td><td>81.8</td></tr>
+<tr><td>VGGT</td><td>83.3</td><td>88.2</td></tr>
+<tr class="best"><td>HD-VGGT (Ours)</td><td>86.5</td><td>90.4</td></tr>
+</tbody>
+</table>
+<div class="callout warn"><b>⚠️ 表 2 的基线覆盖异常薄弱:</b>表 2 <b>只有 4 个方法</b>(DUSt3R / MASt3R / VGGT / HD-VGGT),<b>完全不含 π³ 与 WorldMirror</b>——而这两个正是表 1 中 HD-VGGT 最强的竞争对手。原文 §4.2.1 却写「our model consistently outperforms state-of-the-art methods such as π³, WorldMirror, and MASt3R <b>across all scenarios</b>」,<b>但 CO3Dv2 上并未与 π³ / WorldMirror 对比</b>。这是「宣称范围大于证据范围」的一处。此外表 2 的 baseline 是 <b>DUSt3R / MASt3R(2023–2024 年的两视角方法)</b>,与 VGGT 差距巨大(70.1 / 78.2 vs 83.3),用它们当主要对比对象会<b>放大</b> HD-VGGT 的相对优势。</div>
+
+<h3>11.3 点图重建(Table 3)</h3>
+<table>
+<thead><tr>
+<th rowspan="2">方法</th><th colspan="4">7-Scenes(scene)</th><th colspan="4">NRGBD(scene)</th><th colspan="4">DTU(object)</th>
+</tr><tr><th>Acc. Mean ↓</th><th>Acc. Med. ↓</th><th>Comp. Mean ↓</th><th>Comp. Med. ↓</th><th>Acc. Mean ↓</th><th>Acc. Med. ↓</th><th>Comp. Mean ↓</th><th>Comp. Med. ↓</th><th>Acc. Mean ↓</th><th>Acc. Med. ↓</th><th>Comp. Mean ↓</th><th>Comp. Med. ↓</th></tr></thead>
+<tbody>
+<tr><td>Fast3R</td><td>9.6</td><td>6.5</td><td>14.5</td><td>9.3</td><td>13.5</td><td>9.1</td><td>16.3</td><td>10.4</td><td>334.0</td><td>191.9</td><td>292.9</td><td>112.5</td></tr>
+<tr><td>CUT3R</td><td>9.4</td><td>5.1</td><td>10.1</td><td>5.0</td><td>10.4</td><td>4.1</td><td>7.9</td><td>3.1</td><td>474.2</td><td>260.0</td><td>340.0</td><td>131.6</td></tr>
+<tr><td>FLARE</td><td>8.5</td><td>5.8</td><td>14.2</td><td>10.4</td><td>5.3</td><td>2.4</td><td>5.1</td><td>2.5</td><td>254.1</td><td>146.8</td><td>317.4</td><td>142.0</td></tr>
+<tr><td>VGGT</td><td>4.6</td><td>2.6</td><td>5.7</td><td>3.4</td><td>5.1</td><td>2.9</td><td>6.6</td><td>3.8</td><td>133.8</td><td>77.9</td><td>189.6</td><td>99.2</td></tr>
+<tr><td>π³</td><td>4.8</td><td>2.8</td><td>7.2</td><td>4.7</td><td>2.6</td><td>1.5</td><td>2.8</td><td>1.4</td><td>119.8</td><td>64.6</td><td>184.9</td><td>60.7</td></tr>
+<tr><td>WorldMirror</td><td>4.3</td><td>2.6</td><td>4.9</td><td>2.8</td><td>4.1</td><td>2.0</td><td>4.5</td><td>1.9</td><td>101.7</td><td>56.4</td><td>178.0</td><td>69.0</td></tr>
+<tr class="best"><td>HD-VGGT (Ours)</td><td>3.9</td><td>2.1</td><td>4.5</td><td>2.5</td><td>2.4</td><td>1.3</td><td>2.6</td><td>1.2</td><td>95.3</td><td>51.2</td><td>165.4</td><td>61.1</td></tr>
+</tbody>
+</table>
+<div class="note"><b>逐格核对结果:</b>12 列 × 7 行全部命中原文,HD-VGGT <b>12 列全部最优</b>。单位均为 cm。<b>注意 NRGBD 上 FLARE 的 Acc. Mean(5.3)优于 VGGT(5.1)之外的多个方法</b>,而 π³ 在 NRGBD 四列上极强(2.6 / 1.5 / 2.8 / 1.4),HD-VGGT 在此基础上仅提升 0.2 / 0.2 / 0.2 / 0.2——<b>NRGBD 上的领先幅度很小</b>。</div>
+
+<h3>11.4 单目深度估计(Table 4)</h3>
+<table>
+<thead><tr><th rowspan="2">方法</th><th colspan="2">ScanNet</th><th colspan="2">NYUv2</th></tr><tr><th>AbsRel ↓</th><th>δ₁ ↑</th><th>AbsRel ↓</th><th>δ₁ ↑</th></tr></thead>
+<tbody>
+<tr><td>DUSt3R</td><td>0.081</td><td>0.909</td><td>0.143</td><td>0.814</td></tr>
+<tr><td>MASt3R</td><td>0.110</td><td>0.865</td><td>0.115</td><td>0.848</td></tr>
+<tr><td>VGGT</td><td>0.056</td><td>0.951</td><td>0.062</td><td>0.969</td></tr>
+<tr><td>π³</td><td>0.054</td><td>0.956</td><td>0.038</td><td>0.986</td></tr>
+<tr><td>WorldMirror</td><td>0.052</td><td>0.957</td><td>0.063</td><td>0.968</td></tr>
+<tr class="best"><td>HD-VGGT (Ours)</td><td>0.049</td><td>0.961</td><td>0.035</td><td>0.988</td></tr>
+</tbody>
+</table>
+<div class="note"><b>逐格核对结果:</b>4 列 × 6 行全部命中。<b>NYUv2 上 WorldMirror(0.063)劣于 VGGT(0.062)</b>,即 WorldMirror 并非在所有设置下都强于 VGGT——原文 §4.2.3 却写「Compared to the base VGGT and recent SOTA methods like π³ and WorldMirror, HD-VGGT shows a significant improvement」,「significant」用词偏重:相对 VGGT 的 AbsRel 改善为 (0.056−0.049)/0.056 = <b>12.5%</b>(ScanNet)、(0.062−0.035)/0.062 = <b>43.5%</b>(NYUv2);相对最强基线 π³ 则只有 (0.054−0.049)/0.054 = <b>9.3%</b> 与 (0.038−0.035)/0.038 = <b>7.9%</b>。</div>
+
+<h3>11.5 ScanNet 不同位姿条件下的深度(Table 5)</h3>
+<table>
+<thead><tr><th>方法</th><th>Depth AbsRel ↓(w/ GT Pose)</th><th>Depth AbsRel ↓(w/o GT Pose)</th></tr></thead>
+<tbody>
+<tr><td>DUSt3R</td><td>0.145</td><td>0.182</td></tr>
+<tr><td>MASt3R</td><td>0.131</td><td>0.165</td></tr>
+<tr><td>VGGT</td><td>0.119</td><td>0.140</td></tr>
+<tr class="best"><td>HD-VGGT (Ours)</td><td>0.102</td><td>0.121</td></tr>
+</tbody>
+</table>
+<div class="callout warn"><b>⚠️ 表 4 与表 5 数值口径不一致,需注意:</b>表 4 中 VGGT 的 ScanNet AbsRel 是 <b>0.056</b>,而表 5 中 VGGT「w/ GT Pose」是 <b>0.119</b>——<b>同为 ScanNet、同为 AbsRel,数值差 2 倍以上</b>。原文<b>没有解释两张表的评测设置差异</b>(推测表 5 是更难的设置,例如不同分辨率或不同帧数,但无依据)。<span class="uncertain">⚠️【待核实】</span>这意味着<b>不能把表 4 与表 5 的数字混用或跨表比较</b>。表 5 的 baseline 也<b>只有 DUSt3R / MASt3R / VGGT 三家,同样不含 π³ 与 WorldMirror</b>。</div>
+
+<h3>11.6 论文声称的相对改进 vs 表格复核</h3>
+<table>
+<thead><tr><th>论文表述(原文位置)</th><th>表格复核值</th><th>结论</th></tr></thead>
+<tbody>
+<tr><td>「reduces ATE to 0.071 on Sintel and 0.009 on TUM-dynamics, <b>outperforming previous feed-forward frameworks</b>」(§4.2.1)</td><td>Sintel:次优 π³ 0.074 → 改善 (0.074−0.071)/0.074 = <b>4.1%</b>;TUM:次优 WorldMirror 0.010 → 改善 <b>10%</b></td><td>✅ 属实,但 Sintel 上仅 4.1%,「outperforming」措辞可接受</td></tr>
+<tr><td>「significantly improves the high-precision Pose AUC@10 to 86.5%」(§4.2.1)</td><td>vs VGGT 83.3 → 改善 <b>+3.2 个百分点</b>(相对 3.8%)</td><td>✅ 属实</td></tr>
+<tr><td>「sets a new state-of-the-art by <b>significantly</b> outperforming all baseline models across all metrics」(§4.2.2)</td><td>NRGBD 四列相对 π³ 仅改善 0.2 cm;7-Scenes Acc. Mean 相对 WorldMirror 改善 (4.3−3.9)/4.3 = 9.3%</td><td>⚠️ 属实但幅度不均:NRGBD 上「significantly」偏重</td></tr>
+<tr><td>「achieves the best performance across all metrics」(§4.2.3)</td><td>表 4 四列全部最优 ✅</td><td>✅ 属实</td></tr>
+<tr><td>「achieving <b>state-of-the-art reconstruction quality</b>」(摘要)</td><td>三个任务共 5 张表、29 个数值列全部最优 ✅</td><td>✅ 属实,<b>但覆盖面有保留</b>(表 2 / 表 5 缺 π³ 与 WorldMirror)</td></tr>
+</tbody>
+</table>
+<div class="callout tip"><b>本节的核对结论:</b>与本库此前遇到的「论文结论句百分比算错」的情况<b>不同</b>——HD-VGGT 的表格数字与结论句<b>没有发现数值错误</b>。问题在于<b>证据覆盖面</b>:① 表 2(CO3Dv2)与表 5(w/o GT Pose)不含最强基线 π³ / WorldMirror;② 表 4 与表 5 的 ScanNet AbsRel 口径不一致且未解释;③ 全文<b>没有任何效率(耗时/显存)数据</b>支撑「高效」这一核心宣称。</div>
+
+<h3>11.7 定性结果</h3>
+<div class="figure">
+<img src="images/2603.27222/x2.png" alt="单目深度估计定性对比" loading="lazy">
+<div class="caption"><b>图2</b> 单目深度估计定性对比(原文 Figure 2)。列依次为 (a) RGB、(b) DA3、(c) π³、(d) VGGT、(e) Ours、(f) GT;虚线框标出细节区域。原文声称 HD-VGGT 在物体边界处更锐利、无过平滑与「bleeding」伪影,能保留灯杆、椅腿等细粒度物体,墙面与地面更平面一致。<b>注意 (f) GT 一列是真实深度图,Ours 与 GT 的相似度明显高于其它列</b>,但这属于定性观察,原文<b>未提供对应的量化边界指标</b>(如边界 F-score)。</div>
+</div>
+<div class="figure">
+<img src="images/2603.27222/x3.png" alt="点图重建定性对比" loading="lazy">
+<div class="caption"><b>图3</b> 点图重建定性对比(原文 Figure 3)。列依次为 (a) RGB、(b) π³、(c) VGGT、(d) DA3、(e) Ours、(f) GT。四行分别为 M&M 罐、小鸭玩偶、戴耳机的狗、建筑模型。<b>DA3 一列(第 4 列)在后三行有明显放射状飞点 / 条纹伪影</b>,VGGT 一列整体偏暗且细节少;HD-VGGT 结果在形状完整性与密度上最接近 GT。</div>
+</div>
+<div class="note"><b>图 2 与图 3 的列顺序不同,容易误读:</b>图 2 是 DA3 / π³ / VGGT / Ours / GT,图 3 是 <b>π³ / VGGT / DA3</b> / Ours / GT——<b>DA3 与 π³ 的位置在两张图中互换</b>。读图时须按 caption 逐列确认,不要按位置推断方法。</div>
+</section>
+<section class="section" id="s12">
+<h2><span class="num">12</span>消融实验</h2>
+<div class="callout red"><b>本篇没有消融实验章节。</b>核实过程:① arXiv HTML v2 的章节目录为 Abstract / 1 Introduction / 2 Related Work / 3 Method / 4 Experiments(4.1 Setup、4.2 Main Results、4.3 Qualitative Analysis)/ 5 Conclusion / References,<b>不存在「Ablation」一节</b>;② 全文 grep <code>ablation</code> / <code>Ablation</code> 仅命中 1 处,即 §4.1 Baselines 段的一句话;③ 表格清单为 Table 1–5,<b>没有任何消融表</b>。</div>
+
+<h3>12.1 唯一存在的消融声明</h3>
+<p>§4.1 Baselines 段末尾原文:</p>
+<blockquote style="border-left:3px solid var(--accent2);padding:10px 16px;margin:14px 0;background:var(--code-bg);color:var(--text-dim);font-size:14px">「To isolate the impact of our proposed components, we include an ablation model <b>HD-VGGT (w/o FM)</b> which disables the Feature Modulation mechanism.」</blockquote>
+<p>即:作者<b>定义了一个消融模型 HD-VGGT (w/o FM)</b>,但<b>从未在任何表格中给出它的数值</b>。全文 5 张表均无 w/o FM 行。</p>
+
+<h3>12.2 这意味着什么</h3>
+<table>
+<thead><tr><th>组件</th><th>论文是否有消融数值</th><th>可替代的间接证据</th></tr></thead>
+<tbody>
+<tr><td>特征调制(FM)</td><td><b>❌ 无任何数值</b>(仅声明了 w/o FM 变体存在)</td><td>VGGT4D 在 DyCheck 上做过同类消融:<b>Full Mask ATE 0.0302 / VGGT 0.0131 / 浅层掩码 0.0106</b>——说明「浅层掩码优于全深度掩码」有据,但<b>这是 VGGT4D 的数据,不是 HD-VGGT 的</b></td></tr>
+<tr><td>学习式上采样 vs 朴素插值</td><td><b>❌ 无</b></td><td>无。论文只给了式(2) 的理论论证(插值是低通滤波),<b>没有实验对比「换成双线性插值会掉多少」</b></td></tr>
+<tr><td>高分辨率 refiner(6 层)</td><td><b>❌ 无</b></td><td>无。6 层是「e.g.」举例,不是消融结论</td></tr>
+<tr><td>高分辨率输入本身(分辨率扫描)</td><td><b>❌ 无</b></td><td>无。<b>全篇没有任何分辨率消融</b>——这是一篇讲高分辨率的论文最该有的实验</td></tr>
+<tr><td>双分支 vs 直接全分辨率</td><td><b>❌ 无</b></td><td>无。「避免 16× 成本」是复杂度推导,<b>没有实测对比</b></td></tr>
+</tbody>
+</table>
+
+<div class="callout warn"><b>⚠️ 这是本篇最严重的实验缺陷:</b>一篇以「高分辨率 + 双分支 + 特征调制」为三大卖点的论文,<b>三个卖点全都没有消融数据</b>。具体地:
+<ul style="margin-bottom:0">
+<li>无法判断<b>高分辨率本身</b>贡献了多少——表 1–5 全部是「HD-VGGT 整体 vs 基线」,没有「同架构但用 518 分辨率」的对照。考虑到 HD-VGGT 相对 VGGT 的提升幅度在多数列上不大(RealEstate10K AUC@30 +0.73、ScanNet AbsRel 相对 π³ 改善 9.3%),<b>无法排除「提升主要来自更大算力/更长训练而非架构」</b>。</li>
+<li>无法判断<b>特征调制</b>是否真的有用——w/o FM 变体存在但无数值,而 §11.5 表 5 显示 HD-VGGT 在动态数据集 Sintel/TUM 上有提升,原文把该提升归因于「enhanced by feature modulation」,但<b>没有 w/o FM 在 Sintel/TUM 上的数字来支撑这个归因</b>。</li>
+<li>无法判断<b>上采样模块</b>相比朴素插值的增益——而这正是双分支设计的核心机制。</li>
+</ul>
+</div>
+<div class="note"><b>对照参考:</b>VGGT4D 对同一套调制机制给出了完整的消融(表 6:Full Mask / VGGT / Ours 的 ATE·RTE·RRE 三指标),并单独验证了 Gram 挖掘(w/o refine)与梯度精修各自的贡献。HD-VGGT 若要补齐,最直接的做法就是把 w/o FM 行填进表 1–5。</div>
+</section>
+
+<section class="section" id="s13">
+<h2><span class="num">13</span>🔄 同类方法对比分析</h2>
+
+<h3>13.1 横向对比表(固定维度)</h3>
+<p>本表包含论文 baseline 之外的多个方法。HD-VGGT 的多数单元格因无源码/无资源数字而只能写 `—` 或标注。</p>
+<table>
+<thead><tr>
+<th>方法</th><th>年份</th><th>输入假设</th><th>场景表示</th><th>监督信号</th><th>训练数据</th><th>训练时长</th><th>推理耗时</th><th>显存</th><th>关键指标</th><th>开源</th>
+</tr></thead>
+<tbody>
+<tr class="best">
+<td><b>HD-VGGT</b></td><td>2026-03</td><td>N 张高分辨率图(<b>具体分辨率未给</b>);无需 GT 位姿</td><td>点图 + 相机参数</td><td>VGGT 式多任务损失(<b>公式未给</b>);特征调制 training-free</td><td><b>未给</b></td><td>16×Ascend 910C / <b>2 周</b></td><td><b>未给</b></td><td><b>未给</b></td><td>RE10K AUC@30 87.01;CO3Dv2 AUC@10 86.5;7-Scenes Acc 3.9cm;ScanNet AbsRel 0.049</td><td><b>❌ 无</b></td>
+</tr>
+<tr>
+<td><a href="3D-20250314-VGGT.html">VGGT</a></td><td>2025-03</td><td>N 张图(1 到数百张,受显存限制)</td><td>点图 + 深度 + 相机 + 3D 点追踪</td><td>多任务加权(相机/点图/深度/追踪)</td><td>多个 3D 数据集</td><td>—</td><td>不到 1 秒</td><td>—</td><td>RE10K AUC@30 77.62;CO3Dv2 AUC@10 83.3;7-Scenes Acc 4.6cm;ScanNet AbsRel 0.056</td><td>✅ <a href="https://github.com/facebookresearch/vggt" target="_blank">facebookresearch/vggt</a></td>
+</tr>
+<tr>
+<td><a href="3D-20260514-VGGT-Omega.html">VGGT-Ω</a></td><td>2026-05</td><td>N 张图 / 视频帧;含动态场景</td><td>点图 + 相机参数(dense head)</td><td>15× 监督数据 + 18M 无标注视频自监督</td><td>15× 监督 + 18M 视频</td><td>—</td><td>比 MegaSaM 快约 50×;Register Attention 再提速 20–25%</td><td>1B/10B 模型;A100 80GB 可过 1000+ 帧;训练显存压至原版 ~30%</td><td>Sintel AUC@3° 40.0(vs MegaSaM 22.5);7Scenes/NRGBD/ETH3D/DyCheck 领先</td><td>—</td>
+</tr>
+<tr>
+<td><a href="3D-20250717-Pi3.html">π³</a></td><td>2025-07</td><td>N 张图,无参考视角偏置(置换等变)</td><td>点图 + 相机参数</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>RE10K AUC@30 85.90;NRGBD Acc 2.6cm;ScanNet AbsRel 0.054 / NYUv2 0.038</td><td>✅</td>
+</tr>
+<tr>
+<td><a href="3D-20251113-Depth-Anything-3.html">DA3</a></td><td>2025-11</td><td>任意视角 RGB + 可选已知位姿</td><td>depth-ray 单目标表示</td><td>GT depth → 120k 步切 teacher 标签;pose conditioning 0.2 概率</td><td>—</td><td>128×H100 / 200k 步;全量 Giant 约 10 天</td><td>—</td><td>—</td><td>位姿超 VGGT 35.7%、几何超 23.6%、单目深度超 DA2</td><td>✅</td>
+</tr>
+<tr>
+<td><a href="3D-20261119-Depth-Pro-2.html">Depth Pro 2</a></td><td>2026-11</td><td>单目 / 可变帧数视频;原生分辨率</td><td>焦距归一化逆深度 → 米制深度</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td><b>原生高分辨率</b>:Depth Pro 2-H+ 推理分辨率 2000×1500;散景合成 PSNR 23.95 / LPIPS 0.291 / Boundary LPIPS 0.476</td><td>—</td>
+</tr>
+<tr>
+<td>WorldMirror</td><td>2025</td><td>N 张图</td><td>点图 + 相机参数</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>RE10K AUC@30 86.28;DTU Acc 101.7cm;ScanNet AbsRel 0.052</td><td>—</td>
+</tr>
+<tr>
+<td><a href="3D-20261207-LoopMap.html">LoopMap</a></td><td>2026-12</td><td>N 张图;测试时循环迭代</td><td>点图 + 位姿(把预训练前馈模型当隐式 SfM 优化器)</td><td>—</td><td>—</td><td>—</td><td>测试时多轮前向</td><td>—</td><td>23 数据集平均击败 COLMAP/GLOMAP 与全部前馈 baseline</td><td>—</td>
+</tr>
+<tr>
+<td><a href="3D-20260603-ZipSplat.html">ZipSplat</a></td><td>2026-06</td><td>N 张图</td><td>3D 高斯(观测锚定场景 token + 可调预算)</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>更少高斯、更好泼溅质量</td><td>—</td>
+</tr>
+<tr>
+<td><b>VGGT4D</b>(调制机制来源)</td><td>2025-11</td><td>视频帧序列(500+ 帧单次推理)</td><td>4D 点云 + 位姿</td><td><b>无监督(training-free)</b></td><td>不训练</td><td>不适用</td><td>—</td><td>—</td><td>DyCheck ATE 0.0106(vs VGGT 0.0131 / Full Mask 0.0302);DAVIS 分割领先</td><td>✅ <a href="https://github.com/3DAgentWorld/VGGT4D" target="_blank">3DAgentWorld/VGGT4D</a></td>
+</tr>
+<tr>
+<td><b>AnyUp</b>(上采样来源)</td><td>2025-10</td><td>任意编码器的低分辨率特征 + 高分辨率 RGB 引导图</td><td>上采样后的高分辨率特征图</td><td>余弦-MSE + 自一致性 + 输入一致性</td><td>ImageNet</td><td>单张 H100 <b>约 5 小时</b> / 100k 步</td><td>比 JAFAR/LoftUp 省 &gt;50% 运行时与显存</td><td>—</td><td>ICLR 2026 Oral;编码器无关泛化(SigLIP/DINOv3/ResNet)</td><td>✅ <a href="https://github.com/wimmerth/anyup" target="_blank">wimmerth/anyup</a></td>
+</tr>
+</tbody>
+</table>
+<div class="note"><b>表格说明:</b>① HD-VGGT 的「训练数据 / 推理耗时 / 显存」三列<b>全为未给</b>,这在 deep 级对比表里是罕见的空白;② WorldMirror 未在库内建单篇笔记,数据取自 HD-VGGT 论文表 1/3/4;③ VGGT-Ω / DA3 / Depth Pro 2 / LoopMap 的数据取自各自库内笔记,已标注。</div>
+
+<h3>13.2 对比结论:它为什么强 / 弱</h3>
+<div class="grid-2">
+<div class="card">
+<h4>强在哪里(机制原因)</h4>
+<ul>
+<li><b>架构上避开了真正的成本瓶颈:</b>全局自注意力只发生在低分辨率分支(式 1),高分辨率阶段用 6 层浅 refiner + 局部注意力。这是正确的方向——库内 <a href="3D-20260514-VGGT-Omega.html">VGGT-Ω</a> 走的是另一条路(Register Attention + 单一 dense head 把训练显存压到原版 ~30%),但 VGGT-Ω <b>并未把分辨率作为主要杠杆</b>。</li>
+<li><b>上采样模块选得对:</b>直接复用 AnyUp(ICLR 2026 Oral),该方法已验证编码器无关、窗口注意力省 &gt;50% 开销,且训练成本极低(单卡 5 小时)。用现成 SOTA 组件而不是自研,是务实选择。</li>
+<li><b>调制机制零成本接入:</b>training-free 意味着不需要额外训练数据、不增加参数量,理论上可直接套到任何 VGGT 类模型。</li>
+<li><b>三任务全覆盖:</b>位姿 / 点图 / 深度同时领先,说明双分支没有牺牲某一类能力。</li>
+</ul>
+</div>
+<div class="card">
+<h4>弱在哪里(机制原因)</h4>
+<ul>
+<li><b>「高分辨率」的核心主张缺证据:</b>没有分辨率消融、没有输入分辨率数字、没有耗时/显存数据。相对 <a href="3D-20261119-Depth-Pro-2.html">Depth Pro 2</a>(明确给出 2000×1500 推理分辨率 + 边界 LPIPS 量化指标)差距明显——后者把「原生分辨率」做成了可核实的指标。</li>
+<li><b>三项创新全无消融:</b>见 §12。w/o FM 变体声明了却不给数值,削弱了「特征调制有效」的可信度。</li>
+<li><b>创新性归因存疑:</b>特征调制与 VGGT4D 逐式相同(§7.7),上采样来自 AnyUp;<b>本文自有的新东西实际只有「双分支分层架构」这一项</b>,而它也没有独立消融。</li>
+<li><b>相对提升幅度不大:</b>多数指标相对 π³ / WorldMirror 的改善在 1%–10% 区间,而训练算力是 16 卡昇腾 2 周。</li>
+<li><b>对比覆盖有选择性:</b>表 2(CO3Dv2)与表 5 都不含 π³ / WorldMirror 这两个最强基线。</li>
+</ul>
+</div>
+</div>
+
+<h3>13.3 与库内兄弟笔记的具体差异</h3>
+<ul>
+<li><b>vs <a href="3D-20250314-VGGT.html">VGGT</a>:</b>HD-VGGT 把 VGGT 原封不动当低分辨率分支,差异完全在高分辨率侧(上采样 + refiner + 调制)。VGGT 的瓶颈是「全注意力受显存限制,无法处理更多图」,HD-VGGT 解决的是「无法处理更高分辨率」——<b>两个瓶颈方向不同</b>(一个加视角数,一个加分辨率)。</li>
+<li><b>vs <a href="3D-20260514-VGGT-Omega.html">VGGT-Ω</a>:</b>VGGT-Ω 是 CVPR 2026 Oral / Best Paper Finalist,用 Scaling Law + 1B/10B 参数 + 动态场景训练把前馈重建推到 SOTA;HD-VGGT 是 arXiv preprint(无会议标注),靠架构分层而非规模。<b>关键区别:VGGT-Ω 用 15× 监督数据 + 18M 无标注视频自监督;HD-VGGT 完全没说用了什么数据</b>。若 VGGT-Ω 也在高分辨率上做扩展,HD-VGGT 的优势会被大幅压缩。</li>
+<li><b>vs <a href="3D-20261119-Depth-Pro-2.html">Depth Pro 2</a>:</b>两者都瞄准高分辨率,但路线相反——Depth Pro 2 用<b>原生分辨率多帧注意力</b>(编码器跨帧共享信息、逐帧 DPT 解码),不做降采样分支;HD-VGGT 用<b>低分辨率定骨架 + 高分辨率补细节</b>。Depth Pro 2 是单目米制深度(焦距归一化逆深度),HD-VGGT 是多视角点图 + 位姿。<b>Depth Pro 2 给了明确的分辨率数字与边界指标,HD-VGGT 两者皆无。</b></li>
+<li><b>vs <a href="3D-20251113-Depth-Anything-3.html">DA3</a>:</b>DA3 用单一 plain transformer + depth-ray 单目标,base resolution 504×504(8 种分辨率随机采样),是「一个目标统一所有任务」的思路;HD-VGGT 是「分层解耦」的思路。<b>注意图 3 中 DA3 的点图重建出现明显放射状飞点伪影</b>,而 HD-VGGT 没有——这是该论文给出的唯一一处 DA3 明显落后的定性证据。</li>
+<li><b>vs <a href="3D-20261207-LoopMap.html">LoopMap</a>:</b>LoopMap 走「测试时计算」路线(把预训练前馈模型循环成隐式 SfM 优化器),与 HD-VGGT 的「架构分层」正交。<b>两者可叠加</b>:LoopMap 的循环迭代若作用在 HD-VGGT 的低分辨率分支上,理论上可同时获得测试时优化与高分辨率细节——论文未讨论这类组合。</li>
+<li><b>vs <a href="3D-20260603-ZipSplat.html">ZipSplat</a>:</b>ZipSplat 是前馈 3DGS(输出高斯而非点图),与 HD-VGGT 的几何输出不同。<b>落地时 HD-VGGT 的点图可作为 ZipSplat 类方法的初始化几何</b>,两条线互补。</li>
+</ul>
+
+<h3>13.4 演进定位表</h3>
+<table>
+<thead><tr><th>范式</th><th>代表方法</th><th>核心先验</th><th>局限</th></tr></thead>
+<tbody>
+<tr><td>两视角点图回归</td><td>DUSt3R → MASt3R</td><td>成对图像可直接回归稠密点图</td><td>只能两图;需全局对齐后处理</td></tr>
+<tr><td>全局注意力前馈重建</td><td><a href="3D-20250314-VGGT.html">VGGT</a> → <a href="3D-20250717-Pi3.html">π³</a> → WorldMirror</td><td>多视角全局自注意力可替代 SfM 优化</td><td>二次方 token 成本;分辨率与视角数受限</td></tr>
+<tr><td>规模与动态扩展</td><td><a href="3D-20260514-VGGT-Omega.html">VGGT-Ω</a></td><td>前馈重建遵循 Scaling Law;稠密头 + Register Attention 降显存</td><td>数据与算力门槛高;分辨率仍非主要杠杆</td></tr>
+<tr><td>单目标统一表示</td><td><a href="3D-20251113-Depth-Anything-3.html">DA3</a></td><td>depth-ray 单目标可统一位姿与几何</td><td>base resolution 504;点图重建有飞点伪影</td></tr>
+<tr><td>原生高分辨率</td><td><a href="3D-20261119-Depth-Pro-2.html">Depth Pro 2</a></td><td>原生分辨率多帧注意力可同时保锐利与时序一致</td><td>单目为主;米制深度依赖焦距</td></tr>
+<tr><td>训练无关的注意力挖掘</td><td><a href="https://arxiv.org/abs/2511.19971" target="_blank">VGGT4D</a></td><td>Gram 相似度统计 + 投影梯度可挖出动态/不稳定区域;浅层 Key 抑制避免 OOD</td><td>依赖预训练模型已有线索;层组需手调</td></tr>
+<tr><td><b>分层双分支 + 引导上采样</b></td><td><b>HD-VGGT(本文)</b></td><td>全局粗几何可从低分辨率解出;高分辨率图像可引导上采样恢复高频</td><td>分辨率/效率无实测;无消融;核心机制均为借用</td></tr>
+<tr><td>测试时计算</td><td><a href="3D-20261207-LoopMap.html">LoopMap</a></td><td>预训练前馈模型循环迭代可充当隐式 SfM 优化器</td><td>测试时多轮前向,推理成本高</td></tr>
+<tr><td>前馈 3DGS</td><td><a href="3D-20260603-ZipSplat.html">ZipSplat</a>、AnySplat</td><td>直接预测高斯参数用于渲染</td><td>几何精度通常弱于点图路线</td></tr>
+</tbody>
+</table>
+<div class="callout key"><b>演进定位判断:</b>HD-VGGT 处在「全局注意力前馈重建」与「原生高分辨率」两条线的交汇处,试图用<b>分层</b>这一手段同时保住全局一致性与局部细节。但它<b>不是</b>把分辨率当第一杠杆的范式开创者——<a href="3D-20261119-Depth-Pro-2.html">Depth Pro 2</a> 在单目深度上已经用原生分辨率路线给出了可核实的指标。更准确的定位是:<b>把 VGGT 系列已有的两个成熟组件(VGGT4D 的调制、AnyUp 的上采样)整合进一个分层框架,并给出「静态奇点 ≅ 动态事件」的迁移假设</b>。</div>
+</section>
+
+<section class="section" id="s14">
+<h2><span class="num">14</span>🎯 应用场景与落地适配性</h2>
+
+<h3>14.1 结论先行</h3>
+<div class="callout red"><b>适配性判断:<b>目前不适合直接落地</b>。</b>三条硬理由:① <b>无代码、无权重</b>(GitHub 搜索 0 结果,论文全文无仓库链接);② <b>关键配置全缺失</b>(输入分辨率、通道数、层索引、阈值、训练数据均未给,见 §10.2);③ <b>无效率数据</b>(推理耗时、显存全无,而双分支 + 可能的两次前向对显存极其敏感)。<b>唯一值得现在就动手的是它的两个依赖组件</b>(见 14.3)。</div>
+
+<h3>14.2 硬件门槛评估</h3>
+<table>
+<thead><tr><th>维度</th><th>HD-VGGT 的要求</th><th>本项目条件</th><th>匹配度</th></tr></thead>
+<tbody>
+<tr><td>训练</td><td>16 × Ascend 910C / 2 周(昇腾,非 CUDA)</td><td>单卡 RTX 3090(24GB)</td><td><b>❌ 完全不可行</b></td></tr>
+<tr><td>推理显存</td><td><b>未给</b>;但双分支意味着高分辨率特征 $F^{hr}\in\mathbb{R}^{H\times W\times c}$ × N 视角需同时驻留</td><td>24GB</td><td><span class="uncertain">⚠️【待核实】</span>无法判断,<b>风险高</b></td></tr>
+<tr><td>推理耗时</td><td><b>未给</b>;特征调制可能需两次前向(§9.2)</td><td>—</td><td><span class="uncertain">⚠️【待核实】</span></td></tr>
+<tr><td>是否依赖 GT depth / 位姿</td><td>训练依赖未说明;评测用到 GT 位姿对照</td><td>—</td><td><span class="uncertain">⚠️【待核实】</span></td></tr>
+<tr><td>依赖的第三方实现</td><td>VGGT4D(<b>已开源</b>)、AnyUp(<b>已开源</b>)</td><td>可获取</td><td>✅</td></tr>
+</tbody>
+</table>
+
+<h3>14.3 可以立刻动手的部分</h3>
+<div class="grid-2">
+<div class="card">
+<h4>① VGGT4D 的特征调制(高价值)</h4>
+<p><b>training-free、已开源、有完整消融数据</b>。可直接套到本项目已有的 VGGT 推理链路上,用于抑制重复纹理 / 弱纹理 / 镜面区域的噪声 token。这对<b>人脸重建</b>尤其相关——皮肤高光、发丝重复纹理正是论文所说的「几何奇点」。</p>
+<p><b>关键可借鉴参数(VGGT4D 原文明确给出):</b>浅层 = layer 1;中层 = layers 4–8;深层 = layers 18–22;掩码施加层 = <b>layers 1–5</b>。HD-VGGT 把这些全留空了,所以应直接用 VGGT4D 的值。</p>
+</div>
+<div class="card">
+<h4>② AnyUp 的引导式上采样(中高价值)</h4>
+<p><b>已开源、ICLR 2026 Oral、单卡 5 小时训练、编码器无关</b>。可用于把 DINOv2 / VGGT 的低分辨率特征抬到高分辨率,服务需要像素级精度的下游(如 3DMM 密集 landmarks 对齐、头部分割边界)。</p>
+<p><b>注意:</b>AnyUp 是<b>特征</b>上采样器,输出仍是特征图;若要直接拿高分辨率几何,需自行接解码头。HD-VGGT 的做法是接一个 6 层 refiner,但那部分无代码。</p>
+</div>
+</div>
+
+<h3>14.4 与本项目主线的结合点(vggt_human)</h3>
+<table>
+<thead><tr><th>本项目环节</th><th>HD-VGGT / 其组件能否帮上</th><th>优先级</th></tr></thead>
+<tbody>
+<tr><td>COLMAP → 3DGS 的初始几何</td><td>HD-VGGT 整体不可用(无代码);<b>AnyUp 上采样可提高 VGGT 输出的点图密度</b>——但需自行验证高分辨率几何是否真的更准</td><td>[中优先级]</td></tr>
+<tr><td>3DMM 对齐(MHR:532 维身份 + 235 维表情 + 657 点 landmarks)</td><td><b>VGGT4D 的调制机制值得试</b>:弱纹理皮肤与镜面高光会污染 VGGT 特征,调制后可能提升头模对齐稳定性。但需先确认它不误伤真实面部微动</td><td>[中优先级]</td></tr>
+<tr><td>固定表情系数消除面部微动</td><td>HD-VGGT 明确把「静态奇点」与「动态事件」视为统计同构——<b>这恰好是本项目想避免的混淆</b>:若调制机制把真实面部微动当成奇点抑制掉,反而有利于固定表情的目标;但也说明<b>该机制无法区分「想消除的微动」与「想保留的真实运动」</b></td><td>[高优先级·需先实验]</td></tr>
+<tr><td>SAM3 person mask 的 ID 映射与 track 去重</td><td>无直接关系</td><td>—</td></tr>
+<tr><td>3DGS 人脸 finetune</td><td>无直接关系(HD-VGGT 输出点图,不输出高斯)</td><td>—</td></tr>
+<tr><td>单卡 3090 的显存预算</td><td><b>双分支设计对显存不友好</b>:高分辨率特征 × N 视角需驻留;加可能的两次前向。<b>不建议在 3090 上尝试完整复现</b></td><td>[不推荐]</td></tr>
+</tbody>
+</table>
+<div class="callout warn"><b>⚠️ 落地前必须自测的三件事:</b>① 确认 VGGT4D 的调制在<b>人脸数据</b>上不会误伤真实表情变化(论文未做人脸评估);② 确认高分辨率几何相对 518 基线<b>确有增益</b>(HD-VGGT 自己没做这个消融);③ 实测 AnyUp 在 3090 上的显存开销(AnyUp 的 &gt;50% 节省是相对 JAFAR/LoftUp 的,不是绝对数字)。</div>
+</section>
+
+<section class="section" id="s15">
+<h2><span class="num">15</span>可改进方向分析</h2>
+<p>按「方法层面 / 数据与评估 / 工程实用性」三维度组织。每点含问题描述 + 佐证 + 改进建议。</p>
+
+<h3>15.1 方法层面</h3>
+<div class="card" style="margin-bottom:14px">
+<h4>[高优先级] 1. 「高分辨率」主张缺少核心数字:输入分辨率全文未给</h4>
+<p><b>问题:</b>一篇以 High-Resolution 命名的论文,<b>从未给出高分辨率分支的输入分辨率</b>。§3.2.1 只给了低分辨率侧的「e.g., 518×518」,高分辨率侧只有符号 $H\times W$。§10.2 列出的 12 项缺失配置里,这一项最致命——它是全篇立论基础。</p>
+<p><b>佐证:</b>arXiv HTML v2 全文检索 $H\times W$ 相关表述,仅有式(2) 的符号定义与式(3) 的 $\phi_{guidance}(I^{HR})$,无任何具体数值;Table 1–5 也无分辨率列。对比 <a href="3D-20261119-Depth-Pro-2.html">Depth Pro 2</a> 明确写出「推理分辨率 2000×1500 / 1536×1536 / 504×378」并给出边界 LPIPS 指标。</p>
+<p><b>改进建议:</b>① 补一张分辨率扫描消融(如 518 / 784 / 1036 / 1536),同时报点图精度与耗时显存,让「高分辨率值得」可核实;② 明确高分辨率分支的输入规格;③ 报告显存峰值,说明在什么卡上能跑多少视角。</p>
+</div>
+
+<div class="card" style="margin-bottom:14px">
+<h4>[高优先级] 2. 上采样模块的正文描述与图示结构不一致</h4>
+<p><b>问题:</b>§3.2.2 把上采样描述成「三个卷积网」($\phi_{guidance}$ / $\phi_{feat}$ / $\phi_{fuse}$),但 Figure 1 中该模块标为 <code>Learned Feature Lifting</code>,内部含 <code>Residual Block</code> + <code>Feature Agnostic Layer</code> + <code>Window Attention</code> + 多个 <code>Transformer Layer</code>——<b>这是 AnyUp 的完整架构,不是三个卷积网</b>。正文粒度明显粗于图示。</p>
+<p><b>佐证:</b>Figure 1 图内文字;AnyUp 原文 §4.1「Feature-Agnostic Upsampling By Design」与 §4.2「Local Window Attention」,以及 AnyUp 结论段自述三大创新为「a feature-agnostic layer, windowed attention, and a training strategy」。</p>
+<p><b>改进建议:</b>① 正文补齐上采样模块的真实结构与层数;② 明确哪些 AnyUp 组件被保留、哪些被改动(尤其是否保留了 AnyUp 的三个专属损失——见 §8);③ 说明是否直接加载 AnyUp 预训练权重(若加载,则该模块训练成本几乎为零,应明确指出)。</p>
+</div>
+
+<div class="card" style="margin-bottom:14px">
+<h4>[高优先级] 3. 特征调制的所有关键超参留空,且与 VGGT4D 的关系未说明</h4>
+<p><b>问题:</b>$\mathcal{L}_{i,j}$ 层索引、$\mathcal{L}_{shallow}$ 层索引、时间窗 $\mathcal{W}(t)$ 大小、阈值 $\alpha$、光度权重 $\lambda$ <b>全部未给</b>。同时,式(7)–(15) 与 VGGT4D 的式(2)–(8) 及浅层 Key 抑制策略<b>逐项一致</b>(详见 §7.7 对照表),但论文只在 §3.3 用一句「Inspired by the analysis of dynamic scenes [vggt4d]」带过,<b>没有做逐式对照,也没有说明哪些是引用、哪些是改动</b>。</p>
+<p><b>佐证:</b>VGGT4D §6.2 明确写出「Middle layers (e.g., layers 4–8)」「Deep layers (e.g., layers 18–22)」;§3.4 写出「mask dynamic image tokens only in the shallow semantic and mid-level layers (specifically, <b>layers 1-5</b>)」;式(2)(6)(7)(8) 与 HD-VGGT 式(7)(11)(12)(13) 逐项相同。</p>
+<p><b>改进建议:</b>① 补齐层组索引与窗口大小;② 增加与 VGGT4D 的逐式对照表,明确标注「直接沿用 / 修改 / 新增」;③ 若层组是照搬 VGGT4D,应直接说明——这不丢人,但不说明会让人误以为是本文设计。</p>
+</div>
+
+<div class="card" style="margin-bottom:14px">
+<h4>[中优先级] 4. 「奇点 ≅ 动态事件」假设会误伤真实运动</h4>
+<p><b>问题:</b>H3 假设把「跨视角特征高方差」等同于「几何不可信」。但在真实动态场景里,<b>真实运动的物体同样跨视角高方差</b>——该机制无法区分「想抑制的奇点」与「想保留的真实运动」。论文在 Sintel / TUM-dynamics 上 ATE 更好(0.071 / 0.009),说明没崩,但<b>没有给出「静态奇点 vs 真实运动」的分离能力评估</b>。</p>
+<p><b>佐证:</b>§3.3 原文「we posit that these static geometric singularities are, from a statistical standpoint, isomorphic to dynamic events」;表 1 的 Sintel / TUM-dynamics 两组列;VGGT4D 原文 §4.3 自己也承认该方法「may struggle with highly non-rigid or fluid motion」。</p>
+<p><b>改进建议:</b>① 增加一个「奇点-运动分离」实验(例如在合成数据上分别注入高光与真实运动,看掩码分别落在哪里);② 报 w/o FM 在 Sintel/TUM 上的 ATE,把 §4.2.1 的归因「enhanced by feature modulation」落实为数字。</p>
+</div>
+
+<div class="card" style="margin-bottom:14px">
+<h4>[中优先级] 5. Figure 1 中的 Discard 操作正文完全未提</h4>
+<p><b>问题:</b>低分辨率分支的 token 序列上存在一个 <code>Discard</code> 操作(图1 中位于 Global Attention 之后、DPT/Pose Head 之前),但<b>正文一个字都没有</b>。不知丢的是哪些 token、依据什么、是否与 register token 机制类似。</p>
+<p><b>佐证:</b>Figure 1 中「Tokens」序列上方标有 <code>Discard</code> 与箭头;全文检索 <code>Discard</code> / <code>discard</code> 无对应方法描述。</p>
+<p><b>改进建议:</b>说明该操作的对象与准则;若与 <a href="3D-20260514-VGGT-Omega.html">VGGT-Ω</a> 的 Register Attention 相关,应明确指出。</p>
+</div>
+
+<div class="card" style="margin-bottom:14px">
+<h4>[中优先级] 6. 双分支的优化关系未说明</h4>
+<p><b>问题:</b>低分辨率分支是否冻结?两分支是否联合训练?高分辨率 refiner 的损失如何回传?原文只有一句「similar training strategy to VGGT」,<b>没有回答这些架构性问题</b>。而 §5.4 已分析梯度可从 $F^{hr}$ 经 <code>Interpolate</code> 回传至 $F^{coarse}$,说明联合训练在技术上可行——但是否这么做未知。</p>
+<p><b>佐证:</b>§4.1 Implementation Details 全文;式(4)(5) 的可导结构。</p>
+<p><b>改进建议:</b>明确三种方案中的哪一种:① 端到端联合训练;② 先训 VGGT 再冻结挂分支;③ 两阶段分训。三者的成本与效果差异很大。</p>
+</div>
+
+<h3>15.2 数据与评估</h3>
+<div class="card" style="margin-bottom:14px">
+<h4>[高优先级] 7. 三项创新全部没有消融数据</h4>
+<p><b>问题:</b>高分辨率输入、学习式上采样、特征调制——<b>三个卖点全无消融</b>(详见 §12)。w/o FM 变体在 §4.1 被声明,但 5 张表均无该行。结果是无法判断「提升来自架构还是来自更大算力 / 更长训练」——而 HD-VGGT 用了 16 卡昇腾 2 周,算力远超原版 VGGT。</p>
+<p><b>佐证:</b>§4.1 Baselines 段末尾的 w/o FM 声明;Table 1–5 全部行标签;arXiv HTML v2 章节目录无 Ablation 一节。</p>
+<p><b>改进建议:</b>① 把 w/o FM 行填进表 1–5;② 增加「同架构 + 518 分辨率」对照,隔离高分辨率的净贡献;③ 增加「朴素双线性插值替代 AnyUp」对照,隔离上采样模块的净贡献;④ 报 w/o FM 在 Sintel/TUM 上的 ATE。</p>
+</div>
+
+<div class="card" style="margin-bottom:14px">
+<h4>[高优先级] 8. 对比覆盖有选择性:表 2 与表 5 不含最强基线</h4>
+<p><b>问题:</b>表 2(CO3Dv2)与表 5(w/o GT Pose)只对比 DUSt3R / MASt3R / VGGT,<b>不含 π³ 与 WorldMirror</b>——而这两个在表 1/3/4 中是 HD-VGGT 的最强对手。表 2 用 2023–2024 年的两视角方法当主要 baseline,会显著放大相对优势。同时 §4.2.1 却写「consistently outperforms ... π³, WorldMirror, and MASt3R <b>across all scenarios</b>」,宣称范围大于证据范围。</p>
+<p><b>佐证:</b>表 2 的 4 行方法标签;表 5 的 4 行方法标签;§4.2.1 原文表述。</p>
+<p><b>改进建议:</b>把 π³ / WorldMirror 补进表 2 与表 5,尤其 CO3Dv2 是 object-centric 场景,与 π³ 的置换等变设计直接相关。</p>
+</div>
+
+<div class="card" style="margin-bottom:14px">
+<h4>[中优先级] 9. 表 4 与表 5 的 ScanNet AbsRel 口径不一致且未解释</h4>
+<p><b>问题:</b>表 4 中 VGGT 的 ScanNet AbsRel = 0.056,表 5 中 VGGT「w/ GT Pose」= 0.119,<b>同数据集同指标差 2 倍以上</b>,原文未解释设置差异。这让两张表的数字无法互相参照。</p>
+<p><b>佐证:</b>Table 4 与 Table 5 的 VGGT 行逐格核对。</p>
+<p><b>改进建议:</b>明确表 5 的评测设置(帧数、分辨率、是否单帧输入),并在表注中说明与表 4 的差异。</p>
+</div>
+
+<div class="card" style="margin-bottom:14px">
+<h4>[中优先级] 10. 训练数据与规模完全未披露</h4>
+<p><b>问题:</b>§4.1 Datasets 只列了<b>评测</b>数据集,<b>训练数据一字未提</b>。这在 2026 年的前馈重建论文里是反常的——<a href="3D-20260514-VGGT-Omega.html">VGGT-Ω</a> 明确写出「15× 监督数据 + 18M 无标注视频自监督」,<a href="3D-20251113-Depth-Anything-3.html">DA3</a> 也给出了完整训练配置。HD-VGGT 的数据规模未知,使得「架构收益 vs 数据收益」完全无法分离。</p>
+<p><b>佐证:</b>§4.1 Datasets 段仅列举 RealEstate10K / Sintel / TUM-dynamics / CO3Dv2 / 7-Scenes / NRGBD / DTU / MVS-SYNTH / ScanNet / NYUv2,全部是评测集。</p>
+<p><b>改进建议:</b>披露训练数据清单与规模,至少给出量级(场景数 / 图像数)。</p>
+</div>
+
+<div class="card" style="margin-bottom:14px">
+<h4>[低优先级] 11. 高分辨率数据集 MVS-SYNTH 被提及却未用</h4>
+<p><b>问题:</b>§4.1 Datasets 写「Point map reconstruction is evaluated on 7-Scenes, NRGBD, DTU, and <b>high-resolution MVS-SYNTH</b>」,但<b>表 3 只有 7-Scenes / NRGBD / DTU 三列,没有 MVS-SYNTH</b>。论文既没给 MVS-SYNTH 的结果,也没解释为什么不用——而这恰恰是唯一一个「高分辨率」数据集,对本文主张最关键。</p>
+<p><b>佐证:</b>§4.1 Datasets 段 vs Table 3 列头。</p>
+<p><b>改进建议:</b>补上 MVS-SYNTH 结果——这是验证「高分辨率有效」最直接的证据;若无法评测,应说明原因并从 Datasets 段移除。</p>
+</div>
+
+<h3>15.3 工程实用性</h3>
+<div class="card" style="margin-bottom:14px">
+<h4>[高优先级] 12. 「高效」宣称完全没有实测支撑</h4>
+<p><b>问题:</b>摘要与结论反复强调「without full-resolution transformer costs」「computational efficiency」,但<b>全文没有任何耗时、显存、吞吐量数据</b>。唯一的效率论证是 §3.1 的复杂度推导(避免 16× 爆炸)——那是理论成本,不是实测。更关键的是,<b>特征调制可能需要两次前向</b>(§9.2),这部分成本论文完全未讨论。</p>
+<p><b>佐证:</b>全文无 efficiency / runtime / memory 表格;§3.1 的 $4^2=16$ 推导;式(8)–(15) 的数据依赖关系(深层统计必须先于浅层门控)。</p>
+<p><b>改进建议:</b>① 报不同分辨率下的耗时与显存峰值,至少与 VGGT / π³ 同卡对比;② 明确特征调制是否需要两次前向,若需要则报实际开销;③ 给出「高分辨率带来的精度增益 vs 额外成本」的性价比曲线。</p>
+</div>
+
+<div class="card" style="margin-bottom:14px">
+<h4>[高优先级] 13. 无代码无权重,复现门槛极高</h4>
+<p><b>问题:</b>GitHub 搜索 0 结果,论文全文无仓库/项目页链接。加上 §10.2 的 12 项配置缺失,复现需要从零实现并自行确定所有超参。</p>
+<p><b>佐证:</b>arXiv HTML v1 与 v2 的外链清单(仅 arXiv 自身 / LaTeXML / Typekit 等基础设施);GitHub API 搜索 <code>HD-VGGT</code> 与 <code>hd-vggt</code> 均返回 total_count = 0。</p>
+<p><b>改进建议:</b>放出代码与权重;若因公司策略无法放出,至少提供完整配置表与训练数据清单,否则该工作对社区的可用性接近零。</p>
+</div>
+
+<div class="card" style="margin-bottom:14px">
+<h4>[中优先级] 14. 昇腾硬件路径对 CUDA 用户不友好</h4>
+<p><b>问题:</b>训练在华为 Ascend 910C + CloudMatrix384 上完成。若在 NVIDIA 卡上复现,需确认算子兼容性——尤其 AnyUp 依赖 $\mathcal{N}$ATTEN 库的 CUDA kernel,而 HD-VGGT 的上采样是否沿用该实现未知。</p>
+<p><b>佐证:</b>§4.1 Implementation Details「trained for 2 weeks on a cluster of 16 Ascend 910C within CloudMatrix384 supernode」;AnyUp Appendix B.1「we base our implementation on the $\mathcal{N}$ATTEN library」。</p>
+<p><b>改进建议:</b>说明是否在 CUDA 上验证过推理;若未验证,应明确标注。</p>
+</div>
+
+<h3>15.4 优先级总览表</h3>
+<table>
+<thead><tr><th>#</th><th>问题</th><th>维度</th><th>优先级</th><th>缺什么证据</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>高分辨率输入分辨率全文未给</td><td>方法</td><td><b>[高]</b></td><td>分辨率数字 + 分辨率扫描消融</td></tr>
+<tr><td>2</td><td>上采样模块正文描述与图示不一致</td><td>方法</td><td><b>[高]</b></td><td>真实结构、层数、是否加载 AnyUp 权重</td></tr>
+<tr><td>3</td><td>调制超参全空 + 与 VGGT4D 关系未说明</td><td>方法</td><td><b>[高]</b></td><td>层索引、窗口、α、λ + 逐式对照表</td></tr>
+<tr><td>7</td><td>三项创新全无消融</td><td>数据与评估</td><td><b>[高]</b></td><td>w/o FM 行、同架构低分辨率对照、插值对照</td></tr>
+<tr><td>8</td><td>表 2 / 表 5 不含最强基线</td><td>数据与评估</td><td><b>[高]</b></td><td>π³ / WorldMirror 在 CO3Dv2 与 w/o GT Pose 上的数字</td></tr>
+<tr><td>12</td><td>「高效」无实测支撑</td><td>工程</td><td><b>[高]</b></td><td>耗时 / 显存 / 两次前向开销</td></tr>
+<tr><td>13</td><td>无代码无权重</td><td>工程</td><td><b>[高]</b></td><td>仓库与权重</td></tr>
+<tr><td>4</td><td>奇点 ≅ 动态事件会误伤真实运动</td><td>方法</td><td>[中]</td><td>奇点-运动分离实验</td></tr>
+<tr><td>5</td><td>Discard 操作正文未提</td><td>方法</td><td>[中]</td><td>操作对象与准则</td></tr>
+<tr><td>6</td><td>双分支优化关系未说明</td><td>方法</td><td>[中]</td><td>联合训练 / 冻结 / 分训</td></tr>
+<tr><td>9</td><td>表 4 / 表 5 口径不一致</td><td>数据与评估</td><td>[中]</td><td>表 5 的评测设置说明</td></tr>
+<tr><td>10</td><td>训练数据完全未披露</td><td>数据与评估</td><td>[中]</td><td>训练数据清单与规模</td></tr>
+<tr><td>14</td><td>昇腾路径对 CUDA 不友好</td><td>工程</td><td>[中]</td><td>CUDA 推理验证</td></tr>
+<tr><td>11</td><td>MVS-SYNTH 被提及却未用</td><td>数据与评估</td><td>[低]</td><td>MVS-SYNTH 结果</td></tr>
+</tbody>
+</table>
+
+<h3>15.5 个人认为最关键的三点</h3>
+<div class="grid-3">
+<div class="card" style="border-left:4px solid var(--red)">
+<h4>① 三项创新零消融</h4>
+<p>高分辨率、上采样、调制三个卖点<b>全无对照数据</b>,而训练算力是 16 卡 2 周。<b>在补齐消融之前,无法判断提升来自架构还是算力</b>——这决定了该方法值不值得跟进。</p>
+</div>
+<div class="card" style="border-left:4px solid var(--red)">
+<h4>② 效率宣称无实测 + 可能两次前向</h4>
+<p>「高效」是双分支设计的全部理由,却<b>没有任何耗时显存数据</b>;而特征调制依赖深层统计,<b>逻辑上必须两次前向</b>(§9.2),这部分成本完全未计入。对单卡小显存场景是决定性的。</p>
+</div>
+<div class="card" style="border-left:4px solid var(--red)">
+<h4>③ 技术栈是「VGGT4D + AnyUp + 双分支」</h4>
+<p>特征调制与 VGGT4D 逐式相同(§7.7),上采样来自 AnyUp(已开源)。<b>本文自有的创新实质只有双分支分层架构</b>。选型时应按「两个成熟组件 + 一层封装」来评估,而非三套新方法。</p>
+</div>
+</div>
+</section>
+<section class="section" id="s16">
+<h2><span class="num">16</span>总结与演进定位</h2>
+
+<h3>16.1 这篇论文做了什么(一句话)</h3>
+<div class="callout key">把 VGGT 当作低分辨率分支定全局骨架,用一个基于 AnyUp 的学习式上采样把粗特征抬到高分辨率,再交给 6 层浅 refiner 精修;同时把 VGGT4D 的动态掩码机制整体搬过来当「特征调制」,抑制弱纹理 / 重复纹理 / 镜面区域的噪声 token。</div>
+
+<h3>16.2 核实后的判断</h3>
+<table>
+<thead><tr><th>维度</th><th>判断</th><th>依据</th></tr></thead>
+<tbody>
+<tr><td><b>数字准确性</b></td><td>✅ <b>可信</b></td><td>表 1–5 共 29 个数值列、全部 5 张表逐格对照 v2 原文命中;v1→v2 数值完全一致(仅改引用 key);结论句的相对改进百分比<b>未发现算错</b>(§11.6)</td></tr>
+<tr><td><b>SOTA 宣称</b></td><td>⚠️ <b>属实但覆盖有保留</b></td><td>5 张表全部最优 ✅;但表 2(CO3Dv2)与表 5(w/o GT Pose)<b>不含 π³ / WorldMirror</b>,宣称范围大于证据范围(§11.2、§15.2-8)</td></tr>
+<tr><td><b>创新性</b></td><td>⚠️ <b>实质创新只有一项</b></td><td>特征调制 = VGGT4D 逐式复用(§7.7);上采样 = AnyUp;本文自有创新仅「双分支分层架构」</td></tr>
+<tr><td><b>实验完整性</b></td><td>❌ <b>不达标</b></td><td>三项创新<b>全无消融</b>;w/o FM 变体声明了却无数值;无分辨率消融;无效率数据;训练数据未披露(§12)</td></tr>
+<tr><td><b>可复现性</b></td><td>❌ <b>很差</b></td><td>无代码无权重;12 项关键配置缺失(输入分辨率、通道数、层索引、α、λ、训练数据等)(§10.2)</td></tr>
+<tr><td><b>工程可用性</b></td><td>❌ <b>当前不可落地</b></td><td>无实现 + 无效率数据 + 可能的两次前向;训练需 16 卡昇腾 2 周(§14)</td></tr>
+</tbody>
+</table>
+
+<h3>16.3 在领域脉络中的位置</h3>
+<p>前馈重建在 2025–2026 年分化出了几条并行路线:<b>规模路线</b>(<a href="3D-20260514-VGGT-Omega.html">VGGT-Ω</a> 用 Scaling Law + 1B/10B 参数)、<b>单目标统一路线</b>(<a href="3D-20251113-Depth-Anything-3.html">DA3</a> 的 depth-ray)、<b>原生高分辨率路线</b>(<a href="3D-20261119-Depth-Pro-2.html">Depth Pro 2</a> 的 2000×1500 多帧注意力)、<b>测试时计算路线</b>(<a href="3D-20261207-LoopMap.html">LoopMap</a> 的循环迭代)、<b>前馈 3DGS 路线</b>(<a href="3D-20260603-ZipSplat.html">ZipSplat</a>)。</p>
+<p>HD-VGGT 试图走的是<b>第五条路:分层解耦</b>——用低分辨率分支承担全局推理的二次方成本,用高分辨率分支只做局部精修。这个想法在原理上是对的(全局结构确实是低频信息),而且它<b>没有</b>与其他路线冲突:分层与规模、测试时计算都可以叠加。但它的问题是——<b>作为一篇以「高分辨率」命名的论文,既没给分辨率数字,也没给效率数字,更没做分辨率消融</b>,导致「分层究竟带来多少净收益」这个核心问题<b>至今无法回答</b>。</p>
+
+<h3>16.4 对本项目的实际价值</h3>
+<div class="grid-2">
+<div class="card">
+<h4>✅ 值得立刻吸收的</h4>
+<ul>
+<li><b>VGGT4D 的调制机制</b>:已开源、training-free、有完整消融与层索引(layers 1 / 4–8 / 18–22,掩码施加 layers 1–5)。可直接套到本项目的 VGGT 推理链路上,用于抑制皮肤高光 / 发丝重复纹理这类「几何奇点」。</li>
+<li><b>AnyUp 的引导式上采样</b>:已开源、单卡 5 小时训练、编码器无关。可用于把 DINOv2 / VGGT 的低分辨率特征抬到高分辨率,服务 3DMM 密集 landmarks 对齐。</li>
+<li><b>「奇点 ≅ 动态事件」的迁移假设</b>:提供了一个思路——用跨视角特征方差来定位不可信区域,这个 idea 可以脱离 HD-VGGT 的架构独立使用。</li>
+</ul>
+</div>
+<div class="card">
+<h4>❌ 不建议投入的</h4>
+<ul>
+<li><b>完整复现 HD-VGGT</b>:无代码 + 12 项配置缺失 + 训练需 16 卡昇腾 2 周,单卡 3090 完全不具备条件。</li>
+<li><b>把它的指标当作选型依据</b>:三项创新无消融,无法判断提升来自架构还是算力。</li>
+<li><b>期待它解决高分辨率问题</b>:连输入分辨率都没给,「HD」的边界不明。<a href="3D-20261119-Depth-Pro-2.html">Depth Pro 2</a> 在这一点上给出了可核实的数字,更值得参考。</li>
+</ul>
+</div>
+</div>
+
+<div class="callout tip"><b>最终结论:</b>HD-VGGT 是一篇<b>想法正确、数字准确、但证据链不完整</b>的预印本。它的价值不在于可直接落地的系统,而在于:① 提供了「分层解耦高分辨率」这个值得验证的架构方向;② 间接提示了两个已开源的成熟组件(VGGT4D + AnyUp)可以立刻用于本项目。<b>建议动作:先试 VGGT4D 的调制(成本极低、已有完整参数),同时等 HD-VGGT 补齐消融或放出代码后再评估其架构。</b></div>
+</section>
+
+<section class="section" id="s17">
+<h2><span class="num">17</span>👥 研究团队 + 🔗 资源链接</h2>
+
+<h3>17.1 作者与机构</h3>
+<table>
+<thead><tr><th>机构</th><th>作者</th></tr></thead>
+<tbody>
+<tr><td>KOKONI 3D, Moxin Technology(魔芯科技)</td><td>Tianrun Chen(通讯)· Yuanqi Hu · Xin Zhang · Cheng Chen · Chaotao Ding</td></tr>
+<tr><td>浙江大学</td><td>Yidong Han · Hanjie Xu · Ying Zang</td></tr>
+<tr><td>湖州师范学院</td><td>Yuanqi Hu</td></tr>
+<tr><td>中国科学技术大学</td><td>Deyi Ji · Qi Zhu · Chunan Yu</td></tr>
+<tr><td>南京理工大学</td><td>—</td></tr>
+<tr><td>华为</td><td>Xuanfu Li · Jin Ma</td></tr>
+<tr><td>同济大学</td><td>Lanyun Zhu(通讯)</td></tr>
+</tbody>
+</table>
+<div class="note"><b>作者单位对应关系说明:</b>arXiv HTML 的作者列表与机构脚注是<b>分开呈现</b>的(脚注用 [1]–[7] 编号但未逐人绑定到具体作者)。上表按「机构 ← 原文机构顺序 + 常见署名惯例」整理,<b>部分作者与机构的对应关系为【推测】</b>——原文未提供逐人单位标注。14 位作者全名单(顺序照抄 abs 页):Tianrun Chen, Yuanqi Hu, Yidong Han, Hanjie Xu, Deyi Ji, Qi Zhu, Chunan Yu, Xin Zhang, Cheng Chen, Chaotao Ding, Ying Zang, Xuanfu Li, Jin Ma, Lanyun Zhu。</div>
+
+<h3>17.2 致谢与算力支持</h3>
+<p>原文脚注:「We thank Jianyuan Wang for his insightful discussions. We acknowledge the support from <b>Hisilicon</b>, the <b>ZJU Kunpeng & Ascend Center of Excellence</b>, and the <b>Dream Set Off - Kunpeng & Ascend Seed Program</b>.」——即算力来自华为海思 / 昇腾体系,与 §4.1 的 Ascend 910C 训练环境一致。</p>
+<div class="callout warn"><b>⚠️ 会议信息:</b>arXiv abs 页 <code>comments</code> 字段<b>为空</b> → 按本库规范<b>不标注任何会议 badge</b>。本篇目前为 <b>arXiv preprint(v2,2026-04-10)</b>,无 CVPR / ICCV / ICLR 等会议接收证据。<b>不要从同团队其他工作(如 VGGT-Ω 的 CVPR 2026 Oral)推断本篇的会议归属。</b></div>
+
+<h3>17.3 资源链接</h3>
+<div class="grid-2">
+<div class="card">
+<h4>本文</h4>
+<ul>
+<li>📄 <a href="https://arxiv.org/abs/2603.27222" target="_blank">arXiv abs(2603.27222)</a></li>
+<li>🌐 <a href="https://arxiv.org/html/2603.27222v2" target="_blank">arXiv HTML 全文 v2</a>(本笔记主要依据)</li>
+<li>📥 <a href="https://arxiv.org/pdf/2603.27222v2" target="_blank">PDF v2</a></li>
+<li>💻 <b>代码:未放出</b>(GitHub 搜索 0 结果)</li>
+<li>🤗 <b>权重:未放出</b></li>
+</ul>
+</div>
+<div class="card">
+<h4>关键依赖(均已开源)</h4>
+<ul>
+<li><b>VGGT4D</b>(特征调制来源):<a href="https://arxiv.org/abs/2511.19971" target="_blank">arXiv 2511.19971</a> · <a href="https://github.com/3DAgentWorld/VGGT4D" target="_blank">GitHub</a> · <a href="https://3dagentworld.github.io/vggt4d/" target="_blank">项目页</a></li>
+<li><b>AnyUp</b>(上采样来源,ICLR 2026 Oral):<a href="https://arxiv.org/abs/2510.12764" target="_blank">arXiv 2510.12764</a> · <a href="https://github.com/wimmerth/anyup" target="_blank">GitHub</a> · <a href="https://wimmerth.github.io/anyup/" target="_blank">项目页</a></li>
+</ul>
+</div>
+</div>
+
+<h3>17.4 库内兄弟笔记交叉链接</h3>
+<div class="tag-row">
+<a class="tag" href="3D-20250314-VGGT.html">VGGT(低分辨率分支骨架)</a>
+<a class="tag" href="3D-20260514-VGGT-Omega.html">VGGT-Ω(规模路线对照)</a>
+<a class="tag" href="3D-20250717-Pi3.html">π³(最强基线之一)</a>
+<a class="tag" href="3D-20251113-Depth-Anything-3.html">DA3(单目标统一路线)</a>
+<a class="tag" href="3D-20261119-Depth-Pro-2.html">Depth Pro 2(原生高分辨率路线)</a>
+<a class="tag" href="3D-20261207-LoopMap.html">LoopMap(测试时计算路线)</a>
+<a class="tag" href="3D-20260603-ZipSplat.html">ZipSplat(前馈 3DGS 路线)</a>
+<a class="tag" href="3D-20260814-三维重建质量速度Pareto全谱调研.html">质量-速度 Pareto 全谱调研</a>
+<a class="tag" href="3D-20261015-前馈式高斯重建2026下半年调研.html">前馈式高斯重建 2026 下半年调研</a>
+</div>
+
+<h3>17.5 本笔记的核实记录</h3>
+<table>
+<thead><tr><th>核实项</th><th>方法</th><th>结果</th></tr></thead>
+<tbody>
+<tr><td>论文身份 / 版本</td><td>arXiv abs 页逐字段提取</td><td>v1 2026-03-28 / <b>v2 2026-04-10</b>(笔记基于 v2)</td></tr>
+<tr><td>会议信息</td><td>abs 页 <code>comments</code> 字段</td><td><b>为空 → 不加 badge</b></td></tr>
+<tr><td>全文完整性</td><td>GET 全文并以 <code>&lt;/html&gt;</code> 结尾为完成条件</td><td>v2 168,466 字节,完整</td></tr>
+<tr><td>公式还原</td><td>先取 <code>&lt;math&gt;</code> 内 annotation 的 tex,再整块替换</td><td>式(1)–(15) 全部还原,<code>[MATH]</code> 残留 0</td></tr>
+<tr><td>表格数值</td><td>HTML 逐 <code>&lt;tr&gt;/&lt;td&gt;</code> 提取,v1 与 v2 双向 diff</td><td><b>数值完全一致</b>(v2 仅改 π³ 引用 key)</td></tr>
+<tr><td>开源状态</td><td>全文外链提取 + GitHub API 搜索两个关键词</td><td><b>无仓库</b>(total_count = 0)</td></tr>
+<tr><td>配图</td><td>按 <code>&lt;figure id&gt;</code> 逐块提 img+caption,curl 带浏览器头下载,PNG 尾部校验 IEND</td><td>3 张图全部成功(x1 1.11MB / x2 1.72MB / x3 1.06MB),<b>无缺失无孤儿</b></td></tr>
+<tr><td>调制机制原创性</td><td>抓 VGGT4D 全文,逐式比对式(2)–(8) 与本文式(7)–(15)</td><td><b>逐项一致</b>(见 §7.7)</td></tr>
+<tr><td>上采样模块来源</td><td>抓 AnyUp 全文,比对组件命名</td><td>Feature Agnostic Layer / Window Attention <b>命名一致</b></td></tr>
+<tr><td>参考文献列表</td><td>检查 arXiv HTML v2 的 <code>&lt;ul id="bib.L1"&gt;</code></td><td>⚠️ <b>HTML 中参考文献列表为空</b>(LaTeXML 构建丢失);引用 key 已从正文提取,关键依赖已独立核实</td></tr>
+</tbody>
+</table>
+<div class="note"><b>参考文献缺失的处置:</b>v2 HTML 的 References 节点是空的(<code>&lt;ul id="bib.L1" class="ltx_biblist"&gt;&lt;/ul&gt;</code>),这是 LaTeXML 构建问题而非论文问题。本笔记的关键引用(VGGT4D / AnyUp / VGGT / π³ / WorldMirror / DUSt3R / MASt3R / Fast3R / CUT3R / FLARE / DINOv2)已<b>从正文引用 key 提取并独立核实</b>,因此不受影响。但<b>完整参考文献条目无法从 HTML 获得</b>——如需逐条引用,应查 PDF。</div>
+</section>
+
+<div class="footer">📝 阅读笔记 · 生成于 2026-12-22 · 领域:3D 重建 / 前馈式几何基础模型 / 高分辨率</div>
+</div>
+<script>mermaid.initialize({startOnLoad:true, theme:'default', flowchart:{curve:'basis', useMaxWidth:true}});</script>
+</body>
+</html>
