@@ -6444,6 +6444,80 @@
         "s17",
         "s18"
       ]
+    },
+    {
+      "file": "3D-20261217-InstantGS.html",
+      "title": "InstantGS: 证据引导密度控制 + 全流程 GPU 执行重设计,把逐场景 3DGS 优化压到亚秒(M360 0.60 s / DB 0.31 s)",
+      "section": "3d",
+      "kind": "note",
+      "depth": "deep",
+      "topics": [
+        "质量速度权衡与实时",
+        "前馈式大重建模型"
+      ],
+      "meta": [
+        "📄 arXiv: 2612.29510 (v1)",
+        "📅 2026-12-17 (v1)",
+        "🏢 首尔大学 (Seoul National University)",
+        "⚠️ abs comments 仅项目页链接,无会议信息",
+        "✅ 已开源(Apache-2.0,含 Vulkan viewer)· 165 个文件 · 需 Linux + CC≥8.0 + driver≥575"
+      ],
+      "tags": [
+        "3DGS 训练加速",
+        "亚秒级 per-scene 优化",
+        "证据引导密度控制",
+        "探针晶格 3×3×3",
+        "优化器引导剪枝",
+        "CUDA Graphs",
+        "MXINT8 / MXFP8",
+        "多视角光栅化",
+        "直接损失梯度",
+        "在线重建 i3DGS",
+        "流式 4D MoRGS",
+        "RTX 5090"
+      ],
+      "summary": "不使用任何预训练重建模型,靠<strong>算法+系统协同重设计</strong>把 per-scene 3DGS 优化压到亚秒:三个标准 benchmark 平均 <strong>0.31–0.60 s</strong>(Mip-NeRF360 / T&amp;T / Deep Blending),相对原版 3DGS 提速 <strong>960–2900×</strong>、相对此前最快的 LiteGS <strong>49–66×</strong>(本笔记按附录表 8 逐场景手算复核 ✅),SSIM 三数据集全最优,渲染 6765 FPS。算法侧只有一条 —— <strong>3×3×3=27 点探针晶格</strong>做选择性加密 + 用 Adam 已有的 opacity 梯度二阶矩 <strong>v_i</strong> 以二阶 Taylor 估计删除代价(合计仅 1.2× 加速、高斯减少 25–28%);其余全是系统重实现:开销消除(1.8×)、MXINT8/MXFP8 存储与 backward 内融合更新(1.6×)、多视角合并成一张大图 + half2 + <strong>3×3 SSIM 窗口</strong>直接损失梯度(4.3×)、大 batch 换少迭代的 recipe(3.0×)。笔记含<strong>23 项超参的源码-表 6 双向核对</strong>(全部一致,唯 <code>compact_box_mult</code> 论文未提却逐数据集手调)、<strong>附录 B 表 7 的原创发现</strong>(同一 recipe 套到 SAD-GS 上只快 9% 且 PSNR/高斯数全面变差,证明加速不来自 recipe)、<strong>与前馈高斯的正面对比</strong>(速度同量级、质量在 per-scene benchmark 上明显更强、无 OOD 退化,但 <strong>0.60 s 从 COLMAP 就绪起算</strong> —— 免 SfM 仍是前馈的护城河)、以及 <strong>8 条有代码佐证的改进方向</strong>(一阶项被丢弃但 1000 步未收敛、式(2) 在 o→1 时分母趋零、3×3 窗口的 LPIPS 代价未分离、显存完全未报告)。",
+      "links": [
+        {
+          "href": "3D-20261217-InstantGS.html",
+          "text": "📖 阅读笔记"
+        },
+        {
+          "href": "https://arxiv.org/abs/2612.29510",
+          "text": "📄 arXiv"
+        },
+        {
+          "href": "https://arxiv.org/html/2612.29510v1",
+          "text": "🌐 HTML 全文"
+        },
+        {
+          "href": "https://github.com/jonggul2/InstantGS",
+          "text": "💻 GitHub"
+        },
+        {
+          "href": "https://jonggul2.github.io/instantgs/",
+          "text": "🌐 项目主页"
+        }
+      ],
+      "anchors": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6",
+        "s7",
+        "s8",
+        "s9",
+        "s10",
+        "s11",
+        "s12",
+        "s13",
+        "s14",
+        "s15",
+        "s16",
+        "s17"
+      ]
     }
   ]
 }

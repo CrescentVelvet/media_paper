@@ -257,8 +257,8 @@ tr:nth-child(even) { background: var(--code-bg); }
 <div class="container">
 <div class="filter-bar" id="filterBar">
     <input type="search" id="q" placeholder="搜索标题 / 标签 / 摘要…">
-    <div class="chips"><span class="chip active" data-k="kind" data-v="all">全部类型 </span><span class="chip" data-k="kind" data-v="note">论文笔记 104</span><span class="chip" data-k="kind" data-v="survey">调研综述 14</span><span class="chip" data-k="kind" data-v="pipeline">工程方案 4</span><span class="chip" data-k="kind" data-v="methodology">方法论 1</span></div>
-    <div class="chips"><span class="chip active" data-k="depth" data-v="all">全部深度 </span><span class="chip" data-k="depth" data-v="deep">深度 71</span><span class="chip" data-k="depth" data-v="standard">标准 40</span><span class="chip" data-k="depth" data-v="brief">速览 12</span></div>
+    <div class="chips"><span class="chip active" data-k="kind" data-v="all">全部类型 </span><span class="chip" data-k="kind" data-v="note">论文笔记 105</span><span class="chip" data-k="kind" data-v="survey">调研综述 14</span><span class="chip" data-k="kind" data-v="pipeline">工程方案 4</span><span class="chip" data-k="kind" data-v="methodology">方法论 1</span></div>
+    <div class="chips"><span class="chip active" data-k="depth" data-v="all">全部深度 </span><span class="chip" data-k="depth" data-v="deep">深度 72</span><span class="chip" data-k="depth" data-v="standard">标准 40</span><span class="chip" data-k="depth" data-v="brief">速览 12</span></div>
     <select id="topic"><option value="all">全部主题</option><option value="微动与非刚性人体重建">微动与非刚性人体重建</option><option value="人体先验与参数化模型">人体先验与参数化模型</option><option value="数字人 Pipeline 工程">数字人 Pipeline 工程</option><option value="人脸手部细节与增强">人脸手部细节与增强</option><option value="稀疏与少视角重建">稀疏与少视角重建</option><option value="前馈式大重建模型">前馈式大重建模型</option><option value="表面与几何重建">表面与几何重建</option><option value="3D 生成">3D 生成</option><option value="视频扩散先验用于 3D">视频扩散先验用于 3D</option><option value="质量速度权衡与实时">质量速度权衡与实时</option><option value="鲁棒性与干扰过滤">鲁棒性与干扰过滤</option><option value="相机控制与位姿条件">相机控制与位姿条件</option><option value="几何与时序一致性">几何与时序一致性</option><option value="视频生成模型谱系">视频生成模型谱系</option></select>
     <button type="button" class="chip chip-clear" id="clear">✕ 清除筛选</button>
     <span class="result-count" id="cnt"></span>
@@ -3482,6 +3482,40 @@ tr:nth-child(even) { background: var(--code-bg); }
             <a href="https://huggingface.co/spaces/WEIYIXUE/4K4World" target="_blank">🎮 Demo</a>
         </div>
 
+        <div class="note-card" data-file="3D-20261217-InstantGS.html" data-kind="note" data-depth="deep"
+              data-topics="质量速度权衡与实时|前馈式大重建模型" data-search="InstantGS: 证据引导密度控制 + 全流程 GPU 执行重设计,把逐场景 3DGS 优化压到亚秒(M360 0.60 s / DB 0.31 s) 3DGS 训练加速 亚秒级 per-scene 优化 证据引导密度控制 探针晶格 3×3×3 优化器引导剪枝 CUDA Graphs MXINT8 / MXFP8 多视角光栅化 直接损失梯度 在线重建 i3DGS 流式 4D MoRGS RTX 5090 不使用任何预训练重建模型,靠算法+系统协同重设计把 per-scene 3DGS 优化压到亚秒:三个标准 benchmark 平均 0.31–0.60 s(Mip-NeRF360 / T&amp;amp;T / Deep Blending),相对原版 3DGS 提速 960–2900×、相对此前最快的 LiteGS 49–66×(本笔记按附录表 8 逐场景手算复核 ✅),SSIM 三数据集全最优,渲染 6765 FPS。算法侧只有一条 —— 3×3×3=27 点探针晶格做选择性加密 + 用 Adam 已有的 opacity 梯度二阶矩 v_i 以二阶 Taylor 估计删除代价(合计仅 1.2× 加速、高斯减少 25–28%);其余全是系统重实现:开销消除(1.8×)、MXINT8/MXFP8 存储与 backward 内融合更新(1.6×)、多视角合并成一张大图 + half2 + 3×3 SSIM 窗口直接损失梯度(4.3×)、大 batch 换少迭代的 recipe(3.0×)。笔记含23 项超参的源码-表 6 双向核对(全部一致,唯 compact_box_mult 论文未提却逐数据集手调)、附录 B 表 7 的原创发现(同一 recipe 套到 SAD-GS 上只快 9% 且 PSNR/高斯数全面变差,证明加速不来自 recipe)、与前馈高斯的正面对比(速度同量级、质量在 per-scene benchmark 上明显更强、无 OOD 退化,但 0.60 s 从 COLMAP 就绪起算 —— 免 SfM 仍是前馈的护城河)、以及 8 条有代码佐证的改进方向(一阶项被丢弃但 1000 步未收敛、式(2) 在 o→1 时分母趋零、3×3 窗口的 LPIPS 代价未分离、显存完全未报告)。">
+            <h3>120. InstantGS: 证据引导密度控制 + 全流程 GPU 执行重设计,把逐场景 3DGS 优化压到亚秒(M360 0.60 s / DB 0.31 s)</h3>
+            <div class="meta">
+                <span>📄 arXiv: 2612.29510 (v1)</span>
+                <span>📅 2026-12-17 (v1)</span>
+                <span>🏢 首尔大学 (Seoul National University)</span>
+                <span>⚠️ abs comments 仅项目页链接,无会议信息</span>
+                <span>✅ 已开源(Apache-2.0,含 Vulkan viewer)· 165 个文件 · 需 Linux + CC≥8.0 + driver≥575</span>
+            </div>
+            <div class="tags">
+                <span class="tag tag-kind">论文笔记</span>
+                <span class="tag tag-depth">深度</span>
+                <span class="tag">3DGS 训练加速</span>
+                <span class="tag">亚秒级 per-scene 优化</span>
+                <span class="tag">证据引导密度控制</span>
+                <span class="tag">探针晶格 3×3×3</span>
+                <span class="tag">优化器引导剪枝</span>
+                <span class="tag">CUDA Graphs</span>
+                <span class="tag">MXINT8 / MXFP8</span>
+                <span class="tag">多视角光栅化</span>
+                <span class="tag">直接损失梯度</span>
+                <span class="tag">在线重建 i3DGS</span>
+                <span class="tag">流式 4D MoRGS</span>
+                <span class="tag">RTX 5090</span>
+            </div>
+            <p>不使用任何预训练重建模型,靠<strong>算法+系统协同重设计</strong>把 per-scene 3DGS 优化压到亚秒:三个标准 benchmark 平均 <strong>0.31–0.60 s</strong>(Mip-NeRF360 / T&amp;T / Deep Blending),相对原版 3DGS 提速 <strong>960–2900×</strong>、相对此前最快的 LiteGS <strong>49–66×</strong>(本笔记按附录表 8 逐场景手算复核 ✅),SSIM 三数据集全最优,渲染 6765 FPS。算法侧只有一条 —— <strong>3×3×3=27 点探针晶格</strong>做选择性加密 + 用 Adam 已有的 opacity 梯度二阶矩 <strong>v_i</strong> 以二阶 Taylor 估计删除代价(合计仅 1.2× 加速、高斯减少 25–28%);其余全是系统重实现:开销消除(1.8×)、MXINT8/MXFP8 存储与 backward 内融合更新(1.6×)、多视角合并成一张大图 + half2 + <strong>3×3 SSIM 窗口</strong>直接损失梯度(4.3×)、大 batch 换少迭代的 recipe(3.0×)。笔记含<strong>23 项超参的源码-表 6 双向核对</strong>(全部一致,唯 <code>compact_box_mult</code> 论文未提却逐数据集手调)、<strong>附录 B 表 7 的原创发现</strong>(同一 recipe 套到 SAD-GS 上只快 9% 且 PSNR/高斯数全面变差,证明加速不来自 recipe)、<strong>与前馈高斯的正面对比</strong>(速度同量级、质量在 per-scene benchmark 上明显更强、无 OOD 退化,但 <strong>0.60 s 从 COLMAP 就绪起算</strong> —— 免 SfM 仍是前馈的护城河)、以及 <strong>8 条有代码佐证的改进方向</strong>(一阶项被丢弃但 1000 步未收敛、式(2) 在 o→1 时分母趋零、3×3 窗口的 LPIPS 代价未分离、显存完全未报告)。</p>
+            <a href="3D-20261217-InstantGS.html">📖 阅读笔记</a>
+            <a href="https://arxiv.org/abs/2612.29510" target="_blank">📄 arXiv</a>
+            <a href="https://arxiv.org/html/2612.29510v1" target="_blank">🌐 HTML 全文</a>
+            <a href="https://github.com/jonggul2/InstantGS" target="_blank">💻 GitHub</a>
+            <a href="https://jonggul2.github.io/instantgs/" target="_blank">🌐 项目主页</a>
+        </div>
+
     </div>
 
 <div class="section" data-sid="3d-compare" data-static="1">
@@ -3560,7 +3594,7 @@ tr:nth-child(even) { background: var(--code-bg); }
 
         <div class="note-card" data-file="SR-20260629-RealISR-Evolution.html" data-kind="note" data-depth="standard"
               data-topics="人脸手部细节与增强" data-search="Real-ISR 技术演进调研：从 ESRGAN 到 OSEDiff 及未来方向 Super-Resolution GAN → Diffusion → One-Step Blind SR DiT 从 ESRGAN (2018) 到 OSEDiff (2024) 及最新方法 (TEASR/SANA-SR/FRAMER/ODTSR, 2025-2026) 的完整技术演进路线。三大范式转变：GAN→Diffusion、多步→单步、U-Net→DiT。涵盖退化建模、扩散先验利用、语义感知、频率对齐等核心方向。">
-            <h3>120. Real-ISR 技术演进调研：从 ESRGAN 到 OSEDiff 及未来方向</h3>
+            <h3>121. Real-ISR 技术演进调研：从 ESRGAN 到 OSEDiff 及未来方向</h3>
             <div class="meta">
                 <span>📄 综述: ESRGAN → BSRGAN → Real-ESRGAN → StableSR → DiffBIR → SeeSR → OSEDiff → TEASR</span>
                 <span>📅 2018-2026</span>
@@ -3583,7 +3617,7 @@ tr:nth-child(even) { background: var(--code-bg); }
 
         <div class="note-card" data-file="SR-20250728-HYPIR.html" data-kind="note" data-depth="standard"
               data-topics="人脸手部细节与增强" data-search="HYPIR: Harnessing Diffusion-Yielded Score Priors for Image Restoration Image Restoration Diffusion Prior Score Distillation One-Step GAN Discriminator 利用预训练扩散模型 yielded 的 score priors 进行通用图像复原（去模糊/去噪/超分等）。一步推理即可达到多步扩散方法的质量，并引入判别器提升感知质量。支持用户控制复原强度，理论分析给出 score distillation 的误差界。覆盖三类方法定位与消融实验。">
-            <h3>121. HYPIR: Harnessing Diffusion-Yielded Score Priors for Image Restoration</h3>
+            <h3>122. HYPIR: Harnessing Diffusion-Yielded Score Priors for Image Restoration</h3>
             <div class="meta">
                 <span>📄 arXiv: 2507.20590</span>
                 <span>📅 2025-07-28</span>
@@ -3606,7 +3640,7 @@ tr:nth-child(even) { background: var(--code-bg); }
 
         <div class="note-card" data-file="SR-20240220-RetouchFormer.html" data-kind="note" data-depth="standard"
               data-topics="人脸手部细节与增强" data-search="RetouchFormer: 半监督高质量人脸修图 Transformer Face Retouching Semi-Supervised Prior-Based Selective Self-Attention Inpainting Semi-Supervised High-Quality Face Retouching Transformer with Prior-Based Selective Self-Attention。人脸修图是在保留图像内容的前提下美化人脸——去除痘印、斑点、皱纹等瑕疵并用正常皮肤填充。RetouchFormer 将其视为图像修复（inpainting）的广义「软」版本，在单一网络中联合完成瑕疵定位与内容合成，不同于先检测后修复的两阶段硬修复方案。">
-            <h3>122. RetouchFormer: 半监督高质量人脸修图 Transformer</h3>
+            <h3>123. RetouchFormer: 半监督高质量人脸修图 Transformer</h3>
             <div class="meta">
                 <span>📅 2024-02-20</span>
                 <span>🏆 AAAI 2024</span>
@@ -3632,7 +3666,7 @@ tr:nth-child(even) { background: var(--code-bg); }
 
         <div class="note-card" data-file="Meta-20260813-用AI做论文调研经验分享.html" data-kind="methodology" data-depth="deep"
               data-topics="" data-search="用 AI 做论文调研：从链接到深度分析笔记的工作流 5 步调研工作流 AGENTS.md 规范 统一高端格式 子代理协作 框图演进 知识资产 基于本知识库真实协作沉淀的方法论文档，讲清楚怎么把「读论文」从一次性消耗战变成可累积、可检索、可复用的知识资产。核心定位：AI 是知识资产的「生产线」，人是「产品经理 + 质检员」——你不必逐字读论文，但必须决定调研什么、产出什么形态、什么质量算合格。涵盖 5 步调研工作流、AGENTS.md 规范编写、子代理协作、框图演进与真实案例剖析。">
-            <h3>123. 用 AI 做论文调研：从链接到深度分析笔记的工作流</h3>
+            <h3>124. 用 AI 做论文调研：从链接到深度分析笔记的工作流</h3>
             <div class="meta">
                 <span>📅 2026-08-13</span>
                 <span>📂 方法论 / 元文档</span>
@@ -3675,7 +3709,7 @@ tr:nth-child(even) { background: var(--code-bg); }
 
 </div>
 <div class="footer">
-    📝 调研索引 · 更新于 2026-12-22 · 涵盖 123 篇笔记 · 由 build_index.py 从 papers.json 生成(勿手改本文件)
+    📝 调研索引 · 更新于 2026-12-25 · 涵盖 124 篇笔记 · 由 build_index.py 从 papers.json 生成(勿手改本文件)
 </div>
 <script>
 (function(){

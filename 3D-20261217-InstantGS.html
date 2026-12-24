@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>InstantGS:把逐场景 3DGS 优化压到亚秒 —— 证据引导密度控制 + 全流程 GPU 执行重设计</title>
+<script>MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}}</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+
+<style>
+:root{
+  --bg:#0f1419; --panel:#1a2029; --panel2:#222a36; --accent:#60a5fa; --accent2:#a78bfa;
+  --green:#34d399; --orange:#fb923c; --red:#f87171; --yellow:#fbbf24; --code-bg:#0d1117;
+  --text:#e6edf3; --text-dim:#9aa4b2; --border:#2d3748; --tag-bg:#252f3d;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;line-height:1.7;font-size:16px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px 80px}
+.hero{background:linear-gradient(135deg,#1e3a5f 0%,#2d1b4e 50%,#1a2029 100%);border-bottom:3px solid var(--accent);padding:56px 0 44px;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 85% 15%,rgba(96,165,250,.18),transparent 55%),radial-gradient(circle at 10% 90%,rgba(167,139,250,.14),transparent 50%)}
+.hero .inner{max-width:1080px;margin:0 auto;padding:0 24px;position:relative;z-index:1}
+.badge{display:inline-block;background:rgba(96,165,250,.15);color:var(--accent);border:1px solid rgba(96,165,250,.4);padding:5px 14px;border-radius:20px;font-size:13px;font-weight:600;margin-bottom:18px}
+h1{font-size:30px;font-weight:800;letter-spacing:-.5px;margin-bottom:10px;line-height:1.25}
+.subtitle{color:var(--text-dim);font-size:17px;margin-bottom:20px}
+.authors{color:#c2cad6;font-size:14px;margin-bottom:8px}
+.org{color:var(--accent);font-size:14px;margin-bottom:22px}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+.links a{display:inline-block;background:var(--panel);color:var(--text);border:1px solid var(--border);padding:7px 15px;border-radius:8px;font-size:14px;text-decoration:none;transition:.2s}
+.links a:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-1px)}
+.toc{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px 28px;margin:28px 0}
+.toc h3{font-size:14px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px}
+.toc ol{columns:2;column-gap:40px;padding-left:20px}
+.toc li{margin-bottom:5px;break-inside:avoid}
+.toc a{color:#a9b4c0;text-decoration:none;font-size:14.5px}
+.toc a:hover{color:var(--accent)}
+.section{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:30px 32px;margin:24px 0}
+.section h2{font-size:22px;font-weight:700;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+.num{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#0f1419;border-radius:8px;font-size:15px;font-weight:800;flex-shrink:0}
+.section h3{font-size:17px;font-weight:600;color:#d4dbe6;margin:22px 0 12px;padding-left:12px;border-left:3px solid var(--accent)}
+.section h4{font-size:15px;font-weight:600;color:var(--accent2);margin:16px 0 8px}
+p{margin-bottom:12px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin:18px 0}
+.card{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:18px}
+.card h4{margin-top:0}
+.callout{background:var(--panel2);border-left:4px solid var(--accent);border-radius:8px;padding:14px 18px;margin:16px 0}
+.callout.key{border-left-color:var(--accent)}
+.callout.warn{border-left-color:var(--orange)}
+.callout.tip{border-left-color:var(--green)}
+.callout.red{border-left-color:var(--red)}
+.callout b{color:var(--accent)}
+.callout.warn b{color:var(--orange)}
+.callout.tip b{color:var(--green)}
+.callout.red b{color:var(--red)}
+.equation{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px 20px;margin:14px 0;overflow-x:auto;position:relative}
+.equation .tag{float:right;color:var(--text-dim);font-size:13px;margin-top:4px}
+.stat-row{display:flex;gap:14px;margin:18px 0;flex-wrap:wrap}
+.stat{flex:1;min-width:120px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:16px;text-align:center}
+.stat .v{font-size:26px;font-weight:800;color:var(--accent)}
+.stat .l{font-size:12.5px;color:var(--text-dim);margin-top:3px}
+.tag-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.tag{background:var(--tag-bg);border:1px solid var(--border);color:#b8c2d0;padding:3px 10px;border-radius:14px;font-size:12.5px}
+table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+th{background:var(--panel2);color:#cfd6e0;text-align:left;padding:9px 11px;border-bottom:2px solid var(--border);font-weight:600}
+td{padding:8px 11px;border-bottom:1px solid var(--border);color:#c2cad6}
+tr.best{background:rgba(52,211,153,.10);font-weight:600}
+tr.best td{color:#a7f3d0}
+tr.fail{background:rgba(248,113,113,.08)}
+tr.fail td{color:#fca5a5}
+.mermaid{background:#f8fafc;border-radius:10px;padding:20px;margin:16px 0;text-align:center}
+.figure{margin:18px 0;text-align:center}
+.figure img{max-width:100%;border-radius:10px;border:1px solid var(--border);background:#fff}
+.figure .caption{font-size:13px;color:var(--text-dim);margin-top:8px;text-align:left;background:var(--panel2);padding:10px 14px;border-radius:8px;border-left:3px solid var(--accent)}
+code{background:var(--code-bg);color:#c9d1d9;padding:1.5px 6px;border-radius:4px;font-family:'SF Mono',Consolas,monospace;font-size:13px}
+pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:14px;overflow-x:auto;font-size:13px;line-height:1.5}
+pre code{background:none;padding:0}
+ul,ol{padding-left:22px;margin-bottom:12px}
+li{margin-bottom:6px}
+.refs{font-size:13px;color:var(--text-dim)}
+.refs a{color:var(--accent);text-decoration:none}
+.refs a:hover{text-decoration:underline}
+.footer{text-align:center;color:var(--text-dim);font-size:13px;padding:40px 0 0;border-top:1px solid var(--border);margin-top:40px}
+.note{font-size:13.5px;color:var(--text-dim);background:var(--code-bg);border-radius:8px;padding:12px 16px;margin:12px 0;border-left:3px solid var(--accent2)}
+.uncertain{display:inline-block;background:rgba(251,191,36,.12);border-left:3px solid var(--yellow);color:#fcd34d;padding:2px 8px;border-radius:4px;font-size:13.5px}
+.hdiag{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap;margin:16px 0}
+.hbox{flex:1;min-width:150px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;text-align:center}
+.hbox b{color:var(--accent);display:block;margin-bottom:4px;font-size:14px}
+.hbox small{color:var(--text-dim);font-size:12px}
+.harrow{align-self:center;color:var(--accent2);font-size:20px;font-weight:700}
+.tbl-scroll{overflow-x:auto;margin:16px 0}
+.tbl-scroll table{margin:0;font-size:13px;white-space:nowrap}
+@media(max-width:760px){.grid-2,.grid-3{grid-template-columns:1fr}.toc ol{columns:1}.hero{padding:36px 0 28px}h1{font-size:24px}}
+</style>
+</head>
+<body>
+<header class="hero"><div class="inner">
+<div class="badge">📊 deep · 3DGS 训练加速 · 系统优化 · 首尔大学</div>
+<h1>InstantGS:把逐场景 3DGS 优化压到亚秒</h1>
+<p class="subtitle">Redesigning 3D Gaussian Splatting for Subsecond Training —— 不靠预训练重建模型,靠「证据引导密度控制 + 全流程 GPU 执行重设计」,单卡 RTX 5090 上 Mip-NeRF360 平均 0.60 s、Deep Blending 0.31 s,渲染质量与原版 3DGS 相当</p>
+<p class="authors">Jongyoon Kim · Jungdam Won</p>
+<p class="org">🏛 首尔大学 (Seoul National University)</p>
+<div class="links">
+<a href="https://arxiv.org/abs/2612.29510">📄 arXiv 2612.29510</a>
+<a href="https://arxiv.org/html/2612.29510v1">🌐 arXiv HTML 全文</a>
+<a href="https://arxiv.org/pdf/2612.29510">📥 PDF</a>
+<a href="https://github.com/jonggul2/InstantGS">💻 GitHub(开源,Apache-2.0)</a>
+<a href="https://jonggul2.github.io/instantgs/">🌐 项目主页</a>
+</div>
+<div class="tag-row">
+<span class="tag">3DGS 训练加速</span><span class="tag">亚秒级 per-scene 优化</span><span class="tag">证据引导密度控制</span><span class="tag">CUDA Graphs</span><span class="tag">MXINT8 / MXFP8</span><span class="tag">多视角光栅化</span><span class="tag">在线重建</span><span class="tag">流式 4D</span>
+</div>
+</div></header>
+
+<div class="wrap">
+<nav class="toc"><h3>目录</h3><ol>
+<li><a href="#s1">论文摘要</a></li>
+<li><a href="#s2">研究背景与动机</a></li>
+<li><a href="#s3">算法总体框架</a></li>
+<li><a href="#s4">模块一:Base Pipeline(六件套集成)</a></li>
+<li><a href="#s5">模块二:证据引导密度控制</a></li>
+<li><a href="#s6">模块三:系统优化三组</a></li>
+<li><a href="#s7">训练 Recipe:大 batch 换少迭代</a></li>
+<li><a href="#s8">损失函数总表</a></li>
+<li><a href="#s9">逻辑流程图:训练与推理</a></li>
+<li><a href="#s10">⚙️ 工程实现细节(源码级)</a></li>
+<li><a href="#s11">实验结果</a></li>
+<li><a href="#s12">消融实验</a></li>
+<li><a href="#s13">🔄 同类方法对比分析(含与前馈高斯的正面对比)</a></li>
+<li><a href="#s14">🎯 应用场景与落地适配性</a></li>
+<li><a href="#s15">可改进方向分析</a></li>
+<li><a href="#s16">总结与演进定位</a></li>
+<li><a href="#s17">👥 研究团队 + 🔗 资源链接</a></li>
+</ol></nav>
+
+<section class="section" id="s1">
+<h2><span class="num">1</span>论文摘要</h2>
+<p><b>一句话:</b>3DGS 的<b>渲染</b>早就实时了,但<b>重建</b>(逐场景优化)仍要几十到几百秒,导致"拍照"与"看结果"被切成两个阶段。InstantGS 不引入任何预训练重建模型,而是同时改造<b>优化算法</b>(只在有证据的地方加密、用优化器状态估计剪枝代价)与<b>GPU 执行</b>(消除同步/内存流量/冗余计算、多视角合并成一张大图),把三个标准 benchmark 的平均训练时间压到 <b>0.31–0.60 秒</b>,渲染质量与原版 3DGS 相当。</p>
+<div class="stat-row">
+<div class="stat"><div class="v">0.60 s</div><div class="l">Mip-NeRF360 平均训练时间<br>(9 场景,RTX 5090)</div></div>
+<div class="stat"><div class="v">960–2900×</div><div class="l">相对原版 3DGS 的加速<br>(本笔记按附录表 8 手算复核)</div></div>
+<div class="stat"><div class="v">49–66×</div><div class="l">相对此前最快 baseline LiteGS<br>(手算复核 48.97–66.13×)</div></div>
+<div class="stat"><div class="v">6765 FPS</div><div class="l">Mip-NeRF360 渲染帧率<br>(1.5M 高斯)</div></div>
+<div class="stat"><div class="v">24 ms / 帧</div><div class="l">N3DV 流式 4D 重建<br>(原 MoRGS-s 2755 ms,115×)</div></div>
+</div>
+<div class="figure"><img src="images/2612.29510/fig1.png" loading="lazy" alt="图1:五种方法在 playroom 上训练同样 0.28 秒后的渲染对比,3DGS/SAD-GS 仍是模糊噪声,InstantGS 已接近 GT"><div class="caption"><b>图1</b>(论文 Figure 1)<b>核心主张的直观版本。</b>所有方法都只训练 0.28 秒(InstantGS 的完整训练时长)。3DGS 与 SAD-GS 在这个时长下渲染出的是纯噪声;LiteGS 已有结构但颜色与纹理明显偏差;InstantGS 已接近 Ground Truth。右侧条形图给出各自完整训练时间:3DGS 757 s、SAD-GS 29.2 s、LiteGS 19.8 s、InstantGS 0.28 s。<b>注意口径</b>:这 0.28 s 不含 COLMAP 位姿求解与图像解码,详见 §10.5。</div></div>
+<p><b>核心贡献(逐条对应论文证据):</b></p>
+<ol>
+<li><b>证据引导密度控制(算法侧)。</b>在 SAD-GS 的结构感知加密之上,训练期间为每个高斯在一个固定的 <b>3×3×3 = 27 个探针点</b>晶格上累积统计(拆分数条件 + 该探针投影像素处的颜色损失梯度幅值),拆分时<b>只在同时满足"该拆"和"仍有大量残余误差"两个条件的探针处创建子高斯</b>;剪枝则用优化器已经维护的 opacity 梯度二阶矩 $v_i$,以二阶 Taylor 展开估计"删掉它损失会涨多少",删掉代价最小的 25%。两个决策都<b>不需要额外渲染</b>。证据:论文 §3.2、式(1)(2)、图 3;源码 <code>statistics_kernels.h:13-15</code>(<code>kProbeAxisCells=3</code> → <code>kProbeCells=27</code>)、<code>arguments/__init__.py:94,97-99</code>。</li>
+<li><b>训练开销消除(系统侧)。</b>把大量细粒度 PyTorch 算子融合成自定义 CUDA kernel;可见性选择与密度控制的中间结果<b>留在 GPU 上不回读 CPU</b>;剩余 kernel 序列包进 <b>CUDA Graph</b> 跨迭代重放(高斯数变化时只改 grid 维度与 kernel 参数,不重建图);跳过视锥外高斯的投影。效果:Mip-NeRF360 全程 GPU 空闲时间 <b>2774 ms → 385 ms</b>。证据:论文 §3.3.1、表 3;源码 <code>common/launch_graph.h</code>。</li>
+<li><b>存储与参数更新重设计。</b>高阶 SH 系数存 <b>MXINT8</b>、优化器状态存 <b>MXFP8</b>(每 32 个连续高斯共享一个 scale);把 N×45 的 SH 系数数组转置成 45×N 让相邻线程访问相邻地址;参数更新<b>融合进 backward</b>(不再单独写梯度再读回),同一次更新里顺带施加 opacity / scale 正则;预分配带余量的存储,每次密度控制后只重排一次。证据:论文 §3.3.2;源码 <code>common/formats.h:9-23,45-60</code>、<code>common/quantization.cuh:92-152</code>、<code>training/storage/storage.cpp:44-47</code>。</li>
+<li><b>多视角光栅化 + 直接损失梯度。</b>把一个 batch 里所有视角<b>当成一张大图</b>,只建一份 Gaussian–tile pair 列表、前向反向各跑一次;重 tile 不再严格重排而是按 pair 数<b>分组</b>保留近似 heavy-first;前向把重 tile 的 alpha blending 拆到多个 thread block,反向让多个 warp 处理同一 tile 的不同高斯段(各自从该段边界处保存的逐像素 blending state 起算);用 <code>half2</code> 打包指令一次算两个连续高斯的 alpha;图像空间损失梯度在<b>单个 kernel 里直接算出</b>,不显式求标量 loss、不存中间张量,SSIM 窗口从 11×11 缩到 <b>3×3</b>。证据:论文 §3.3.3;源码 <code>common/batch.h:5</code>(<code>kMaxBatchViews=8</code>)、<code>formats.h:81-83</code>(<code>BLOCK_X 16 / BLOCK_Y 8</code>)、<code>training/loss.cu:19</code>(<code>static_assert(kWindowTaps == 3)</code>)。</li>
+<li><b>把上面四项的收益兑换成迭代数。</b>多视角光栅化让"每视角成本随 batch 增大而下降",于是改用 <b>batch 4 → 2</b>(第 800 步切换)配 <b>1000 步</b>(原版 3DGS 30000 步),再把分辨率按 <b>4× → 2× → 1×</b>(第 400 / 600 步)渐进放开、SH 阶数在 150/350/550 步递增。这一步单独把 Mip-NeRF360 从 1.78 s 压到 0.60 s。证据:论文 §4.1、表 2 末行;源码 <code>arguments/__init__.py:32-37</code>、<code>full_eval.py:13-16,37</code>。</li>
+<li><b>两个下游系统即插即用。</b>把系统优化嵌进 <b>i3DGS</b>(在线重建,不动其重建算法):同样 30 iter/keyframe 时延迟 230 ms → <b>24 ms</b>;在原延迟预算内改跑 500 iter/keyframe,PSNR <b>26.65 → 27.68</b>,且超过"i3DGS 采集结束后再离线精修 20 epoch"的 27.36。嵌进 <b>MoRGS-s</b>(动态场景):每帧 2755 ms → <b>24 ms</b>,低于 N3DV 30 FPS 的 33 ms 帧间隔,首次实现实时流式 4D 重建。证据:论文 §4.5、§4.6、表 4、表 5。</li>
+</ol>
+<div class="callout key"><b>本笔记的判断:</b>这篇的真正分量不在"又快了一个数量级",而在它<b>攻击的是前馈高斯赖以存在的唯一理由</b>。前馈路线(GS-LRM / AnySplat / ReSplat)之所以能立足,是因为"per-scene 优化太慢";InstantGS 证明<b>per-scene 优化可以不慢</b>,而且不需要训练分布、不需要预训练权重、不受 OOD 影响。它没有、也不打算解决前馈路线的另一个存在理由——<b>免 SfM、pose-free</b>:0.60 s 的计时起点是"COLMAP 位姿和稀疏点云已就绪"。所以它是「优化派」的胜利,不是「前馈派」的失败。详细对比见 §13。</div>
+</section>
+
+<section class="section" id="s2">
+<h2><span class="num">2</span>研究背景与动机</h2>
+<h3>2.1 问题被拆成的两个物理量</h3>
+<p>论文的论证起点是一个朴素的观察:<b>实时渲染 ≠ 实时重建</b>(§1 原句 "Real-time rendering, however, does not make scene reconstruction real time")。3DGS 把显式高斯表示与可微光栅化结合,让新视角合成到了实时帧率,但每个新场景仍要从输入图像出发优化一套高斯参数。已有的加速方法把它压到几十到几百秒,于是重建只能作为离线阶段存在。</p>
+<p>这个延迟在<b>交互式采集</b>里代价特别大:用户需要边拍边判断"这个角落拍到了吗、要不要补一个视角"。优化要几十秒以上时,反馈来得太晚,只能事后重拍。作者由此把目标定为<b>亚秒级、无预训练</b>。</p>
+<div class="grid-3">
+<div class="card"><h4>为什么不要预训练模型</h4><p>论文 §1 明说:预训练模型能直接预测场景表示,因此快,但<b>"their quality can degrade on scenes outside the training distribution"</b>。也就是说前馈路线的速度是拿"只在训练分布内有效"换来的。作者要的是<b>从场景自己的图像出发做优化</b>,不押注分布。</p></div>
+<div class="card"><h4>为什么单点优化不够</h4><p>§1 指出:当单个算子被优化得越来越快,<b>内存流量、kernel 启动、跨阶段同步</b>就成为新的瓶颈。只优化单个 kernel 不解决训练循环层面的开销,因此必须"coordinated redesign of how the pipeline stores data, executes computation, and performs optimization"。</p></div>
+<div class="card"><h4>为什么不能只减迭代数</h4><p>单纯砍迭代会让高斯位置来不及收敛。论文 §4.2 把这一点写得很坦白:InstantGS 在 Mip-NeRF360 与 Tanks&amp;Temples 上 PSNR 低于 baseline,<b>"mainly because the Gaussian positions do not fully converge with fewer iterations"</b>。所以算法侧的密度控制必须先降低"每步的工作量"。</p></div>
+</div>
+<h3>2.2 作者认定的关键假设,以及它什么时候会失效</h3>
+<table>
+<tr><th>假设</th><th>支撑证据</th><th>失效条件</th></tr>
+<tr><td><b>A1 · 高斯数量是每步成本的主项</b>,而"真正需要加密的位置"是稀疏的</td><td>表 2:证据引导密度控制把高斯数减少 24–29%(本笔记按表 2 手算为 25–28%),同时 PSNR/SSIM 几乎不变</td><td>若场景是<b>均匀高频</b>的(整片草地、整面砖墙),探针会大面积满足条件 → 选择性创建退化成 SAD-GS 的全量创建,收益消失。论文用 flowers / bicycle 的草地做定性展示,但没有单独量化"高频场景上密度控制贡献多少"。</td></tr>
+<tr><td><b>A2 · 优化器的二阶矩 $v_i$ 可作为"删除代价"的代理</b>,无需额外渲染</td><td>附录 B 图 6:首次剪枝时本方法引起的 loss 上升与 Speedy-Splat(需额外渲染)相当,远低于纯 opacity 剪枝;最终 PSNR 27.32 vs Speedy-Splat 27.33 vs opacity 27.19</td><td>式(2)依赖 <b>"假设已收敛(近驻点)"</b>使一阶项消失。若迭代太少、还在大幅下降,一阶梯度项不为零,估计会偏。论文的快速档恰好是 1000 步,离"收敛"很远 —— 这是本笔记认为最值得追的一点,见 §15。</td></tr>
+<tr><td><b>A3 · 单卡、单一 GPU 架构上做深度 kernel 级优化是划算的</b></td><td>全部实验在单张 RTX 5090;论文 Limitations 自陈 "Our evaluation is also limited to a single GPU platform"</td><td>跨架构可移植性未验证。README 要求 compute capability ≥ 8.0,源码里用了 FP8($\text{e4m3}$)与 <code>half2</code> 打包指令,这些在 Ampere 上的行为与 Blackwell 不同,作者自己把"探索不同 GPU 架构的 kernel 配置与精度策略"列为未来工作。</td></tr>
+</table>
+<div class="callout warn"><b>需要说清的一点:</b>论文 §1 的目标句是 "Bringing optimization to real-time speeds would allow users to inspect and refine a reconstruction as they acquire images"。<b>但 0.60 s 这个数字的计时起点是"场景已加载、GPU 已就绪、位姿与点云已有"</b>(<code>train.py:36</code> 在 <code>prepare_training_state</code> 之后才起表),不含 COLMAP。真正的交互式采集链路里,SfM 仍是分钟级。论文在 §4.5 用 i3DGS(在线估计位姿)正面处理了这个问题,但那部分的时间是 55.0 s / 48.1 s 的<b>总处理时间</b>,不是 0.6 s。引用这篇时不要把两个数字混用。</div>
+</section>
+
+<section class="section" id="s3">
+<h2><span class="num">3</span>算法总体框架</h2>
+<h3>3.1 输入 / 输出定义</h3>
+<ul>
+<li><b>输入</b>:$M$ 张带 COLMAP 位姿的 RGB 图像 $\{I_i\}_{i=1}^{M}$(每 8 张留 1 张做测试,<code>scene/dataset_readers.py:31</code> 的 <code>rows[::8]</code>) + 稀疏点云 <code>points3D.ply</code>(<code>dataset_readers.py:38-53</code>,缺失时从 <code>points3D.bin</code> 转换)。<b>不需要</b>稠密点云、<b>不需要</b> GT depth、<b>不需要</b>预训练权重。</li>
+<li><b>输出</b>:一套显式 3D 高斯(位置 / 协方差 / 不透明度 / SH 系数),可直接 PLY 落盘,也可交给自带的 Vulkan viewer 实时浏览。</li>
+<li><b>评测协议</b>:Mip-NeRF360 9 场景(户外用 <code>images_4</code>、室内用 <code>images_2</code> 预降采样图)、Tanks&amp;Temples 2 场景、Deep Blending 2 场景,共 13 个场景。指标 PSNR / SSIM / LPIPS / 训练时间(s) / 渲染 FPS / 高斯数 N。</li>
+</ul>
+<h3>3.2 符号表</h3>
+<table>
+<tr><th>符号</th><th>含义</th><th>维度 / 取值</th><th>出处</th></tr>
+<tr><td>$\mathcal{L}$</td><td>图像空间训练损失($\mathcal{L}_1$ + D-SSIM + $\mathcal{L}_2$)</td><td>标量</td><td>式(3)</td></tr>
+<tr><td>$o_i,\ \tilde{o}_i$</td><td>第 $i$ 个高斯的不透明度 / 其 pre-sigmoid 参数,$o_i=\sigma(\tilde{o}_i)$</td><td>标量,(0,1)</td><td>§3.2</td></tr>
+<tr><td>$H_i$</td><td>$\mathcal{L}$ 对 $o_i$ 的 Hessian,$\partial^2\mathcal{L}/\partial o_i^2$</td><td>标量</td><td>式(1)</td></tr>
+<tr><td>$v_i$</td><td>Adam 维护的 <b>opacity 梯度平方的滑动平均</b>(二阶矩)</td><td>标量</td><td>式(2)</td></tr>
+<tr><td>$\Delta\mathcal{L}_i$</td><td>把第 $i$ 个高斯不透明度置零导致的损失增量估计</td><td>标量,$\approx \tfrac12 v_i/(1-o_i)^2$</td><td>式(2)</td></tr>
+<tr><td>$\mathbf{C}$</td><td>渲染出的颜色</td><td>像素级 RGB</td><td>§3.2</td></tr>
+<tr><td>$\lVert\partial\mathcal{L}/\partial\mathbf{C}\rVert_1$</td><td>探针投影像素处的颜色损失梯度 $L_1$ 范数,用作"残余误差"代理</td><td>每探针一个标量</td><td>§3.2</td></tr>
+<tr><td>$n_x,n_y,n_z$</td><td>结构感知加密沿三条主轴的子高斯划分数</td><td>整数,SAD-GS 决定</td><td>§3.2</td></tr>
+<tr><td><code>kProbeCells</code></td><td>探针晶格总数</td><td><b>27</b>(3×3×3)</td><td><code>statistics_kernels.h:13-15</code></td></tr>
+<tr><td><code>kExponentBlockGaussians</code></td><td>MX 量化共享 scale 的高斯块大小</td><td><b>32</b></td><td><code>common/formats.h:23</code></td></tr>
+<tr><td><code>kMaxBatchViews</code></td><td>单次多视角光栅化的最大视角数</td><td><b>8</b></td><td><code>common/batch.h:5</code></td></tr>
+<tr><td>$\lambda,\ \lambda_2$</td><td>D-SSIM 权重 / $\mathcal{L}_2$ 权重</td><td>0.65(M360,DB) 或 1.0(T&amp;T) / 6</td><td>表 6</td></tr>
+</table>
+<h3>3.3 阶段划分</h3>
+<p>论文把方法组织成<b>四层叠加</b>,每层都独立可测(表 2 的六行就是这四层加两个系统子项的逐行累积):</p>
+<div class="mermaid">
+flowchart TD
+    IN["输入: M 张带 COLMAP 位姿的图像<br/>+ 稀疏点云 points3D.ply"] --> L1
+    subgraph L1["第 1 层 · Base Pipeline(§3.1,集成他人组件)"]
+        A1["SAD-GS 结构感知加密<br/>局部纹理波长判定"] --> A2["Improved-GS Long-Axis Split<br/>+ GDAGS 冲突像素梯度加权"]
+        A2 --> A3["LiteGS: Morton 排序 + heavy-first tile 调度<br/>+ 剔除永不可见高斯 + 16×8 tile + 半精度 blending"]
+        A3 --> A4["Taming-3DGS: 只更新可见高斯<br/>AdamW-GS: scale 解耦正则"]
+        A4 --> A5["ResGS: 分辨率 4×→2×→1× 渐进<br/>SuGaR 二元熵: opacity 推向 0/1"]
+    end
+    L1 --> L2
+    subgraph L2["第 2 层 · 证据引导密度控制(§3.2,本文算法贡献)"]
+        B1["每高斯 3×3×3 探针晶格<br/>累积: 拆分数条件 + 颜色损失梯度"] --> B2["选择性创建子高斯<br/>仅在 双条件满足 的探针处"]
+        B1 --> B3["优化器引导剪枝<br/>ΔL_i ≈ ½ v_i /(1-o_i)²  取最小 25%"]
+    end
+    L2 --> L3
+    subgraph L3["第 3 层 · 系统优化(§3.3)"]
+        C1["3.3.1 开销: kernel 融合 + 零 CPU 回读<br/>+ CUDA Graph 重放 + 跳过视锥外投影"] --> C2["3.3.2 存储: MXINT8 SH + MXFP8 优化器状态<br/>+ backward 内融合更新 + 预分配"]
+        C2 --> C3["3.3.3 光栅化: 多视角合并成一张大图<br/>+ 分组负载均衡 + half2 + 直接损失梯度"]
+    end
+    L3 --> L4
+    subgraph L4["第 4 层 · 训练 Recipe(§4.1)"]
+        D1["batch 4→2(第 800 步)<br/>1000 步 / 1600 步(Quality)"] --> D2["分辨率 4×→2×→1×(400/600)<br/>SH 阶数 150/350/550"]
+    end
+    L4 --> OUT["输出: PLY(可被 Vulkan viewer 实时加载)<br/>或直接交给在线/流式 4D 系统"]
+    style IN fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style OUT fill:#dcfce7,stroke:#22c55e,color:#14532d
+    style L1 fill:#f1f5f9,stroke:#94a3b8,color:#0f172a
+    style L2 fill:#ede9fe,stroke:#8b5cf6,color:#2e1065
+    style L3 fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style L4 fill:#ffe4e6,stroke:#f43f5e,color:#881337
+</div>
+<p class="note"><b>为什么要分层:</b>第 1 层是"别人的零件",目的是把起跑线放在 26.0 s 而不是 3DGS 的 820 s;第 2 层是本文唯一的算法创新;第 3 层是本文的工程主体(在表 2 里贡献了 26.0 → 1.78 s);第 4 层是把前两层腾出的效率<b>兑换成更少的迭代</b>(1.78 → 0.60 s)。<b>四层里只有第 2 层是"新方法"</b>,其余三层都是重实现与调参 —— 这是本笔记对该文定位的核心判断。</p>
+</section>
+
+<section class="section" id="s4">
+<h2><span class="num">4</span>模块一:Base Pipeline(六件套集成)</h2>
+<p>§3.1 明确说这不是原创,而是把六个已有工作的组件集成成一条"起跑线"。它的价值在于<b>让后续每一步的加速都建立在更快的基线上</b>,也使得表 2 的第一行(SAD-GS 40.8 s)到第二行(Base pipeline 26.0 s)就已经领先 36%。</p>
+<table>
+<tr><th>组件</th><th>来源</th><th>作用</th><th>本文做了 / 没做什么</th></tr>
+<tr><td>结构感知加密</td><td>SAD-GS</td><td>用训练图像的<b>结构张量图</b>估计局部纹理波长;高斯投影范围超过该波长就拆分,沿三条主轴一步切成 $n_x\times n_y\times n_z$ 规则网格。几千步即可收敛</td><td><b>沿用</b>,但把结构张量预计算也融合成 CUDA kernel:0.55 s → <b>0.004 s</b> 每场景(§4.1 Baselines)</td></tr>
+<tr><td>长轴拆分</td><td>Improved-GS</td><td>沿最长轴拆分,缓解各向异性高斯</td><td>沿用</td></tr>
+<tr><td>冲突像素梯度加权</td><td>GDAGS</td><td>对"像素梯度互相冲突"的高斯加权,提高精修针对性</td><td>沿用</td></tr>
+<tr><td>Morton 排序 / heavy-first tile 调度 / 剔除永不可见高斯 / 16×8 tile / 半精度 blending</td><td>LiteGS</td><td>局部性、负载均衡、减少无效工作</td><td><b>沿用</b>(16×8 tile 见 <code>formats.h:81-83</code>);heavy-first 调度在 §3.3.3 被<b>替换</b>为分组近似</td></tr>
+<tr><td>只更新可见高斯</td><td>Taming-3DGS</td><td>每步只对当前视角可见的高斯做参数更新</td><td>沿用</td></tr>
+<tr><td>scale 解耦属性正则</td><td>AdamW-GS</td><td>周期性衰减优化器状态,补回"跳过更新"损失的质量</td><td>沿用</td></tr>
+<tr><td>分辨率渐进</td><td>ResGS</td><td>训练早期用低分辨率降低渲染成本</td><td><b>沿用并调参</b>:4×→2×→1×,切换点在第 400 / 600 步</td></tr>
+<tr><td>opacity 二元熵正则</td><td>SuGaR(机制)/ ShorterSplatting(目标)</td><td>把不透明度推向 0 或 1,<b>缩短每个像素的高斯列表</b></td><td>沿用机制,但<b>换了正则器</b>:论文原句"pursuing ShorterSplatting's objective through a different regularizer"。权重 <code>lambda_opacity_entropy=0.03</code>,窗口 100 步、步距 2</td></tr>
+</table>
+<div class="callout tip"><b>集成层的实测收益(表 2 第 1→2 行):</b>Mip-NeRF360 40.8 s → 26.0 s、T&amp;T 69.8 s → 55.9 s、Deep Blending 31.4 s → 23.1 s,即 <b>19.9%–36.3%</b>(论文写 "20–36%",本笔记按表 2 原始值手算复核 ✅)。质量侧 M360 PSNR 27.21→27.23、T&amp;T 23.54→23.64、DB 29.89→30.04,<b>全部不降反升</b>。这是一层"免费"的加速。</div>
+</section>
+
+<section class="section" id="s5">
+<h2><span class="num">5</span>模块二:证据引导密度控制</h2>
+<p>这是本文唯一的<b>算法</b>贡献(§3.2 原句 "our algorithmic contribution is evidence-guided density control")。它同时改两头:<b>怎么加密</b>与<b>怎么剪枝</b>,且两个决策都复用训练过程中已经产生的数据,<b>不增加任何额外渲染</b>。</p>
+
+<h3>5.1 选择性创建子高斯(Selective Child Creation)</h3>
+<div class="figure"><img src="images/2612.29510/fig_density.svg" loading="lazy" alt="图2:探针点加密示意,每个高斯内部一个 3×3×3 探针晶格,拆分时只在满足条件的探针处生成子高斯"><div class="caption"><b>图2</b>(论文 Figure 3)<b>探针点加密。</b>训练期间每个高斯在一个固定的 3×3×3 晶格上收集统计(共 27 个探针,位于近似子高斯位置);拆分时<b>只在满足判据的探针处</b>创建子高斯。右侧示意了 $n_z=2$、$n_x=3$ 这类非对称划分下"部分探针满足、部分不满足"的情形。源码常量:<code>statistics_kernels.h:13-15</code> 定义 <code>kProbeAxisCells=3</code> / <code>kProbePlaneCells=9</code> / <code>kProbeCells=27</code>,<code>:17-19</code> 给出 <code>probeCellX/Y/Z</code> 的索引分解。</div></div>
+<p><b>要解决的问题:</b>SAD-GS 判定某个高斯"该拆"之后,会<b>无差别地</b>沿每条主轴切成完整的 $n_x\times n_y\times n_z$ 规则网格。但一个高斯内部往往只有局部区域真的缺细节(比如车轮辐条边缘需要,而同一高斯覆盖的平滑背景不需要)。全量创建既浪费渲染/更新成本,又引入冗余高斯。</p>
+<p><b>难点:</b>候选子高斯的位置<b>只在拆分那一刻才确定</b>,提前无法在正确位置采样统计。论文的解法是<b>先在近似位置布探针、训练中持续累积、拆分时一次性决策</b>:</p>
+<ol>
+<li><b>布探针</b>:每个高斯内部放固定的 3×3×3 晶格,探针位于"近似子高斯位置"(approximate child locations),半径由 <code>--probe_radius 1.0</code> 控制。</li>
+<li><b>累积两类统计</b>(每 <code>freq_stats_interval=20</code> 步收集一次,只在需要时才收集,见 §3.3.1 "Avoiding unnecessary computation"):
+  <ul>
+  <li><b>拆分数条件</b>:该探针是否满足父高斯的拆分判据 —— 源码里对应 <code>probe_split_ratio_threshold=0.6</code>;</li>
+  <li><b>残余误差代理</b>:该探针<b>投影像素处</b>的颜色损失梯度幅值 $\lVert\partial\mathcal{L}/\partial\mathbf{C}\rVert_1$,相对整个晶格的平均值 —— 阈值 <code>probe_loss_ratio_threshold=0.7</code>。</li>
+  </ul>
+</li>
+<li><b>拆分时决策</b>:只有<b>同时</b>满足"该拆"(<code>raw_score &gt; probe_split_ratio_threshold</code>)与"仍有大量残余误差"(<code>loss_rel &gt;= probe_loss_ratio_threshold</code>)的探针才创建子高斯。源码 <code>densification_kernels.cu:160-199</code> 的 <code>probeKeepBits</code> 把 27 个探针的保留位压成一个 27-bit 掩码,随后 <code>:285-318</code> 按掩码做前缀和式的子高斯索引映射(避免逐个分支)。</li>
+</ol>
+<div class="callout key"><b>机制解释(为什么这样有效):</b>3×3×3 晶格相对"每条主轴独立划分"是<b>过采样</b>的 —— 真实子高斯网格可能是 $n_x{=}3,n_z{=}2$ 这种不对称形状,27 个探针覆盖了它的所有候选位置及邻域。这样既能在拆分前累积统计,又不要求提前知道精确的 $n$。代价是每个高斯多存 27 个计数 + 27 个梯度标量(<code>storage.cpp:120-122</code>:<code>kProbeCount [capacity, 27] int32</code> + <code>kProbeLossgrad [capacity, 27] float32</code>),按 1.5M 高斯算约 27×8×1.5M ≈ <b>324 MB</b> —— 这是本笔记按源码形状估算的量级,<span class="uncertain">⚠️【待核实】</span>论文未报告显存占用,需实机确认。</div>
+
+<h3>5.2 优化器引导剪枝(Optimizer-Guided Pruning)</h3>
+<p><b>出发点:</b>删掉一个高斯 $\equiv$ 把它的不透明度置零。那么"删掉它损失会涨多少"可以对该高斯的不透明度做<b>二阶 Taylor 展开</b>:</p>
+<div class="equation">
+$$\Delta\mathcal{L}_i=\mathcal{L}\big|_{o_i=0}-\mathcal{L}\approx-\frac{\partial\mathcal{L}}{\partial o_i}\,o_i+\frac{1}{2}\,H_i\,o_i^2,\qquad H_i=\frac{\partial^2\mathcal{L}}{\partial o_i^2}$$
+<span class="tag">(式 1)</span>
+</div>
+<p><b>两个简化:</b></p>
+<ol>
+<li><b>假设已收敛</b>(近驻点),一阶项消失:$\Delta\mathcal{L}_i\approx\tfrac12 H_i o_i^2$。</li>
+<li><b>Fisher 近似</b>用"训练视角上的梯度平方均值"估计 $H_i$。但直接算这个均值<b>需要在每次剪枝时渲染所有视角</b> —— 代价不可接受。作者的关键取巧是:<b>Adam 优化器本来就维护着梯度平方的滑动平均 $v_i$</b>,直接拿来用,零额外成本。</li>
+</ol>
+<p>由于优化器作用在 pre-sigmoid 参数 $\tilde{o}_i$ 上而 $o_i=\sigma(\tilde{o}_i)$,用 $\partial o_i/\partial\tilde{o}_i=o_i(1-o_i)$ 换元:</p>
+<div class="equation">
+$$\Delta\mathcal{L}_i\approx\frac{1}{2}\,\mathbb{E}\bigl[(\partial\mathcal{L}/\partial o_{i})^{2}\bigr]\,o_{i}^{2}=\frac{1}{2}\,\frac{\mathbb{E}\bigl[(\partial\mathcal{L}/\partial\tilde{o}_{i})^{2}\bigr]\,o_{i}^{2}}{\bigl(o_{i}(1-o_{i})\bigr)^{2}}\approx\frac{1}{2}\,\frac{v_i}{(1-o_i)^{2}}$$
+<span class="tag">(式 2)</span>
+</div>
+<p>每次密度控制时,<b>删掉估计损失增量最小的那 25% 高斯</b>(<code>--optimizer_prune_fraction 0.25</code>,Quality 档为 0.1)。选点由 <code>prune_select.cuh</code> 里的 GPU 基数选择 kernel 完成(<code>:242-253</code> 的 <code>select</code> 直接给出 <code>prune_mask</code>),<b>不需要 CPU 参与排序</b>。</p>
+<div class="callout warn"><b>式(2) 的一个隐含风险,论文没讨论:</b>$\tfrac12 v_i/(1-o_i)^2$ 在 $o_i\to 1$ 时分母趋零,得分会爆炸 —— 这意味着<b>不透明度接近 1 的高斯几乎不会被这个准则剪掉</b>,哪怕它其实是冗余的。这在直觉上是对的(高不透明度确实贡献大),但也意味着该准则与"纯 opacity 剪枝"在极端处趋同,无法剪掉"又实又冗余"的高斯(如两个几乎重合的不透明高斯)。这是 §15 的一条改进方向。</div>
+
+<h3>5.3 模块内部流程图</h3>
+<div class="mermaid">
+flowchart TD
+    S["训练迭代(每 freq_stats_interval=20 步)"] --> P1["前向: 渲染 + 累积投影/密度统计"]
+    P1 --> P2["在 27 个探针处记录:<br/>① 拆分判据原始分 raw_score<br/>② 该探针投影像素的 ‖∂L/∂C‖₁"]
+    P2 --> P3{"iteration ∈ density_iterations ?"}
+    P3 -- 否 --> S
+    P3 -- 是 --> K1
+    subgraph DC["densify_and_prune(iteration)"]
+        K1["每高斯聚合 27 个探针的统计<br/>probeKeepBits 压成 27-bit 掩码"] --> K2["选择性创建:<br/>raw_score>0.6 且 loss_rel≥0.7 的探针才生成子高斯"]
+        K2 --> K3["优化器引导剪枝:<br/>得分 ½v_i/(1-o_i)²,基数选择取最小 25%"]
+        K3 --> K4["合并 增/删,一次性重排存储<br/>(每密度控制步只重排一次)"]
+    end
+    K4 --> S
+    style S fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style DC fill:#ede9fe,stroke:#8b5cf6,color:#2e1065
+</div>
+<h3>5.4 该模块的监督信号</h3>
+<p>密度控制本身<b>不引入新损失项</b>。它消费的是训练主损失已经产生的两类量:① 渲染图像对颜色的梯度 $\partial\mathcal{L}/\partial\mathbf{C}$(来自 loss kernel);② Adam 对 opacity 参数的二阶矩 $v_i$(优化器状态)。<b>"无额外渲染"</b>是这一节反复强调的约束 —— 对比 Speedy-Splat 的敏感度分数需要额外渲染全部视角(§附录 B)。</p>
+</section>
+
+<section class="section" id="s6">
+<h2><span class="num">6</span>模块三:系统优化三组</h2>
+<p>§3.3 是本文的工程主体。三组优化各自针对一类成本,在表 3 的 GPU profile 上可以清楚看到各自的贡献。</p>
+<div class="figure"><img src="images/2612.29510/fig2.svg" loading="lazy" alt="图3:单次训练迭代的时间线,SAD-GS 对两视角 batch 逐视角重复前向反向,InstantGS 对两视角合跑一次前向反向,GPU 空闲间隙大幅缩小"><div class="caption"><b>图3</b>(论文 Figure 2)<b>单次训练迭代的时间线对比</b>(bonsai 场景,同一个两视角 batch)。SAD-GS 对每个视角<b>分别</b>跑一次前向 + 一次反向,重复了执行开销;InstantGS 把两个视角<b>合跑一次前向 + 一次反向</b>。颜色表示训练阶段,灰色间隙是 GPU 空闲。论文表 3 给出量化:Mip-NeRF360 全程空闲时间 SAD-GS <b>2875 ms</b> → InstantGS <b>4 ms</b>。</div></div>
+
+<h3>6.1 训练开销消除(§3.3.1)</h3>
+<table>
+<tr><th>手段</th><th>具体做法</th><th>消除的成本</th></tr>
+<tr><td><b>Kernel 融合</b></td><td>把参数激活、密度控制统计、密度控制操作、SAD-GS 的结构张量预计算,各自融合成自定义 CUDA kernel</td><td>kernel 启动次数 + 中间结果经 GPU 内存往返</td></tr>
+<tr><td><b>零 CPU–GPU 同步</b></td><td>可见性选择与密度控制的中间结果<b>留在 GPU 上</b>,不再每步回读 CPU</td><td>回读会强制同步、打断异步执行流水线</td></tr>
+<tr><td><b>CUDA Graph</b></td><td>把可复用的 kernel 序列打包成 CUDA Graph 跨迭代<b>重放</b>;高斯数变化时<b>只更新 grid 维度与 kernel 参数,不重建图</b></td><td>每步的 CPU 侧 dispatch 开销</td></tr>
+<tr><td><b>跳过无用计算</b></td><td>跳过视锥外高斯的投影;频率统计与密度统计<b>只在需要时收集</b></td><td>"输出没被用却仍在跑"的算子</td></tr>
+<tr><td><b>预计算与复用</b></td><td>相机矩阵、GT 图像、光栅化缓冲只准备一次,跨迭代复用</td><td>反复拷贝与分配</td></tr>
+</table>
+<p class="note"><b>源码线索:</b><code>instantgs/common/launch_graph.h</code>(8332 字节)专门负责 CUDA Graph 的构建与 kernel 参数热更新;训练主循环在 <code>train.py:37-43</code> 里只做两件事 —— <code>training_state.train_step(iteration)</code> 与按 <code>density_iterations</code> 触发 <code>densify_and_prune</code>,<b>循环体里没有任何 CPU 侧分支判断或张量形状计算</b>,这正是"整步可被 CUDA Graph 捕获"的形态。</p>
+
+<h3>6.2 高斯存储与参数更新(§3.3.2)</h3>
+<div class="grid-2">
+<div class="card"><h4>精度与内存布局</h4>
+<p>基线用 FP32 存参数、梯度、优化器状态。本文改为:</p>
+<ul>
+<li><b>高阶 SH 系数 → MXINT8</b>(<code>formats.h:10</code> <code>ShRestValue = std::int8_t</code>)</li>
+<li><b>优化器状态 → MXFP8</b>(<code>formats.h:12-14</code> <code>AdamElementWord = int16</code> 装两个 e4m3、<code>AdamExponent = int8</code>)</li>
+<li><b>每 32 个连续高斯共享一个 scale</b>(<code>formats.h:23</code> <code>kExponentBlockGaussians = 32</code>)</li>
+<li>SH 系数数组从 <b>N×45 转置为 45×N</b>,让处理相邻高斯的线程访问相邻地址</li>
+</ul>
+<p class="note" style="margin-top:10px">量化实现见 <code>quantization.cuh</code>:<code>:92-102</code> 的 <code>dequantizeWord</code> 用 <code>__nv_cvt_fp8x2_to_halfraw2</code> 解 e4m3 并乘 <code>pow2(指数)</code>;<code>:149-152</code> 的 <code>quantizeShRest</code> 做 INT8 量化;<code>:114-118</code> 的 <code>roundStochasticNonNegative</code> 对 FP8 的一个分量做<b>随机舍入</b>以避免系统性偏差。</p>
+</div>
+<div class="card"><h4>融合参数更新 + 预分配</h4>
+<p><b>融合更新</b>(灵感来自 Faster-GS / VkSplat):不再"backward 写梯度到显存 → 独立 optimizer step 再读回",而是<b>在 backward 里直接用梯度更新参数与优化器状态</b>,同一次更新里顺带施加 opacity 与 scale 正则。梯度张量的中间读写被彻底消除。</p>
+<p><b>预分配</b>:参数、优化器状态、密度控制统计都按带余量的容量预分配,只在容量耗尽时扩容;存储重排<b>每个密度控制步只做一次</b>(在增删都完成后)。</p>
+<p class="note" style="margin-top:10px">源码:<code>storage.cpp:44-47</code> 的 <code>storageCapacity</code> 把容量向上对齐到 128 的倍数;<code>storage.cpp:78-99</code> 的 <code>planStorageGrowth</code> 按字节数降序规划拷贝;<code>arguments/__init__.py:24</code> 的 <code>--initial_capacity 2000000</code> 是初始容量默认值。</p>
+</div>
+</div>
+
+<h3>6.3 光栅化与损失计算(§3.3.3)</h3>
+<table>
+<tr><th>子项</th><th>做法</th><th>为什么这样设计</th></tr>
+<tr><td><b>排序</b></td><td>预分配带余量的 buffer;用<b>直接从 GPU 内存读 count 的基数排序</b>;把高斯索引、tile 索引、量化深度<b>打包成一个 64-bit key</b>,省掉独立的 value 数组</td><td>基线每步都要把 Gaussian–tile pair 数回读 CPU 做 buffer 分配与排序 → 每步强制同步。打包后整个训练迭代<b>可以作为单个 CUDA Graph 执行</b></td></tr>
+<tr><td><b>多视角 batch</b></td><td>把 batch 内所有视角<b>当成一张大图</b>,只建一份 pair 列表,前向反向各执行一次</td><td>逐视角重复执行开销 → 摊薄;更重要的是<b>每视角成本随 batch 增大而下降</b>,于是可以开更大 batch、少跑迭代(这是第 4 层 recipe 的前提)</td></tr>
+<tr><td><b>负载均衡</b></td><td>不再严格按 pair 数排序重 tile,而是<b>把 pair 数相近的 tile 分组</b>保留近似 heavy-first 顺序(调度成本更低);前向把重 tile 的 alpha blending <b>拆到多个 thread block</b>;反向让<b>多个 warp 处理同一 tile 的不同高斯段</b>,每个 warp 从前向保存的段边界逐像素 blending state 起算</td><td>暴露更多并行度。严格排序本身有成本,分组近似是"用一点点顺序损失换调度开销"</td></tr>
+<tr><td><b>半精度光栅化</b></td><td>在 LiteGS 的半精度 blending 之上,用 <code>half2</code> 打包指令<b>一次算两个连续高斯的 alpha</b></td><td><code>half2</code> 一条指令处理两个值,直接减半指令数</td></tr>
+<tr><td><b>直接损失梯度</b></td><td>在<b>单个 kernel 里直接算出完整图像空间训练损失的梯度</b>,不显式求标量 loss、不存中间张量;SSIM 窗口从标准 11×11 缩到 <b>3×3</b></td><td>基线用 Taming-3DGS 的 fused SSIM,还要对 loss 求值过程做反向传播 —— 存了一堆本不必要的中间量。3×3 窗口进一步减少计算,论文称"对重建质量影响很小"</td></tr>
+</table>
+<p class="note"><b>源码核对:</b>SSIM 窗口 3×3 由 <code>training/loss.cu:19</code> 的 <code>static_assert(kWindowTaps == 3)</code> 编译期断言保证,<code>:23</code> 给出对应的高斯权重 <code>{0.384397341753f, 0.307801329123f}</code>(半径 1 的二项式核);tile 尺寸 16×8 见 <code>formats.h:81-83</code>;batch 上限 8 见 <code>common/batch.h:5</code>,并由 <code>arguments/__init__.py:180-181</code> 的 <code>check_option</code> 强制校验(超出即报错)。</p>
+
+<h3>6.4 三组的量化贡献(表 3,Mip-NeRF360 全程)</h3>
+<table>
+<tr><th>配置</th><th>GPU 空闲 ↓</th><th>内存流量 ↓</th><th>执行指令 ↓</th><th>训练时间 ↓</th></tr>
+<tr><td>SAD-GS</td><td>2875 ms</td><td>34.93 TB</td><td>15.41 T</td><td>40.8 s</td></tr>
+<tr><td>Base pipeline</td><td>2774 ms</td><td>22.40 TB</td><td>6.54 T</td><td>26.0 s</td></tr>
+<tr><td>+ 密度控制</td><td>3025 ms</td><td>16.74 TB</td><td>5.65 T</td><td>22.1 s</td></tr>
+<tr><td>+ 开销消除</td><td>385 ms</td><td>10.39 TB</td><td>4.22 T</td><td>12.2 s</td></tr>
+<tr><td>+ 存储与更新</td><td>302 ms</td><td>4.06 TB</td><td>4.01 T</td><td>7.65 s</td></tr>
+<tr><td>+ 光栅化与损失</td><td>12 ms</td><td>1.50 TB</td><td>1.49 T</td><td>1.78 s</td></tr>
+<tr class="best"><td><b>+ Recipe(= InstantGS)</b></td><td class="best"><b>4 ms</b></td><td class="best"><b>0.48 TB</b></td><td class="best"><b>0.55 T</b></td><td class="best"><b>0.60 s</b></td></tr>
+</table>
+<p class="note">口径:内存流量 = L2 cache 与 GPU 内存之间传输的字节数;指令数<b>按 warp 计一次</b>(论文 §4.4 "GPU profile" 原文)。工具为 NVIDIA Nsight Systems + Nsight Compute。<b>值得注意的一格</b>:"+ 密度控制"那行空闲时间<b>反而从 2774 ms 涨到 3025 ms</b>(密度控制本身引入了新的 kernel 边界),但因为高斯变少,内存流量与指令数都降了,总时间仍然从 26.0 s 降到 22.1 s。</p>
+<div class="callout tip"><b>最重要的一行解读:</b>"+ 光栅化与损失"单步就把 7.65 s 打到 1.78 s(<b>4.3×</b>),而且空闲时间从 302 ms 掉到 12 ms。这一行里装的是多视角合并、分组负载均衡、half2、直接损失梯度四个改动 —— 也就是说<b>光栅化与 loss 的实现方式,比密度控制算法对总时间的贡献大得多</b>。这也印证了 §1 的论点:当单算子已经很快,瓶颈在训练循环的执行结构上。</div>
+</section>
+
+<section class="section" id="s7">
+<h2><span class="num">7</span>训练 Recipe:大 batch 换少迭代</h2>
+<p>§4.1 的逻辑很直接:前三层把"处理一个 batch 的成本"降下来之后,原基线的训练配置<b>不再是最优的</b> —— 多视角光栅化让每视角成本随 batch 增大而下降,那么"用更大 batch、更少迭代"就比"小 batch、很多迭代"更划算。作者据此重调超参,<b>并且跨数据集只用同一套配置,只有 D-SSIM 权重 $\lambda$ 例外</b>。</p>
+<div class="grid-2">
+<div class="card"><h4>InstantGS(快速档,1000 步)</h4>
+<ul>
+<li>迭代数:<b>1000</b>(<code>arguments/__init__.py:32</code>)</li>
+<li>batch:<b>4 → 2</b>,第 <b>800</b> 步切换(<code>:36-37</code>)</li>
+<li>分辨率:<b>4× → 2× → 1×</b>,第 <b>400 / 600</b> 步(<code>:34-35</code>)</li>
+<li>SH 阶数递增:<b>150 / 350 / 550</b>(<code>:33</code>)</li>
+<li>最终位置学习率 <b>5e-6</b>、SH rest 学习率 <b>6.5e-4</b>、scale lr <b>4e-2 → 1e-2</b>、rotation lr <b>4e-3 → 2e-3</b></li>
+<li>Adam <b>β₁=0.6、β₂=0.9985</b>(<code>:51-52</code>,注意 β₁ 远低于常规 0.9)</li>
+<li>SSIM 窗口 <b>3×3</b>、$\lambda_2=6$、scale 正则 <b>1e-7</b>、opacity 熵 <b>0.03</b></li>
+<li>密度控制:AbsGS 间隔 40、梯度阈值 5e-4;SAD-GS 间隔 200;频率统计间隔 20</li>
+<li>剪枝:opacity 阈值 0.05、优化器引导比例 <b>0.25</b>、剪枝发生在第 <b>500 / 750</b> 步</li>
+<li>探针:半径 1.0、拆分数阈值 0.6、误差阈值 0.7</li>
+</ul>
+</div>
+<div class="card"><h4>InstantGS (Quality,1600 步)</h4>
+<ul>
+<li>迭代数:<b>1600</b>(<code>full_eval.py:37</code>)</li>
+<li>batch:<b>8 → 2</b>,第 <b>900</b> 步切换(触到 <code>MAX_BATCH_SIZE=8</code> 上限)</li>
+<li>分辨率:<b>8× → 4× → 2× → 1×</b>,第 <b>400 / 500 / 750</b> 步</li>
+<li>SH 阶数递增:<b>50 / 150 / 300</b>(更早升阶)</li>
+<li>$\lambda_2$:<b>50</b>(M360)/ <b>15</b>(T&amp;T, DB) —— 比快速档的 6 大一个量级</li>
+<li>opacity 熵降到 <b>1e-3</b>(快速档 0.03)、opacity 剪枝阈值 <b>0.01</b></li>
+<li>优化器引导剪枝比例降到 <b>0.1</b>;剪枝步数密集到 <b>400–1000 每 50 步一次</b>(共 13 次)</li>
+<li>SAD-GS 间隔缩到 <b>100</b>、densify_until 延到 <b>900</b></li>
+<li>scale lr 减半(2e-2 → 5e-3)、child shrink 从 0.45 降到 <b>0.2</b></li>
+</ul>
+</div>
+</div>
+<table>
+<tr><th>数据集</th><th>图像目录</th><th>其它 flag</th><th>来源</th></tr>
+<tr><td>Mip-NeRF360 户外(bicycle / flowers / garden / stump / treehill)</td><td><code>-i images_4</code></td><td><code>--compact_box_mult 0.25 --lambda_dssim 0.65</code></td><td><code>full_eval.py:13</code></td></tr>
+<tr><td>Mip-NeRF360 室内(room / counter / kitchen / bonsai)</td><td><code>-i images_2</code></td><td><code>--compact_box_mult 0.25 --lambda_dssim 0.65</code></td><td><code>full_eval.py:14</code></td></tr>
+<tr><td>Tanks&amp;Temples(truck / train)</td><td><code>-i images</code></td><td><code>--compact_box_mult 0.7 --lambda_dssim 1</code></td><td><code>full_eval.py:15</code></td></tr>
+<tr><td>Deep Blending(drjohnson / playroom)</td><td><code>-i images</code></td><td><code>--compact_box_mult 0.25 --lambda_dssim 0.65</code></td><td><code>full_eval.py:16</code></td></tr>
+</table>
+<div class="callout warn"><b>关于 <code>--compact_box_mult</code>:</b>这个参数论文正文<b>完全没有提到</b>,只出现在源码与 README 的 benchmark flag 表里。从 <code>rasterizer/forward.cu:80-86</code> 的 <code>offGridBounds</code> 看,它是一个<b>视锥外高斯剔除的紧致包围盒系数</b>(与常量 <code>kOffGridExtent = 11.1</code> 相乘得到 <code>tmax_rotation</code> / <code>tmax_covariance</code> 两个阈值,用于判定"投影中心落在 tile 网格外的近平面高斯是否真的完全不可见")。Mip-NeRF360 与 Deep Blending 用 0.25、T&amp;T 用 0.7 —— 说明<b>这是逐数据集手调的</b>,而论文正文声称"跨数据集只用同一套配置,只有 λ 例外",两者存在张力。<span class="uncertain">⚠️【推测】</span>作者可能认为它属于"场景包围盒几何"而非优化超参,但它确实影响速度与质量。</div>
+</section>
+
+<section class="section" id="s8">
+<h2><span class="num">8</span>损失函数总表</h2>
+<div class="equation">
+$$\mathcal{L}=(1-\lambda)\,\mathcal{L}_{1}+\lambda\,\mathcal{L}_{\text{D-SSIM}}+\lambda_{2}\,\mathcal{L}_{2}$$
+<span class="tag">(式 3)</span>
+</div>
+<table>
+<tr><th>损失项</th><th>形式</th><th>权重(真值)</th><th>作用</th><th>出处</th></tr>
+<tr><td>$\mathcal{L}_1$</td><td>逐像素绝对误差</td><td>$1-\lambda$</td><td>3DGS 原有的光度项</td><td>§4.1</td></tr>
+<tr><td>$\mathcal{L}_{\text{D-SSIM}}$</td><td>$1-\text{SSIM}$,<b>窗口 3×3</b>(非标准 11×11)</td><td>$\lambda = $ <b>0.65</b>(M360 / DB)、<b>1.0</b>(T&amp;T)</td><td>结构相似性;窗口缩小以减少计算,论文称质量影响很小</td><td>表 6;<code>loss.cu:19</code></td></tr>
+<tr><td>$\mathcal{L}_2$</td><td>逐像素平方误差</td><td>$\lambda_2 = $ <b>6</b>(快速档)/ <b>50</b>(Quality,M360)/ <b>15</b>(Quality,T&amp;T·DB)</td><td><b>SAD-GS 引入的额外项,用于加速收敛</b> —— 这是能把迭代数压到 1000 的关键之一</td><td>§4.1、表 6;<code>arguments/__init__.py:59</code></td></tr>
+<tr><td>opacity 二元熵</td><td>SuGaR 的二元熵,把 opacity 推向 0 或 1</td><td><b>0.03</b>(快速档)/ <b>1e-3</b>(Quality)</td><td>缩短每个像素的高斯列表(追求 ShorterSplatting 的目标,但换用不同正则器)</td><td>§3.1、表 6;<code>:60-62</code></td></tr>
+<tr><td>scale 正则</td><td>AdamW-GS 的解耦属性正则</td><td><b>1e-7</b>,仅在 <code>i ≤ densify_until_iter</code>(700 / 900)时施加</td><td>抑制尺度膨胀;密度控制结束后关闭</td><td>§3.1、表 6;<code>arguments/schedule.py:87</code></td></tr>
+</table>
+<p class="note"><b>权重来源说明:</b>上表所有数值均来自附录表 6(论文正文说 "The supplementary material lists the hyperparameters")并与源码默认值逐一核对 —— <code>arguments/__init__.py:58-63</code> 的默认值是 <code>lambda_dssim=0.2</code>(会被 <code>full_eval.py</code> 传入的 0.65 / 1.0 覆盖)、<code>lambda_l2=6.0</code>、<code>lambda_opacity_entropy=0.03</code>、<code>opacity_entropy_window=100</code>、<code>opacity_entropy_stride=2</code>、<code>lambda_scale_reg=1e-7</code>,<b>与表 6 完全一致</b>。<code>instantgs/__init__.py:9-10</code> 给出 SSIM 常数 <code>C1 = 0.01²</code>、<code>C2 = 0.03²</code>(标准取值)。</p>
+<div class="callout tip"><b>实现上的一个细节值得注意:</b>论文 §3.3.3 说"直接在单个 kernel 里算出完整图像空间训练损失的<b>梯度</b>,不显式求标量 loss"。这意味着 <b>loss 的标量值在训练中根本不产生</b> —— <code>train.py</code> 的主循环里也确实没有 loss 打印,进度条只更新步数(<code>:41-42</code>)。这解释了为什么整个迭代能被 CUDA Graph 捕获:标量 loss 一旦要取回 CPU 就会强制同步。</div>
+</section>
+
+<section class="section" id="s9">
+<h2><span class="num">9</span>逻辑流程图:训练与推理</h2>
+<h3>9.1 训练流程(每场景一次,目标 &lt; 1 秒)</h3>
+<div class="mermaid">
+flowchart TD
+    T0["命令行: python train.py -s data/mipnerf360/bicycle<br/>-m output/bicycle --eval -i images_4<br/>--compact_box_mult 0.25 --lambda_dssim 0.65"] --> T1["Scene 加载: 读 COLMAP cameras.bin / images.bin<br/>每 8 张留 1 张做测试集"]
+    T1 --> T2["读 points3D.ply(缺失则从 points3D.bin 转)<br/>算场景半径 radius = 1.1 × max‖center − mean‖"]
+    T2 --> T3["training_schedule(args): 生成<br/>iteration_plan / density_iterations / sh_degrees"]
+    T3 --> T4["prepare_training_state:<br/>① 预分配 storage(初始容量 2,000,000,按 128 对齐)<br/>② 结构张量图预计算(融合 kernel,0.004 s)<br/>③ 采样 camera batch 序列"]
+    T4 --> T5["⏱ train_wall_start = perf_counter()  ← 论文 0.60 s 从这里起算"]
+    T5 --> T6["for iteration in range(1, 1000):"]
+    T6 --> T7["train_step(iteration)<br/>融合 kernel 序列,CUDA Graph 重放<br/>多视角合成一张大图 → 前向 → 融合 backward+Adam<br/>→ 直接损失梯度 kernel"]
+    T7 --> T8{"iteration ∈ density_iterations?"}
+    T8 -- 是 --> T9["densify_and_prune(iteration)<br/>探针选择性创建 + 优化器引导剪枝<br/>一次性重排存储"]
+    T9 --> T6
+    T8 -- 否 --> T6
+    T6 --> T10["finalize_training() + ⏱ 计时结束"]
+    T10 --> T11["report_training_stats: 写 results.json<br/>(train_time_sec / gaussian_number / peak_memory_bytes)"]
+    T11 --> T12["scene.save() → PLY 落盘<br/>或 --metrics_only 时直接评测试视角"]
+    style T5 fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style T10 fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    style T7 fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style T9 fill:#ede9fe,stroke:#8b5cf6,color:#2e1065
+</div>
+<h3>9.2 推理 / 渲染流程</h3>
+<div class="mermaid">
+flowchart LR
+    R0["PLY(训练产物)<br/>含 xyz / SH / opacity / scale / rotation"] --> R1["RenderState 构建<br/>prepare_render_state(scene, compact_box_mult)"]
+    R1 --> R2["逐视角 render(camera)<br/>共享加速光栅化"]
+    R2 --> R3["--fp16_image 可选<br/>在 PNG 取整前评分"]
+    R3 --> R4["ImageMetrics: PSNR / SSIM / LPIPS<br/>逐视角计分后取均值"]
+    R4 --> R5["report_fps: 逐帧 sync 计时<br/>跳过前 5 帧后算 FPS"]
+    R5 --> R6["或: instantgs-viewer -m output/bicycle<br/>Vulkan 实时交互查看(WASD + 右键)"]
+    style R0 fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style R6 fill:#dcfce7,stroke:#22c55e,color:#14532d
+</div>
+<p class="note"><b>FPS 口径(读源码得到,论文未写):</b><code>render.py:35-39</code> 对每个视角单独 <code>torch.cuda.synchronize()</code> 后用 <code>perf_counter</code> 计时;<code>:73-81</code> 的 <code>report_fps</code> <b>跳过前 5 帧</b>再算总帧数 / 总时间。因此表 1 的 FPS 是"稳态单视角渲染帧率",不含图像写盘(<code>writer.save_frames</code> 在计时区间外)。<b>另一个必须注意的口径</b>:Mip-NeRF360 的 FPS 建立在 <code>images_4</code> / <code>images_2</code> 降采样图上(户外约 1237×822),<b>跨数据集与跨论文的 FPS 不可直接横比</b>,详见 §11.3。</p>
+</section>
+
+<section class="section" id="s10">
+<h2><span class="num">10</span>⚙️ 工程实现细节(源码级)</h2>
+<p>仓库 <code>github.com/jonggul2/InstantGS</code>(Apache-2.0,165 个文件,含 Vulkan viewer 与 imgui 第三方代码)。本节所有数值均来自源码或 README,逐条标注 file:line。</p>
+
+<h3>10.1 依赖与安装</h3>
+<table>
+<tr><th>项</th><th>要求</th><th>出处</th></tr>
+<tr><td>OS</td><td><b>Linux</b>(README 明写 "Requires Linux")</td><td><code>README.md:29</code></td></tr>
+<tr><td>GPU</td><td>compute capability <b>≥ 8.0</b>(Ampere 及以上);<code>setup.py:31-32</code> 在构建期强制校验,低于 8.0 直接 <code>sys.exit</code></td><td><code>README.md:29</code>、<code>setup.py:31-32</code></td></tr>
+<tr><td>驱动</td><td><b>≥ 575</b></td><td><code>README.md:29</code></td></tr>
+<tr><td>CUDA</td><td>conda 环境自带 <b>cuda-version 12.9</b> + <code>cuda-nvcc</code> + <code>cuda-cudart-dev</code> + <code>cuda-cccl</code>,<b>不需要系统 CUDA toolkit</b></td><td><code>environment.yml:15-18</code></td></tr>
+<tr><td>PyTorch</td><td><b>2.8.0</b>(<code>cuda129</code> build)</td><td><code>environment.yml:19</code></td></tr>
+<tr><td>Python</td><td><b>3.11</b></td><td><code>environment.yml:6</code></td></tr>
+<tr><td>编译器</td><td><code>gcc_linux-64=11</code> / <code>gxx_linux-64=11</code>(conda 内置);<code>setup.py:12-18</code> 会自动把 conda prefix 设成 <code>CUDA_HOME</code> 并指定 <code>CC/CXX/CUDAHOSTCXX</code></td><td><code>environment.yml:13-14</code>、<code>setup.py:12-18</code></td></tr>
+<tr><td>Viewer 依赖</td><td><code>glfw>=3.3</code>、<code>glslang</code>、<code>libvulkan-loader</code>、<code>vulkan-headers</code>;着色器在构建期用 <code>glslang -V</code> 编译成 SPIR-V</td><td><code>environment.yml:9-12</code>、<code>setup.py:54-55</code></td></tr>
+<tr><td>图像 IO</td><td><code>libjpeg-turbo</code> + <code>libdeflate</code>(自写 image_loader 扩展,不走 PIL 解码)</td><td><code>environment.yml:22-23</code>、<code>setup.py:74-76</code></td></tr>
+<tr><td>编译并行度</td><td><code>setup.py:23-25</code> 按 <code>/proc/meminfo</code> 的 <code>MemAvailable</code> 与 CPU 亲和集自动算 <code>MAX_JOBS</code>(注释说最大单个文件需 0.93 GiB 内存)</td><td><code>setup.py:23-25</code></td></tr>
+</table>
+<p class="note"><b>对本机的直接含义:</b>峰哥环境是 WSL2 + RTX 3090(CC 8.6)—— <b>满足 CC ≥ 8.0 ✅</b>,Linux 环境满足 ✅,但需确认驱动 ≥ 575(5090 时代的驱动,3090 机器上通常已满足)。<span class="uncertain">⚠️【待核实】</span>论文只在 RTX 5090 上测过,3090 上的实际耗时无任何公开数据;源码里的 FP8(e4m3)转换指令 <code>__nv_cvt_fp8x2_to_halfraw2</code>(<code>quantization.cuh:94-97,174</code>)在 Ampere 上会走软件路径而非硬件指令,可能有额外开销。</p>
+
+<h3>10.2 真实超参(源码默认值 × 论文表 6 双向核对)</h3>
+<table>
+<tr><th>参数</th><th>源码默认值</th><th>论文表 6</th><th>一致?</th><th>file:line</th></tr>
+<tr><td><code>--iterations</code></td><td>1000</td><td>1000</td><td>✅</td><td><code>arguments/__init__.py:32</code></td></tr>
+<tr><td><code>--batch_sizes</code> / <code>--batch_size_until_iter</code></td><td>[4, 2] / [800]</td><td>4→2 (at 800)</td><td>✅</td><td><code>:36-37</code></td></tr>
+<tr><td><code>--res_downscales</code> / <code>--res_downscale_until_iter</code></td><td>[4.0, 2.0] / [400, 600]</td><td>4→2→1 (at 400, 600)</td><td>✅</td><td><code>:34-35</code></td></tr>
+<tr><td><code>--sh_degree_iterations</code></td><td>[150, 350, 550]</td><td>150, 350, 550</td><td>✅</td><td><code>:33</code></td></tr>
+<tr><td><code>--position_lr_final</code></td><td>5e-06</td><td>5×10⁻⁶</td><td>✅</td><td><code>:41</code></td></tr>
+<tr><td><code>--feature_rest_lr</code></td><td>0.00065</td><td>6.5×10⁻⁴</td><td>✅</td><td><code>:43</code></td></tr>
+<tr><td><code>--scaling_lr_init</code> / <code>_final</code></td><td>0.04 / 0.01</td><td>4×10⁻² / 10⁻²</td><td>✅</td><td><code>:45-46</code></td></tr>
+<tr><td><code>--rotation_lr_init</code> / <code>_final</code></td><td>0.004 / 0.002</td><td>4×10⁻³ / 2×10⁻³</td><td>✅</td><td><code>:47-48</code></td></tr>
+<tr><td><code>--adam_beta1</code> / <code>--adam_beta2</code></td><td>0.6 / 0.9985</td><td>0.6 / 0.9985</td><td>✅</td><td><code>:51-52</code></td></tr>
+<tr><td><code>--lambda_l2</code></td><td>6.0</td><td>6</td><td>✅</td><td><code>:59</code></td></tr>
+<tr><td><code>--lambda_scale_reg</code></td><td>1e-07</td><td>10⁻⁷</td><td>✅</td><td><code>:63</code></td></tr>
+<tr><td><code>--lambda_opacity_entropy</code></td><td>0.03</td><td>0.03</td><td>✅</td><td><code>:60</code></td></tr>
+<tr><td><code>--densify_from_iter</code> / <code>--densify_until_iter</code></td><td>60 / 700</td><td>60 / 700</td><td>✅</td><td><code>:67-68</code></td></tr>
+<tr><td><code>--densification_interval</code>(AbsGS)</td><td>40</td><td>40</td><td>✅</td><td><code>:66</code></td></tr>
+<tr><td><code>--densify_grad_abs_threshold</code></td><td>0.0005</td><td>5×10⁻⁴</td><td>✅</td><td><code>:69</code></td></tr>
+<tr><td><code>--structure_densification_interval</code>(SAD-GS)</td><td>200</td><td>200</td><td>✅</td><td><code>:77</code></td></tr>
+<tr><td><code>--freq_stats_interval</code></td><td>20</td><td>20</td><td>✅</td><td><code>:102</code></td></tr>
+<tr><td><code>--freq_opacity_threshold</code> / <code>--freq_transmittance_threshold</code></td><td>0.4 / 0.9</td><td>0.4 / 0.9</td><td>✅</td><td><code>:103-104</code></td></tr>
+<tr><td><code>--pcd_init_opacity</code></td><td>0.2</td><td>0.2</td><td>✅</td><td><code>:23</code></td></tr>
+<tr><td><code>--prune_min_opacity</code></td><td>0.05</td><td>0.05</td><td>✅</td><td><code>:91</code></td></tr>
+<tr><td><code>--optimizer_prune_fraction</code></td><td>0.25</td><td>0.25</td><td>✅</td><td><code>:94</code></td></tr>
+<tr><td><code>--probe_split_ratio_threshold</code> / <code>--probe_loss_ratio_threshold</code></td><td>0.6 / 0.7</td><td>0.6 / 0.7</td><td>✅</td><td><code>:98-99</code></td></tr>
+<tr><td><code>--lambda_dssim</code></td><td>0.2(默认,被 <code>full_eval.py</code> 覆盖)</td><td>0.65 (M360,DB) / 1.0 (T&amp;T)</td><td>✅</td><td><code>:58</code> vs <code>full_eval.py:13-16</code></td></tr>
+<tr class="fail"><td><code>--compact_box_mult</code></td><td>1.0(默认)</td><td><b>论文表 6 未列</b></td><td>❌ 论文未提</td><td><code>:110</code> vs <code>full_eval.py:13-16</code></td></tr>
+</table>
+<div class="callout tip"><b>双向核对结论:</b>表 6 列出的 23 项超参<b>全部</b>能在源码默认值里找到对应项且数值一致 —— 这在"论文附录超参表 vs 官方实现"的一致性检查里属于很好的结果。唯一的例外是 <code>--compact_box_mult</code>:它出现在 README 的 benchmark flag 表与 <code>full_eval.py</code> 里(0.25 / 0.7),但<b>论文正文与表 6 都没有提及</b>,见 §7 的警示框。</div>
+
+<h3>10.3 存储与精度的实现细节</h3>
+<table>
+<tr><th>项</th><th>实现</th><th>file:line</th></tr>
+<tr><td>参数量化</td><td>xyz / dc / opacity / scale / rotation 用 <code>float32</code>(<code>kParamDtype</code>);高阶 SH 值用 <code>int8</code>(<code>ShRestValue</code>)</td><td><code>common/formats.h:9-10</code>、<code>storage.cpp:109-114</code></td></tr>
+<tr><td>优化器状态量化</td><td><code>AdamElementWord = int16</code>(装两个 e4m3 FP8)<code>AdamRgbWord = int32</code>(装四个)<code>AdamExponent = int8</code></td><td><code>formats.h:12-14</code></td></tr>
+<tr><td>共享 scale 块大小</td><td><b>32</b> 个连续高斯共享一个指数</td><td><code>formats.h:23</code></td></tr>
+<tr><td>SH 存储布局</td><td>转置成 <code>[kShRestRows, 32]</code> 记录式布局:一个 32 高斯块的各行连续存放,行内 32 元素 —— 让处理相邻高斯的线程访问相邻地址</td><td><code>formats.h:30-37</code>、<code>quantization.cuh:7-18</code></td></tr>
+<tr><td>SH 阶数上限</td><td><code>kShMaxDegree = 3</code> → 高阶系数 15 个 × 3 通道 = <b>45 个值</b>(与论文"从 N×45 转置为 45×N"一致)</td><td><code>formats.h:25-29</code></td></tr>
+<tr><td>随机舍入</td><td>FP8 的一个分量用 <code>roundStochasticNonNegative</code> 做随机舍入,避免系统性量化偏差</td><td><code>quantization.cuh:114-118</code></td></tr>
+<tr><td>探针统计张量</td><td><code>kProbeCount [capacity, 27] int32</code> + <code>kProbeLossgrad [capacity, 27] float32</code> + <code>kProbeSlot [capacity] int32</code></td><td><code>storage.cpp:119-123</code></td></tr>
+<tr><td>容量对齐</td><td><code>storageCapacity(n) = (n + 127) &amp; ~127</code>,向上对齐到 128 的倍数</td><td><code>storage.cpp:44-47</code></td></tr>
+<tr><td>初始容量</td><td><code>--initial_capacity 2000000</code></td><td><code>arguments/__init__.py:24</code></td></tr>
+<tr><td>pair key 打包</td><td>高斯索引 + tile 索引 + 量化深度打成单个 64-bit key;深度位预算 <code>kPairDepthBudget = 32</code>、平局位 <code>kTieDepthBits = 8</code>、Morton 轴位 <code>kMortonAxisBits = 21</code></td><td><code>formats.h:67-69</code></td></tr>
+<tr><td>半精度常量</td><td><code>kHalfColorScale = 128.0f</code>、<code>kHalfMaxFinite = 65504.0f</code></td><td><code>formats.h:63-65</code></td></tr>
+</table>
+
+<h3>10.4 资源账</h3>
+<table>
+<tr><th>项</th><th>数值</th><th>来源 / 口径</th></tr>
+<tr><td>训练时间(Mip-NeRF360 平均)</td><td><b>0.60 s</b>(9 场景)</td><td>论文表 1;附录表 8 逐场景 0.45–0.72 s</td></tr>
+<tr><td>训练时间(T&amp;T / DB)</td><td><b>0.53 s</b> / <b>0.31 s</b></td><td>论文表 1</td></tr>
+<tr><td>Quality 档训练时间</td><td>2.41 s / 1.91 s / 1.07 s</td><td>论文表 1</td></tr>
+<tr><td>单场景范围</td><td>最快 <b>playroom 0.28 s</b>,最慢 <b>garden 0.72 s</b></td><td>项目主页 12 场景条形图 + 附录表 8</td></tr>
+<tr><td>结构张量预计算</td><td>0.55 s → <b>0.004 s</b> 每场景</td><td>论文 §4.1 Baselines;<b>不计入训练时间</b>(论文明确说两者都排除)</td></tr>
+<tr><td>渲染帧率</td><td>M360 6765 FPS / T&amp;T 6810 / DB 11214(快速档);Quality 档 3683 / 3671 / 7567</td><td>论文表 1;<code>render.py:73-81</code> 跳过前 5 帧</td></tr>
+<tr><td>高斯数</td><td>快速档 1.5M / 0.8M / 0.8M;Quality 档 3.3M / 1.8M / 1.6M</td><td>论文表 1;附录表 13 逐场景</td></tr>
+<tr><td>峰值显存</td><td><span class="uncertain">⚠️【待核实】</span><b>论文完全未报告</b>。代码里 <code>train.py:47</code> 会算 <code>peak_memory_bytes</code> 并写进 <code>results.json</code>,但论文正文/附录都没引用这个字段</td><td><code>train.py:47-49</code></td></tr>
+<tr><td>探针统计显存(本笔记估算)</td><td><span class="uncertain">⚠️【推测】</span>按 <code>storage.cpp:120-121</code> 的形状:<code>[capacity, 27] int32</code> + <code>[capacity, 27] float32</code> = 每高斯 216 字节;按 M360 的 1.5M 高斯算约 <b>324 MB</b>;按初始容量 2M 算约 <b>432 MB</b></td><td>源码形状 + 算术,未实机验证</td></tr>
+<tr><td>第三方实测(RTX 4090)</td><td>训练 <b>0.7 s</b>(1000 步设置),约 <b>440,000</b> 个高斯;从启动命令到 PLY 就绪 <b>3.6 s</b></td><td>KIRI Engine 博客(2026-12-24),非论文数据</td></tr>
+</table>
+<div class="callout key"><b>第三方复现是这篇的一个加分项:</b>KIRI Engine 在 <b>RTX 4090</b>(非论文的 5090)上用官方 1000 步配置跑出 0.7 s,约 44 万高斯,并称"对视觉质量印象深刻"。这说明<b>加速不完全依赖 Blackwell 硬件</b> —— 4090 相对 5090 慢约 15%(<span class="uncertain">⚠️【推测】</span>不同场景与高斯数,不是严格同条件对比)。同时该博客也点明了口径:计时器在"场景加载完、GPU 就绪"后启动,在写 PLY 之前停止;从照片文件夹开始的话<b>仍需先跑 COLMAP 对齐</b>,但可跳过稠密点云重建。</div>
+
+<h3>10.5 落地坑(逐条)</h3>
+<div class="grid-2">
+<div class="card"><h4>① 计时口径不含 SfM</h4><p><code>train.py:36</code> 的 <code>train_wall_start</code> 在 <code>Scene(...)</code> 与 <code>prepare_training_state(...)</code> <b>之后</b>才起表,<code>:45</code> 结束。因此 0.60 s <b>不含</b>:COLMAP 位姿求解、图像解码与上传、结构张量预计算(单独计时 0.004 s)、PLY 写盘。KIRI 实测"命令到 PLY 3.6 s"里的 2.9 s 差额就是这些。<b>引用时务必带上这个前提。</b></p></div>
+<div class="card"><h4>② 必须有 COLMAP 稀疏点云</h4><p><code>dataset_readers.py:38-53</code> 强制要求 <code>points3D.ply</code>(缺失时从 <code>points3D.bin</code> 转换);<code>:54</code> 用它算场景半径 <code>radius</code>,而 <code>arguments/schedule.py:26,35</code> 把 <code>percent_dense * extent</code> 与 <code>prune_max_scale * extent</code> 都挂在 <code>extent</code> 上 —— <b>没有点云就没有半径,密度控制阈值无从计算</b>。这是硬依赖,不是可选项。</p></div>
+<div class="card"><h4>③ 只支持 COLMAP 相机模型</h4><p><code>dataset_readers.py:81-86</code> 只处理 <code>SIMPLE_PINHOLE</code> 与 <code>PINHOLE</code>,其它模型直接抛 <code>unsupported_camera_model</code>。手机/无人机常见的 <code>OPENCV</code> / <code>SIMPLE_RADIAL</code> 需先转换。</p></div>
+<div class="card"><h4>④ 图像文件名 stem 必须唯一</h4><p><code>dataset_readers.py:92-94</code> 显式检查,重复即抛错。多相机采集的数据集需要先改名。</p></div>
+<div class="card"><h4>⑤ 输出目录不能已有 point_cloud</h4><p><code>arguments/__init__.py:153-154</code> 的 <code>check_arguments</code> 会在 <code>model_path</code> 下已存在 <code>point_cloud</code> 目录时报错,防止覆盖已有训练结果。多场景批量跑时每个 <code>--scene</code> 必须给不同的 <code>-m</code>(<code>:148-149</code>)。</p></div>
+<div class="card"><h4>⑥ 1000 步在高斯位置上未收敛</h4><p>论文 §4.2 自陈:Mip-NeRF360 与 T&amp;T 的 PSNR 低于 baseline,"mainly because the Gaussian positions do not fully converge with fewer iterations"。需要更高质量时用 <code>--preset quality</code>(1600 步,2.41 s)。</p></div>
+<div class="card"><h4>⑦ batch 上限 8 是硬约束</h4><p><code>common/batch.h:5</code> 的 <code>kMaxBatchViews = 8</code>,<code>arguments/__init__.py:180-181</code> 强制校验 <code>batch_sizes</code> 在 [1, 8] 内,超出即报错。Quality 档已经用到 8,想再往上加需要改 CUDA 常量。</p></div>
+<div class="card"><h4>⑧ 编译期吃内存</h4><p><code>setup.py:23-25</code> 的注释说最大的编译单元需要 <b>0.93 GiB</b>,并按 <code>MemAvailable</code> 自动限制并行 job 数。WSL2 分配 56 GB 内存的话不成问题,但若在容器里构建需留意 <code>MAX_JOBS</code>。</p></div>
+</div>
+<div class="callout warn"><b>一个容易被忽略的"隐藏约束":</b><code>arguments/schedule.py:200-202</code> 规定 —— 若 <code>optimizer_prune_fraction &gt; 0</code> 且结构加密的最后一步晚于第 <b>32767</b> 步,则必须把 <code>optimizer_prune_fraction</code> 设为 0。这暗示优化器引导剪枝的实现里有 16-bit 索引或计数器的限制。1000 / 1600 步远小于这个界,但如果想把 schedule 拉长到几万步(比如对齐原版 3DGS 的 30K 步),<b>这个优化就用不了</b>。</div>
+</section>
+
+<section class="section" id="s11">
+<h2><span class="num">11</span>实验结果</h2>
+<h3>11.1 主表(论文表 1,上半 = 快速档,下半 = 高质量档)</h3>
+<div class="tbl-scroll"><table>
+<tr><th>方法</th><th colspan="6">Mip-NeRF360</th><th colspan="6">Tanks&amp;Temples</th><th colspan="6">Deep Blending</th></tr>
+<tr><th></th><th>Time↓</th><th>PSNR↑</th><th>SSIM↑</th><th>LPIPS↓</th><th>FPS↑</th><th>N↓</th><th>Time↓</th><th>PSNR↑</th><th>SSIM↑</th><th>LPIPS↓</th><th>FPS↑</th><th>N↓</th><th>Time↓</th><th>PSNR↑</th><th>SSIM↑</th><th>LPIPS↓</th><th>FPS↑</th><th>N↓</th></tr>
+<tr><td>DashGaussian</td><td>162</td><td>27.68</td><td>0.817</td><td>0.220</td><td>300</td><td>2.2M</td><td>133</td><td>24.03</td><td>0.850</td><td>0.182</td><td>376</td><td>1.2M</td><td>107</td><td>30.12</td><td>0.908</td><td>0.248</td><td>324</td><td>2.0M</td></tr>
+<tr><td>Taming-3DGS</td><td>143</td><td>27.26</td><td>0.795</td><td>0.260</td><td>539</td><td>0.7M</td><td>95.6</td><td>23.77</td><td>0.836</td><td>0.210</td><td>805</td><td>0.3M</td><td>98.2</td><td>29.81</td><td>0.903</td><td>0.271</td><td>820</td><td>0.3M</td></tr>
+<tr><td>ShorterSplatting</td><td>101</td><td>27.27</td><td>0.812</td><td>0.222</td><td>568</td><td>3.3M</td><td>106</td><td>23.44</td><td>0.847</td><td>0.172</td><td>533</td><td>1.8M</td><td>83.4</td><td>29.44</td><td>0.898</td><td>0.244</td><td>639</td><td>2.8M</td></tr>
+<tr><td>FastGS</td><td>79.3</td><td>27.51</td><td>0.798</td><td>0.261</td><td>1628</td><td>0.4M</td><td>66.2</td><td>24.11</td><td>0.842</td><td>0.209</td><td>1570</td><td>0.2M</td><td>63.1</td><td>29.97</td><td>0.904</td><td>0.267</td><td>1813</td><td>0.2M</td></tr>
+<tr><td>SAD-GS</td><td>40.8</td><td>27.21</td><td>0.820</td><td>0.197</td><td>322</td><td>3.5M</td><td>69.8</td><td>23.54</td><td>0.857</td><td>0.147</td><td>255</td><td>2.6M</td><td>31.4</td><td>29.89</td><td>0.908</td><td>0.236</td><td>568</td><td>1.8M</td></tr>
+<tr><td>LiteGS</td><td>29.5</td><td>27.57</td><td>0.815</td><td>0.228</td><td>780</td><td>1.0M</td><td>35.0</td><td>23.69</td><td>0.844</td><td>0.183</td><td>599</td><td>1.0M</td><td>20.3</td><td>30.16</td><td>0.908</td><td>0.247</td><td>919</td><td>1.0M</td></tr>
+<tr class="best"><td><b>InstantGS</b></td><td class="best"><b>0.60</b></td><td>27.32</td><td class="best"><b>0.822</b></td><td>0.217</td><td class="best"><b>6765</b></td><td>1.5M</td><td class="best"><b>0.53</b></td><td>23.58</td><td class="best"><b>0.857</b></td><td>0.172</td><td class="best"><b>6810</b></td><td>0.8M</td><td class="best"><b>0.31</b></td><td class="best"><b>30.22</b></td><td class="best"><b>0.910</b></td><td>0.252</td><td class="best"><b>11214</b></td><td>0.8M</td></tr>
+<tr><td>3DGS</td><td>820</td><td>27.55</td><td>0.816</td><td>0.215</td><td>222</td><td>2.7M</td><td>508</td><td>23.76</td><td>0.852</td><td>0.169</td><td>267</td><td>1.6M</td><td>885</td><td>29.79</td><td>0.907</td><td>0.239</td><td>222</td><td>2.5M</td></tr>
+<tr><td>Faster-GS</td><td>168</td><td>27.54</td><td>0.817</td><td>0.213</td><td>1242</td><td>2.7M</td><td>115</td><td>23.78</td><td>0.854</td><td>0.168</td><td>1171</td><td>1.5M</td><td>145</td><td>29.81</td><td>0.907</td><td>0.237</td><td>1408</td><td>2.5M</td></tr>
+<tr><td>Taming-3DGS (Big)</td><td>367</td><td>27.84</td><td>0.822</td><td>0.208</td><td>240</td><td>3.2M</td><td>226</td><td>24.06</td><td>0.855</td><td>0.169</td><td>333</td><td>1.8M</td><td>297</td><td>30.05</td><td>0.909</td><td>0.235</td><td>286</td><td>2.8M</td></tr>
+<tr><td>FastGS (Big)</td><td>134</td><td>27.86</td><td>0.820</td><td>0.217</td><td>1179</td><td>1.0M</td><td>94.6</td><td>24.33</td><td>0.857</td><td>0.174</td><td>1143</td><td>0.5M</td><td>90.0</td><td>30.26</td><td>0.911</td><td>0.240</td><td>1575</td><td>0.6M</td></tr>
+<tr><td>LiteGS (Quality)</td><td>91.9</td><td>28.17</td><td>0.829</td><td>0.205</td><td>731</td><td>1.1M</td><td>79.4</td><td>24.62</td><td>0.862</td><td>0.160</td><td>823</td><td>0.6M</td><td>60.1</td><td>30.35</td><td>0.911</td><td>0.237</td><td>974</td><td>0.6M</td></tr>
+<tr class="best"><td><b>InstantGS (Quality)</b></td><td class="best"><b>2.41</b></td><td class="best"><b>28.17</b></td><td class="best"><b>0.834</b></td><td class="best"><b>0.195</b></td><td class="best"><b>3683</b></td><td>3.3M</td><td class="best"><b>1.91</b></td><td class="best"><b>24.66</b></td><td class="best"><b>0.874</b></td><td class="best"><b>0.146</b></td><td class="best"><b>3671</b></td><td>1.8M</td><td class="best"><b>1.07</b></td><td class="best"><b>30.45</b></td><td class="best"><b>0.914</b></td><td class="best"><b>0.233</b></td><td class="best"><b>7567</b></td><td>1.6M</td></tr>
+</table></div>
+<p class="note">时间单位为<b>秒</b>。所有 baseline 均用作者官方实现复现,同一协议训练与评测(§4.1 Baselines)。SAD-GS 与 InstantGS 的训练时间<b>都排除</b>结构张量预计算。</p>
+
+<h3>11.2 加速比的独立复核(本笔记按附录表 8 逐场景值手算)</h3>
+<table>
+<tr><th>数据集</th><th>InstantGS</th><th>3DGS</th><th>加速比</th><th>LiteGS</th><th>加速比</th><th>论文表述</th><th>复核</th></tr>
+<tr><td>Mip-NeRF360(9 场景均值)</td><td>0.602 s</td><td>819.556 s</td><td><b>1361.4×</b></td><td>29.478 s</td><td><b>48.97×</b></td><td>§1 "over 1300×" / "49×"</td><td>✅</td></tr>
+<tr><td>Tanks&amp;Temples(2 场景均值)</td><td>0.530 s</td><td>508.5 s</td><td><b>959.4×</b></td><td>35.05 s</td><td><b>66.13×</b></td><td>摘要 "960–2900×" / "49–66×"</td><td>✅</td></tr>
+<tr><td>Deep Blending(2 场景均值)</td><td>0.310 s</td><td>885.0 s</td><td><b>2854.8×</b></td><td>20.30 s</td><td><b>65.48×</b></td><td>摘要 "960–2900×" / "49–66×"</td><td>✅</td></tr>
+<tr><td>bicycle 单场景(项目页 headline)</td><td>0.61 s</td><td>1002 s</td><td><b>1642.6×</b></td><td>24.7 s</td><td><b>40.5×</b></td><td>项目页 "Over 1,000× faster than 3DGS"</td><td>✅</td></tr>
+</table>
+<p class="note">均值由本笔记按附录表 8 的 13 个逐场景值手算(9 / 2 / 2 场景分别平均),与论文表 1 的 0.60 / 0.53 / 0.31 完全吻合 ✅。摘要的 "960–2900×" 对应 T&amp;T 的 959.4× 与 DB 的 2854.8×,"49–66×" 对应 M360 的 48.97× 与 T&amp;T 的 66.13× —— <b>两个区间都是取三个数据集的最小/最大值</b>,没有夸大。</p>
+
+<h3>11.3 质量:哪里赢了、哪里输了</h3>
+<table>
+<tr><th>对比对象</th><th>Mip-NeRF360</th><th>Tanks&amp;Temples</th><th>Deep Blending</th></tr>
+<tr><td><b>vs 3DGS</b>(ΔPSNR / ΔSSIM / ΔLPIPS)</td><td class="fail">−0.227 / +0.006 / +0.001</td><td class="fail">−0.170 / +0.004 / +0.002</td><td class="best">+0.430 / +0.002 / +0.014</td></tr>
+<tr><td><b>vs LiteGS</b>(最快 baseline)</td><td class="fail">−0.246 / +0.007 / −0.012</td><td class="fail">−0.105 / +0.013 / −0.012</td><td class="best">+0.060 / +0.001 / +0.005</td></tr>
+<tr><td><b>vs SAD-GS</b>(本文基座)</td><td class="best">+0.120 / +0.002 / +0.019</td><td>+0.050 / 0.000 / +0.025</td><td class="best">+0.335 / +0.001 / +0.016</td></tr>
+<tr><td><b>渲染 FPS 倍数</b>(vs 3DGS)</td><td class="best">30.5×</td><td class="best">25.5×</td><td class="best">50.5×</td></tr>
+<tr><td><b>高斯数比例</b>(vs 3DGS)</td><td>0.54×</td><td>0.53×</td><td>0.34×</td></tr>
+</table>
+<p><b>读法:</b>SSIM 在三个数据集上<b>全部最优</b>(0.822 / 0.857 / 0.910),PSNR 在 Deep Blending 上最优(30.22),但在 Mip-NeRF360 与 T&amp;T 上低于 3DGS 与 LiteGS。论文给的原因是"高斯位置在更少迭代下未完全收敛"。LPIPS 相对 SAD-GS 全面变差(0.197→0.217 / 0.147→0.172 / 0.236→0.252),论文在 §4.4 解释为"更少的高斯表示更少的高频细节"。</p>
+<div class="callout warn"><b>FPS 数字必须加口径说明才能引用:</b>Mip-NeRF360 用的是 <code>images_4</code>(户外)/ <code>images_2</code>(室内)预降采样图,户外约 1237×822 像素;渲染计时跳过前 5 帧、逐帧 sync、不含写盘(§9.2)。6765 FPS 相对 3DGS 的 222 FPS 是 <b>30.5×</b>,但这个倍数里同时包含"高斯更少(0.54×)"与"光栅化实现更快"两个因素,<b>论文没有拆分</b>。跨论文引用 FPS 时,分辨率与高斯数必须一起给。</div>
+<h3>11.4 定性结果</h3>
+<div class="figure"><img src="images/2612.29510/fig_qualitative.png" loading="lazy" alt="图4:Mip-NeRF360、Tanks&Temples、Deep Blending 场景的定性对比,每个渲染标注训练时间与 SSIM"><div class="caption"><b>图4</b>(论文 Figure 4)<b>定性对比。</b>场景来自三个数据集,每个渲染标注该场景的训练时间与 SSIM。论文 §4.3 的描述:尽管训练时间大幅缩短,InstantGS 保留了细场景细节 —— <b>flowers 与 bicycle 场景的草地纹理</b>(在 3DGS 与 LiteGS 中是模糊的)、<b>train 场景的山坡树木</b>、<b>drjohnson 场景的桌椅</b>都比对比方法更清晰。</div></div>
+<div class="figure"><img src="images/2612.29510/fig_supp_qualitative.png" loading="lazy" alt="图5:补充材料中论文未展示的九个场景的定性结果"><div class="caption"><b>图5</b>(论文 Figure 7,补充材料)<b>其余九个场景的定性结果。</b>论文正文只展示了 Figure 4 的部分场景,补充材料补齐了 Mip-NeRF360 / T&amp;T / DB 的全部 13 个场景。<b>这张图的价值在于</b>:它覆盖了 flowers / treehill / stump 这类<b>大面积高频</b>场景 —— 正是 §2.2 假设 A1("真正需要加密的位置是稀疏的")最可能失效的场景,而论文<b>没有</b>为这类场景单独给出密度控制的贡献量化。</div></div>
+
+<h3>11.5 下游应用一:在线重建(论文 §4.5、表 4)</h3>
+<p>论文把 InstantGS 的<b>系统优化</b>嵌进 i3DGS(一个在线估计位姿 + 在线更新高斯的系统),<b>不修改其重建算法</b>。评测沿用 i3DGS 的协议:Mip-NeRF360 的 garden / counter / bonsai 三条有序序列。</p>
+<table>
+<tr><th>方法</th><th>每关键帧迭代数</th><th>每关键帧延迟 ↓</th><th>总处理时间 ↓</th><th>PSNR ↑</th><th>SSIM ↑</th><th>LPIPS ↓</th></tr>
+<tr><td>i3DGS</td><td>30</td><td>230 ms</td><td>55.0 s</td><td>26.74</td><td>0.838</td><td>0.222</td></tr>
+<tr><td>i3DGS + InstantGS</td><td>30</td><td class="best"><b>24 ms</b></td><td class="best"><b>5.7 s</b></td><td>26.65</td><td>0.833</td><td>0.226</td></tr>
+<tr class="best"><td><b>i3DGS + InstantGS</b></td><td class="best"><b>500</b></td><td>202 ms</td><td>48.1 s</td><td class="best"><b>27.68</b></td><td class="best"><b>0.854</b></td><td class="best"><b>0.188</b></td></tr>
+<tr><td>i3DGS + 20 epochs(采集后离线精修)</td><td>30</td><td>—</td><td class="fail">84.6 s</td><td>27.36</td><td>0.847</td><td>0.196</td></tr>
+</table>
+<p><b>两种用法,论文都给了:</b>① <b>同迭代数换延迟</b> —— 30 iter/keyframe 下延迟 230 ms → 24 ms(本笔记手算 <b>9.58×</b>,论文写 "approximately 10×"),质量几乎不变(PSNR −0.09 dB);② <b>同延迟换迭代数</b> —— 在原延迟预算内(202 ms vs 230 ms)把迭代数提到 500,PSNR <b>26.65 → 27.68(+1.03 dB)</b>、SSIM 与 LPIPS 同步改善。</p>
+<div class="callout key"><b>这一格是全文最有说服力的结果:</b>采集过程中得到的重建(27.68 dB)<b>超过了"i3DGS 采集结束后再离线精修 20 个 epoch"的 27.36 dB</b>,而总处理时间只有一半(48.1 s vs 84.6 s)。这直接支撑了论文 §1 的动机 —— <b>把优化做快,不只省时间,还能在采集时给出更好的反馈</b>。注意口径:这里的 48.1 s 是<b>整条序列</b>的总处理时间(含在线位姿估计),不是单场景 0.60 s。</div>
+<div class="figure"><img src="images/2612.29510/fig_online.png" loading="lazy" alt="图6:bonsai 场景在线重建定性对比,i3DGS 背景墙有块状伪影,InstantGS 版本在开花盆景与桌布纹理上更接近 GT"><div class="caption"><b>图6</b>(论文 Figure 5)<b>在线重建定性对比</b>(bonsai 场景,两者延迟相当:本文跑 500 iter/keyframe,i3DGS 跑 30 iter)。论文描述:InstantGS 减少了 i3DGS 在<b>背景墙上的块状伪影</b>,更好地保留了<b>开花盆景的细节与桌布纹理</b>,外观更接近 GT。补充视频还展示了用手机实拍的实时重建。</div></div>
+
+<h3>11.6 下游应用二:流式 4D 重建(论文 §4.6、表 5)</h3>
+<p>把 InstantGS 应用到 MoRGS-s(MoRGS 的轻量变体),沿用其在 N3DV 上的实验设置(N3DV 视频为 <b>30 FPS</b>,即帧间隔 33.3 ms)。</p>
+<table>
+<tr><th>方法</th><th>每帧重建时间 ↓</th><th>PSNR ↑</th><th>SSIM ↑</th><th>LPIPS ↓</th><th>渲染 FPS ↑</th></tr>
+<tr><td>MoRGS-s</td><td class="fail">2755 ms</td><td>32.64</td><td>0.954</td><td>0.115</td><td>633</td></tr>
+<tr class="best"><td><b>MoRGS-s + InstantGS</b></td><td class="best"><b>24 ms</b></td><td>32.64</td><td>0.952</td><td>0.121</td><td class="best"><b>8439</b></td></tr>
+</table>
+<p>每帧重建时间从 2755 ms 降到 24 ms(本笔记手算 <b>114.8×</b>,论文写 "approximately 115×"),PSNR 完全持平(32.64)、SSIM −0.002、LPIPS +0.006。<b>关键意义在于 24 ms &lt; 33.3 ms 帧间隔</b> —— 每帧能在下一帧到达前重建完,这才第一次让动态场景的<b>实时流式 4D 重建</b>成立。渲染速度同时从 633 FPS 提到 8439 FPS(13.3×)。</p>
+<p class="note"><b>项目主页的对应演示:</b>N3DV 的 <code>flame_steak</code> 场景,MoRGS-s 2.8 s/帧 vs InstantGS 24 ms/帧,两者都跑满 300 帧。<b>但注意</b>:论文表 5 只给了一个聚合数字(且注明 "including the initial frame"),<b>没有逐场景拆分</b>,也没有说明动态场景上"位置未收敛"的问题是否更严重 —— 这是本笔记在 §15.8 列出的一条待验证项。</p>
+</section>
+
+<section class="section" id="s12">
+<h2><span class="num">12</span>消融实验</h2>
+<h3>12.1 逐组件累积(论文表 2)</h3>
+<div class="tbl-scroll"><table>
+<tr><th>配置</th><th colspan="3">Mip-NeRF360</th><th colspan="3">Tanks&amp;Temples</th><th colspan="3">Deep Blending</th></tr>
+<tr><th></th><th>Time↓</th><th>PSNR</th><th>N</th><th>Time↓</th><th>PSNR</th><th>N</th><th>Time↓</th><th>PSNR</th><th>N</th></tr>
+<tr><td>SAD-GS</td><td>40.8</td><td>27.21</td><td>3.5M</td><td>69.8</td><td>23.54</td><td>2.6M</td><td>31.4</td><td>29.89</td><td>1.8M</td></tr>
+<tr><td>Base pipeline(§3.1)</td><td>26.0</td><td>27.23</td><td>2.5M</td><td>55.9</td><td>23.64</td><td>2.0M</td><td>23.1</td><td>30.04</td><td>1.5M</td></tr>
+<tr><td>+ 密度控制(§3.2)</td><td>22.1</td><td>27.33</td><td>1.8M</td><td>45.6</td><td>23.77</td><td>1.5M</td><td>21.0</td><td>30.17</td><td>1.1M</td></tr>
+<tr><td>+ 开销消除(§3.3.1)</td><td>12.2</td><td>27.33</td><td>1.8M</td><td>30.4</td><td>23.84</td><td>1.5M</td><td>9.68</td><td>30.14</td><td>1.1M</td></tr>
+<tr><td>+ 存储与更新(§3.3.2)</td><td>7.65</td><td>27.31</td><td>1.8M</td><td>21.2</td><td>23.82</td><td>1.5M</td><td>6.10</td><td>30.12</td><td>1.1M</td></tr>
+<tr><td>+ 光栅化与损失(§3.3.3)</td><td>1.78</td><td>27.36</td><td>1.7M</td><td>3.53</td><td>23.81</td><td>1.6M</td><td>1.13</td><td>30.04</td><td>1.1M</td></tr>
+<tr class="best"><td><b>+ Recipe(= InstantGS)</b></td><td class="best"><b>0.60</b></td><td>27.32</td><td>1.5M</td><td class="best"><b>0.53</b></td><td>23.58</td><td>0.8M</td><td class="best"><b>0.31</b></td><td>30.22</td><td>0.8M</td></tr>
+</table></div>
+<p class="note">每一行只加入下一个组件,不含后续小节的技术(§4.4 原文 "Each row is implemented separately, without the techniques of later subsections")。为隔离 §3.1–3.3 的贡献,对应各行<b>保留基线 pipeline 的训练配置</b>,只有 §4.1 那一行改了 recipe。</p>
+
+<h3>12.2 论文的每一句量化结论 vs 本笔记手算复核</h3>
+<table>
+<tr><th>论文表述(§4.4)</th><th>本笔记按表 2 原始值手算</th><th>复核</th></tr>
+<tr><td>"base pipeline reduces the training time by <b>20–36%</b>"</td><td>M360 40.8→26.0 = <b>−36.3%</b>;T&amp;T 69.8→55.9 = <b>−19.9%</b>;DB 31.4→23.1 = <b>−26.4%</b></td><td>✅(19.9% 四舍五入到 20%)</td></tr>
+<tr><td>"density control reduces the number of Gaussians by <b>24–29%</b>"</td><td>M360 2.5→1.8 = <b>−28.0%</b>;T&amp;T 2.0→1.5 = <b>−25.0%</b>;DB 1.5→1.1 = <b>−26.7%</b> → 实际区间 <b>25–28%</b></td><td>⚠️ 论文区间略宽(24–29% vs 实算 25–28%),但方向与量级正确</td></tr>
+<tr><td>"and the training time by <b>9–18%</b>"</td><td>M360 26.0→22.1 = <b>−15.0%</b>;T&amp;T 55.9→45.6 = <b>−18.4%</b>;DB 23.1→21.0 = <b>−9.1%</b></td><td>✅</td></tr>
+<tr><td>"systems optimizations ... speedup over SAD-GS reaches <b>20–28×</b>"</td><td>以"+光栅化与损失"行计:M360 40.8/1.78 = <b>22.9×</b>;T&amp;T 69.8/3.53 = <b>19.8×</b>;DB 31.4/1.13 = <b>27.8×</b></td><td>✅</td></tr>
+<tr><td>"the training recipe ... raising the overall speedup to <b>68–132×</b>"</td><td>M360 40.8/0.60 = <b>68.0×</b>;T&amp;T 69.8/0.53 = <b>131.7×</b>;DB 31.4/0.31 = <b>101.3×</b></td><td>✅</td></tr>
+</table>
+<div class="callout key"><b>消融表最重要的一条信息,论文没有明说:</b>把各层的<b>加速倍数</b>并排看 —— base pipeline 1.6×、密度控制 1.2×、开销消除 1.8×、存储与更新 1.6×、<b>光栅化与损失 4.3×</b>、recipe 3.0×。<b>唯一的算法创新(密度控制)贡献 1.2×,而工程实现(光栅化与损失)贡献 4.3×</b>。也就是说:这篇论文 0.60 s 的成绩里,<b>算法创新大约值 0.5 秒之外的 3.9 秒 → 0.60 秒中的约 0.4 秒</b>,其余全部来自系统重实现与调参。这不是批评 —— 系统论文本来就该如此 —— 但读者必须清楚它的贡献结构。</div>
+
+<h3>12.3 剪枝分数对比(附录 B 图 6,Mip-NeRF360 平均)</h3>
+<table>
+<tr><th>剪枝分数</th><th>Time↓</th><th>PSNR↑</th><th>N↓</th><th>需要额外渲染?</th></tr>
+<tr><td>不剪枝</td><td>0.70</td><td>27.36</td><td>1.90M</td><td>—</td></tr>
+<tr><td>纯 opacity</td><td>0.60</td><td class="fail">27.19</td><td>1.54M</td><td>否</td></tr>
+<tr><td>Speedy-Splat 敏感度分数</td><td>0.67</td><td>27.33</td><td>1.50M</td><td class="fail"><b>是</b>(需渲染全部训练视角)</td></tr>
+<tr class="best"><td><b>本文(优化器二阶矩)</b></td><td class="best"><b>0.60</b></td><td>27.32</td><td class="best"><b>1.48M</b></td><td class="best"><b>否</b></td></tr>
+</table>
+<p>每次剪枝步删掉分数最小的 25% 高斯。论文结论:首次剪枝时本文分数引起的 loss 上升与 Speedy-Splat 相当,远低于纯 opacity;最终结果上 PSNR 与高斯数与 Speedy-Splat 持平(27.32 vs 27.33 / 1.48M vs 1.50M),而<b>训练时间更短</b>(0.60 vs 0.67 s)。<b>纯 opacity 剪枝虽然同样快,但 PSNR 掉到 27.19</b> —— 这正是"用优化器状态估计删除代价"的价值所在。</p>
+
+<h3>12.4 训练 Recipe 消融(附录表 7)—— 本笔记认为最有价值的一格</h3>
+<table>
+<tr><th>方法</th><th>Time↓</th><th>PSNR↑</th><th>SSIM↑</th><th>LPIPS↓</th><th>FPS↑</th><th>N↓</th></tr>
+<tr><td>SAD-GS</td><td>40.8</td><td>27.21</td><td>0.820</td><td>0.197</td><td>322</td><td>3.5M</td></tr>
+<tr><td><b>SAD-GS + InstantGS 的 recipe</b></td><td>37.1</td><td class="fail">26.98</td><td>0.818</td><td>0.195</td><td class="fail">221</td><td class="fail">4.9M</td></tr>
+<tr class="best"><td><b>InstantGS</b></td><td class="best"><b>0.60</b></td><td class="best">27.32</td><td class="best">0.822</td><td>0.217</td><td class="best">6765</td><td class="best">1.5M</td></tr>
+</table>
+<div class="callout key"><b>这张表回答了一个关键质疑:「0.60 s 是不是主要靠 recipe(大 batch + 少迭代)换来的?」</b>答案是<b>不是</b>。把完全相同的 recipe 套到 SAD-GS 上,只从 40.8 s 降到 <b>37.1 s(−9.1%)</b>,而且<b>质量全面变差</b>(PSNR 27.21→26.98、FPS 322→221、高斯数 3.5M→4.9M 反而涨了 40%)。也就是说 <b>recipe 本身几乎不产生加速</b> —— 它只是一张"只有在快 pipeline 上才能兑现的兑换券":因为 InstantGS 的多视角光栅化把每视角成本压下来了,大 batch 才划算;SAD-GS 的逐视角执行结构下,大 batch 只是把同样的开销重复更多次。这是本笔记在本文里发现的<b>最有价值的原创结论</b>,论文正文只写了"recipe 缩短了 SAD-GS 的训练时间,但 SAD-GS 仍然远慢于 InstantGS",没有指出质量与高斯数的反向变化。</div>
+
+<h3>12.5 一条论文未讨论的代价:3×3 SSIM 窗口与 LPIPS</h3>
+<table>
+<tr><th>表 2 行</th><th>M360 LPIPS</th><th>T&amp;T LPIPS</th><th>DB LPIPS</th></tr>
+<tr><td>+ 存储与更新</td><td>0.207</td><td>0.155</td><td>0.240</td></tr>
+<tr><td>+ 光栅化与损失</td><td class="fail">0.212(+0.005)</td><td class="fail">0.163(+0.008)</td><td class="fail">0.248(+0.008)</td></tr>
+<tr><td>+ Recipe</td><td class="fail">0.217(+0.005)</td><td class="fail">0.172(+0.009)</td><td class="fail">0.252(+0.004)</td></tr>
+</table>
+<p>论文 §3.3.3 说 3×3 SSIM 窗口"reducing computation with little effect on reconstruction quality",但<b>表 2 显示这一行之后三个数据集的 LPIPS <b>一致变差</b></b>(+0.005 / +0.008 / +0.008),而 PSNR 变化不一致(M360 27.31→27.36 变好,T&amp;T 23.82→23.81 略差,DB 30.12→30.04 变差)。<b>LPIPS 对高频纹理最敏感</b>,3×3 窗口的 SSIM 梯度提供的结构信息比 11×11 少,这与观察一致。论文没有把 LPIPS 的退化归因到窗口尺寸 —— <span class="uncertain">⚠️【推测】</span>因为该行同时含多视角合并、负载均衡、half2、直接损失梯度四个改动,无法从表 2 单独分离出窗口尺寸的贡献,<b>需要单独消融才能定论</b>。</p>
+</section>
+
+<section class="section" id="s13">
+<h2><span class="num">13</span>🔄 同类方法对比分析(含与前馈高斯的正面对比)</h2>
+<div class="callout key"><b>先给结论(峰哥问的"比前馈高斯还强吗"):</b><br>
+<b>① 速度:同一量级,不是碾压。</b>InstantGS 0.60 s(Mip-NeRF360 平均,RTX 5090,<b>不含 COLMAP</b>)vs 库内记录的前馈高斯 ReSplat 0.8 s(DL3DV 8 视角,<b>含位姿估计</b>)。两者在不同数据集、不同协议下,<b>不可直接横比</b>,但都在亚秒~秒级。<br>
+<b>② 质量:在 per-scene 传统 benchmark 上,InstantGS 明显更强。</b>Mip-NeRF360 上 InstantGS 27.32 / 0.822(快速档)、28.17 / 0.834(Quality),而库内记录的前馈零样本结果为 ZipSplat 25.81、DA3 20.62、TokenGS(GT 位姿)23.22。<b>但协议不同</b>(视角数、渲染分辨率、holdout 方式都不同),只能作为量级参照。<br>
+<b>③ 泛化:InstantGS 结构性占优。</b>它没有训练分布,<b>不存在 OOD 退化</b>;前馈高斯的软肋恰恰是 OOD —— 这也是 InstantGS 论文 §1 攻击的点。<br>
+<b>④ 前馈高斯仍有 InstantGS 无法替代的优势:免 SfM。</b>InstantGS 的 0.60 s <b>从"COLMAP 位姿与稀疏点云已就绪"起算</b>;前馈路线(尤其 pose-free 的 AnySplat / ZipSplat / QuerySplat)一次前向就出几何。<b>真要"从照片到模型",COLMAP 仍是分钟级,这是 InstantGS 没有触碰的瓶颈。</b><br>
+<b>⑤ 一句话:这不是"优化派击败前馈派",而是"优化派把前馈派的存在理由削掉了一半"。</b>前馈路线原本有两个理由 —— per-scene 优化太慢、以及免 SfM。InstantGS 推翻了第一个,第二个仍然成立。</div>
+
+<h3>13.1 横向对比表(固定维度,缺失写 —)</h3>
+<div class="tbl-scroll"><table>
+<tr><th>方法</th><th>年份</th><th>输入假设</th><th>场景表示</th><th>监督信号</th><th>训练数据</th><th>训练时长</th><th>推理 / 重建耗时</th><th>显存</th><th>关键指标</th><th>开源</th></tr>
+<tr class="best"><td><b>InstantGS</b></td><td>2026-12</td><td>多视角图像 <b>+ COLMAP 位姿 + 稀疏点云</b>(硬依赖)</td><td>显式 3D 高斯</td><td>光度($\mathcal{L}_1$+D-SSIM+$\mathcal{L}_2$)+ opacity 熵 + scale 正则</td><td><b>无</b>(零训练数据,逐场景优化)</td><td><b>无需训练</b>(per-scene 优化即"训练")</td><td><b>0.60 s</b>(M360)/ 0.53 s(T&amp;T)/ 0.31 s(DB),RTX 5090,<b>不含 COLMAP</b></td><td><span class="uncertain">【待核实】</span>论文未报告</td><td>M360 27.32/0.822/0.217 · 6765 FPS · 1.5M 高斯</td><td>✅ Apache-2.0(含 Vulkan viewer)</td></tr>
+<tr><td>3DGS</td><td>2023</td><td>多视角 + COLMAP 位姿 + 稀疏点云</td><td>显式 3D 高斯</td><td>光度($\mathcal{L}_1$+D-SSIM)</td><td>无</td><td>无需训练</td><td>820 s / 508 s / 885 s(同协议,RTX 5090)</td><td>—</td><td>M360 27.55/0.816/0.215 · 222 FPS · 2.7M</td><td>✅</td></tr>
+<tr><td>LiteGS</td><td>2025</td><td>同上</td><td>显式 3D 高斯</td><td>光度</td><td>无</td><td>无需训练</td><td>29.5 s / 35.0 s / 20.3 s</td><td>—</td><td>M360 27.57/0.815/0.228 · 780 FPS · 1.0M</td><td>✅</td></tr>
+<tr><td>SAD-GS</td><td>2025</td><td>同上 + <b>结构张量图预计算</b>(0.55 s)</td><td>显式 3D 高斯</td><td>光度 + $\mathcal{L}_2$</td><td>无</td><td>无需训练</td><td>40.8 s / 69.8 s / 31.4 s</td><td>—</td><td>M360 27.21/0.820/<b>0.197</b>(LPIPS 最优)· 322 FPS · 3.5M</td><td>✅</td></tr>
+<tr><td>Taming-3DGS</td><td>2024</td><td>同上</td><td>显式 3D 高斯</td><td>光度 + 额外正则</td><td>无</td><td>无需训练</td><td>143 s / 95.6 s / 98.2 s</td><td>—</td><td>M360 27.26/0.795/0.260 · 539 FPS · 0.7M</td><td>✅</td></tr>
+<tr><td>Speedy-Splat</td><td>2025</td><td>同上</td><td>显式 3D 高斯</td><td>光度 + <b>二阶敏感度剪枝(需额外渲染)</b></td><td>无</td><td>无需训练</td><td>—(论文未在同协议下报告)</td><td>—</td><td>本文附录 B 复现:M360 27.33 · 0.67 s · 1.50M</td><td>✅</td></tr>
+<tr><td>DashGaussian</td><td>2024</td><td>同上</td><td>显式 3D 高斯</td><td>光度</td><td>无</td><td>无需训练</td><td>162 s / 133 s / 107 s</td><td>—</td><td>M360 <b>27.68</b>(快速档 PSNR 最高)· 300 FPS · 2.2M</td><td>✅</td></tr>
+<tr><td><b>ReSplat</b>(前馈+循环精修)</td><td>2025</td><td>8–32 帧,<b>需位姿</b>(库内笔记记录)</td><td>前馈预测的高斯</td><td>渲染误差反馈(无梯度反传)</td><td>大规模多视角数据(库内记录:DL3DV 等)</td><td>一次性(算力未在库内记录)</td><td><b>0.8 s</b>(DL3DV 8 视角 512×960,4 步)</td><td>—</td><td>DL3DV 16 视角 540×960:<b>27.70</b> PSNR · ~1400 FPS · 246K 高斯</td><td>✅</td></tr>
+<tr><td><b>AnySplat</b>(pose-free 前馈)</td><td>2025</td><td>任意视角,<b>无需位姿</b></td><td>微调 VGGT → 3DGS</td><td>多任务</td><td>大规模(库内记录)</td><td>一次性</td><td>32 视角 <b>7.13 s</b>;64 视角 <b>24.74 s</b>(库内 AsySplat 笔记表 A1)</td><td>32 视角 <b>&gt;32 GB</b>;64 视角 <b>&gt;56 GB</b></td><td>DL3DV 32 视角 13.91 / 64 视角 13.98(零样本)</td><td>✅</td></tr>
+<tr><td><b>ZipSplat</b>(pose-free 前馈)</td><td>2026</td><td>任意视角,<b>无需位姿</b></td><td>观测锚定场景 token + 可调高斯预算</td><td>光度 + 点图</td><td>DL3DV 等</td><td>一次性</td><td>6v 0.07 s / 192v 5.4 s(RTX 4090)</td><td>6v 6.4 GB / 192v 15.1 GB</td><td>Mip-NeRF360 128v 零样本 <b>25.81</b>(给 GT 相机 <b>28.35</b>)</td><td>✅</td></tr>
+<tr><td><b>DA3 / DA3-GS</b>(几何基座)</td><td>2025</td><td>任意视角,<b>无需位姿</b></td><td>depth-ray + GS head</td><td>多任务</td><td>大规模</td><td>一次性</td><td>—</td><td>—</td><td>Mip-NeRF360 128v 零样本 <b>20.62</b>(ZipSplat 笔记表 2)</td><td>✅</td></tr>
+<tr><td>TokenGS(TTO,posed)</td><td>2026</td><td>多视角 + <b>GT 位姿与内参</b></td><td>token 化高斯</td><td>光度 + 点图</td><td>大规模</td><td>一次性</td><td>—</td><td>—</td><td>Mip-NeRF360 128v 零样本 <b>23.22</b>(ZipSplat 笔记表 2)</td><td>—</td></tr>
+</table></div>
+<p class="note"><b>口径声明(必须与表一起引用):</b>① InstantGS / 3DGS / LiteGS / SAD-GS / Taming-3DGS / DashGaussian / Speedy-Splat 七行<b>同协议</b>(论文表 1,13 场景,每 8 张留 1 张,M360 用 images_4/images_2),可直接横比;② ReSplat / AnySplat / ZipSplat / DA3 / TokenGS 五行<b>来自库内其它笔记的记录</b>(<a href="3D-20251009-ReSplat.html">ReSplat</a>、<a href="3D-20260713-AsySplat.html">AsySplat</a>、<a href="3D-20260603-ZipSplat.html">ZipSplat</a>),<b>数据集、视角数、渲染分辨率、holdout 协议都不同</b>,与前七行<b>不可直接横比</b>,仅作量级参照;③ AnySplat 的 32/64 视角耗时与显存来自 AsySplat 笔记引用的官方推理代码实测,AsySplat 论文自己声明该对比"setting mismatch can cause large performance gaps and maybe misleading"。</p>
+
+<h3>13.2 逐条对比结论(机制层面,不是罗列数字)</h3>
+<div class="grid-2">
+<div class="card"><h4>InstantGS 为什么在 per-scene benchmark 上强</h4>
+<p><b>① 它优化的是"每单位时间的有效工作",不是"每步的工作"。</b>多视角光栅化把 N 个视角的执行开销摊成 1 次,CUDA Graph 把 dispatch 开销摊到接近零,直接损失梯度把 loss 求值与反向合成一个 kernel —— 这些都让"跑一次迭代"的固定成本塌掉,于是<b>可以用 1000 步而不是 30000 步</b>。</p>
+<p><b>② 它不牺牲表示容量。</b>快速档 1.5M 高斯 vs 3DGS 2.7M(0.54×),但 SSIM 反而更高(0.822 vs 0.816)。对比之下 Taming-3DGS 把高斯压到 0.7M 时 SSIM 掉到 0.795 —— 说明"少高斯"本身不是优势,<b>"少而准"才是</b>,而证据引导密度控制正是做这件事。</p>
+<p><b>③ 渲染端也顺带赢了。</b>6765 FPS vs 3DGS 222 FPS(30.5×),因为渲染复用了同一套加速光栅化。这是"系统论文"的典型红利:优化训练路径时,推理路径往往一起变快。</p>
+</div>
+<div class="card"><h4>InstantGS 为什么在"从照片到模型"上不如前馈</h4>
+<p><b>① COLMAP 是硬前置。</b><code>dataset_readers.py:38-53</code> 强制要求稀疏点云,<code>:81-86</code> 只支持两种相机模型。COLMAP 在 200 张图规模的场景上通常要几分钟到几十分钟 —— <b>比 0.60 s 大三个数量级</b>。论文用 i3DGS 绕开这一点(§4.5),但那是另一个系统,总处理时间 48.1 s,不是 0.6 s。</p>
+<p><b>② 需要逐场景优化,不能"一次训练、到处推理"。</b>前馈模型推理时是零梯度、零超参;InstantGS 每个场景都要跑一遍完整优化并调 recipe(见 §7 的 <code>compact_box_mult</code> 逐数据集手调)。</p>
+<p><b>③ 对采集质量敏感。</b>它继承了 per-scene 优化的全部软肋:位姿不准、纹理缺失、曝光不一致都会直接反映到结果上。前馈模型靠训练分布的先验"兜底",InstantGS 没有兜底。</p>
+</div>
+</div>
+<h3>13.3 演进定位表</h3>
+<table>
+<tr><th>范式</th><th>代表方法</th><th>核心先验</th><th>局限</th></tr>
+<tr><td><b>原版 per-scene 优化</b></td><td>3DGS(2023)</td><td>显式高斯 + 可微光栅化 + 自适应密度控制</td><td>30000 步、十几分钟;梯度累积的原子竞争;每步全量更新</td></tr>
+<tr><td><b>算法侧加速</b></td><td>Taming-3DGS / ShorterSplatting / DashGaussian / FastGS / Speedy-Splat / SAD-GS</td><td>减少高斯数、减少渲染像素、跳过稳定视角、更准的加密判据、二阶剪枝</td><td>各自只解决一个环节;迭代数仍需几千步;执行开销未触碰</td></tr>
+<tr><td><b>系统侧加速</b></td><td>ARC / Faster-GS / LiteGS / gsplat / VkSplat</td><td>warp 级归约、optimizer 融合进 backward、Morton 局部性、单 warp 单 tile</td><td>优化单个 kernel 不解决训练循环层面的启动/同步/数据搬运开销</td></tr>
+<tr class="best"><td><b>算法 + 系统协同重设计</b></td><td><b>InstantGS(2026-12)</b></td><td>密度控制降工作量 + 全流程消除同步/内存流量/冗余 + 大 batch 换少迭代</td><td>单 GPU 架构验证;需 COLMAP;1000 步下位置未完全收敛;显存未报告</td></tr>
+<tr><td><b>前馈 / 混合</b></td><td>GS-LRM / pixelSplat / MVSplat / AnySplat / ReSplat / ZipSplat / DensiTok</td><td>大规模多视角数据学到的回归先验;一次前向或几步循环</td><td>OOD 泛化差;受显存限制视角数;训练数据与算力门槛极高;多依赖位姿或需 pose-free 但精度打折</td></tr>
+</table>
+<div class="callout tip"><b>库内交叉对照:</b>InstantGS 与 <a href="3D-20260814-三维重建质量速度Pareto全谱调研.html">三维重建质量速度 Pareto 全谱调研</a> 的关系值得单独说 —— 那篇笔记(2026-08)的结论是"<b>15–42 min 优化甜点区仍是当前工程落地最优解,但亚分钟混合方法正在侵蚀它</b>",并把 ReSplat 1.7 s 超 3DGS 13 min 视为范式突破。<b>InstantGS 把"优化甜点区"从 15–42 min 直接压到 0.6 s,比那篇笔记预想的侵蚀速度快得多</b>。建议在那篇笔记里补一条指向本文的交叉链接(本笔记尚未改动它)。另可对照 <a href="3D-20260802-Stipple.html">Stipple</a>(实时增量高斯 + 视觉惯性跟踪,同为"边采边建"路线,但走 SLAM 而非 COLMAP)。</div>
+</section>
+
+<section class="section" id="s14">
+<h2><span class="num">14</span>🎯 应用场景与落地适配性</h2>
+<h3>14.1 对 vggt_human pipeline 的适配判断</h3>
+<table>
+<tr><th>环节</th><th>InstantGS 能否承担</th><th>判断依据</th></tr>
+<tr><td>COLMAP → 3DGS 的 <b>3DGS 训练环节</b></td><td class="best"><b>✅ 可直接替换</b></td><td>输入契约完全一致(多视角 + COLMAP 位姿 + 稀疏点云),输出也是标准 PLY。<code>dataset_readers.py</code> 读的就是标准 COLMAP 格式</td></tr>
+<tr><td>head_gs / body_gs / scene_gs 的<b>拆分架构</b></td><td>⚠️ 部分可用</td><td>InstantGS 是<b>纯优化器</b>,不含任何语义/身份概念。拆分需要 SAM3 mask 的 ID 映射与 track 去重 —— 那是上游的事。<b>但它可以作为每个拆分后的子场景的优化后端</b>(每个子场景一次 0.6 s 级优化)</td></tr>
+<tr><td>3DMM 对齐(MHR 532 维身份 + 235 维表情)</td><td class="fail">❌ 不相关</td><td>InstantGS 无参数化人体先验,不做 3DMM 拟合。这条链路保持不变</td></tr>
+<tr><td>3DGS <b>人脸 finetune</b></td><td>⚠️ 可作初始化器</td><td>快速档 1000 步在高斯位置上未收敛(论文自陈),人脸这种需要精细几何的区域建议用 <code>--preset quality</code>(1600 步,2.41 s)或在其 PLY 之上继续用原版 3DGS finetune</td></tr>
+<tr><td><b>固定表情系数消除微动</b>的需求</td><td class="fail">❌ 不适用</td><td>InstantGS 是静态场景优化器,不含时序/表情建模。它能加速"每一帧的静态重建",但"跨帧固定表情"是上游 3DMM 的事</td></tr>
+<tr><td>在线 / 流式重建</td><td class="best"><b>✅ 有现成路径</b></td><td>论文 §4.5 已把它嵌进 i3DGS(在线位姿估计 + 在线高斯更新),延迟 230 ms → 24 ms。若要做"边拍边看",这是最直接的参考实现</td></tr>
+</table>
+<h3>14.2 硬件与耗时预算(单卡 RTX 3090 视角)</h3>
+<div class="grid-3">
+<div class="card"><h4>显存</h4><p><span class="uncertain">⚠️【待核实】</span>论文<b>未报告任何显存数字</b>,虽然代码会记录 <code>peak_memory_bytes</code>(<code>train.py:47</code>)。本笔记按源码形状估算探针统计约 324 MB(1.5M 高斯),加上参数/优化器状态与光栅化缓冲,<b>推测</b>总量在几个 GB 量级 —— 3090 的 24 GB 应该绰绰有余,但需实机确认。</p></div>
+<div class="card"><h4>耗时</h4><p>论文:5090 上 M360 平均 0.60 s。第三方:4090 上 0.7 s。<span class="uncertain">⚠️【推测】</span>3090(GA102,FP8 走软件路径、无 Blackwell 的并发改进)可能慢 2–4×,即 <b>1.5–3 s</b> —— 即便如此,相对当前 3DGS 的十几分钟仍是<b>两个数量级</b>的收益。</p></div>
+<div class="card"><h4>环境</h4><p>需要 Linux(WSL2 ✅)、CC ≥ 8.0(3090 是 8.6 ✅)、驱动 ≥ 575、conda 环境自带 CUDA 12.9 + PyTorch 2.8。<b>不需要系统 CUDA toolkit</b>(<code>environment.yml</code> 全包)。编译期按可用内存自动限并行度,56 GB 内存无压力。</p></div>
+</div>
+<h3>14.3 三条落地建议</h3>
+<ol>
+<li><b>先当"3DGS 训练加速器"用,不改架构。</b>把现有 COLMAP → 3DGS 链路里的 3DGS 换成 InstantGS,输入输出契约不变,风险最低。用 <code>--preset quality</code> 起步(1600 步 / 2.41 s),质量比快速档高且仍远快于现状。</li>
+<li><b>用它的 Vulkan viewer 做 debug 检视。</b><code>instantgs-viewer -m output/xxx</code> 提供 WASD + 右键的实时浏览,配合峰哥习惯的"逐帧检视 debug 图像定位对齐偏差"工作流,比导出 PLY 再用第三方查看器更直接。</li>
+<li><b>不要指望它解决 SfM。</b>如果目标是"手机随手拍 → 秒级模型",瓶颈仍在 COLMAP。两条出路:① 走论文 §4.5 的 i3DGS 路线(在线位姿);② 前面挂 pose-free 前馈(AnySplat / ZipSplat / QuerySplat)出位姿与点云,再交给 InstantGS 做优化 —— <b>这个"前馈出位姿 + InstantGS 做精修"的组合,本笔记认为是两派最好的合作方式</b>,<span class="uncertain">⚠️【推测】</span>论文未验证该组合,需自行实验。</li>
+</ol>
+</section>
+
+<section class="section" id="s15">
+<h2><span class="num">15</span>可改进方向分析</h2>
+<h3>15.1 [高优先级] 计时口径不含 SfM,"交互式重建"的目标并未真正达成</h3>
+<p><b>问题:</b>论文 §1 的动机是"让用户在采集过程中检查并精修重建",但 0.60 s 的计时起点是 <code>train.py:36</code> —— 在 <code>Scene(...)</code> 与 <code>prepare_training_state(...)</code> <b>之后</b>。KIRI Engine 的第三方实测给出更完整的图景:从启动命令到 PLY 就绪 <b>3.6 s</b>,其中训练只占 0.7 s;而若从"一堆照片"开始,<b>还需先跑 COLMAP 对齐</b>(博客明确说 "you'll need to align them first")。</p>
+<p><b>代码佐证:</b><code>train.py:29-36</code> 的顺序是 <code>Scene(args, ...)</code> → <code>prepare_training_state(scene, args, schedule)</code> → <code>print(structure tensor time)</code> → <code>wait(lpips)</code> → <b>才</b> <code>train_wall_start = perf_counter()</code>。</p>
+<p><b>改进建议:</b>论文应该给出一条<b>端到端</b>时间线(照片 → COLMAP → InstantGS → PLY),并把 COLMAP 的耗时单独列出。目前"subsecond training"的表述在传播中极易被读成"subsecond reconstruction"。<b>对本库读者的实操含义:引用 0.60 s 时必须写清前置条件。</b></p>
+
+<h3>15.2 [高优先级] 二阶 Taylor 展开丢弃一阶项,但 1000 步远未收敛</h3>
+<p><b>问题:</b>式(1)→式(2) 的关键一步是"假设已收敛(近驻点),一阶项消失"。但快速档只有 <b>1000 步</b>,论文自己在 §4.2 承认"高斯位置在更少迭代下未完全收敛" —— <b>这两句话是矛盾的</b>:如果没收敛,一阶梯度项 $\frac{\partial\mathcal{L}}{\partial o_i}o_i$ 不为零,式(2) 的估计就有系统性偏差。</p>
+<p><b>代码佐证:</b><code>arguments/__init__.py:32</code>(<code>iterations=1000</code>)、<code>:68</code>(<code>densify_until_iter=700</code>)、<code>:93</code>(<code>prune_iterations=[500, 750]</code>)—— 两次优化器引导剪枝发生在第 500 / 750 步,此时优化仍在快速下降。</p>
+<p><b>改进建议:</b>做一条<b>独立的消融</b>:在"已收敛"的长 schedule(比如 30K 步)上跑同一剪枝准则,与 1000 步版本对比 PSNR 与高斯数。如果长 schedule 上收益更大,说明当前快速档的剪枝是"带噪声的近似",可以改用"保留一阶项"的完整式(1)做对比(代价是需要一阶梯度,Adam 的一阶矩 $m_i$ 正好可用 —— <b>与 $v_i$ 一样零额外成本</b>)。<span class="uncertain">⚠️【推测】</span>保留一阶项可能进一步提升剪枝精度。</p>
+
+<h3>15.3 [高优先级] 式(2) 在 $o_i\to 1$ 时分母趋零,无法剪掉"又实又冗余"的高斯</h3>
+<p><b>问题:</b>$\Delta\mathcal{L}_i\approx\tfrac12 v_i/(1-o_i)^2$。当 $o_i\to 1$ 时 $(1-o_i)^2\to 0$,得分爆炸 → 这类高斯<b>永远不会被选中剪枝</b>。但两个几乎重合的不透明高斯是典型的冗余,纯 opacity 剪枝同样抓不到它们(因为它们不透明)。</p>
+<p><b>代码佐证:</b><code>prune_select.cuh:159-186,197-226</code> 的选择 kernel 只按 key 排序取最小 <code>max_remove</code> 个(<code>max_remove = P × optimizer_prune_fraction</code>),没有任何针对高不透明度的额外判据。</p>
+<p><b>改进建议:</b>引入"局部冗余"判据 —— 例如用 KNN 找近邻高斯(<code>training/knn.cu</code> 已存在,16997 字节),若某高斯与近邻的渲染贡献高度重叠(可由前向累积的 per-Gaussian 贡献统计近似),即使 $o_i$ 接近 1 也标记为可剪。这需要额外统计,但可以用"每高斯被多少像素以高权重访问"这类已在光栅化中产生的量。</p>
+
+<h3>15.4 [中优先级] 3×3 SSIM 窗口的 LPIPS 代价未单独消融</h3>
+<p><b>问题:</b>§12.5 已列出证据 —— "+光栅化与损失"行之后三个数据集的 LPIPS <b>一致变差</b>(+0.005 / +0.008 / +0.008)。论文只说"对重建质量影响很小",但没有把窗口尺寸从这一行的四个改动里分离出来。</p>
+<p><b>代码佐证:</b><code>training/loss.cu:19</code> 的 <code>static_assert(kWindowTaps == 3)</code> 是编译期常量,<code>:23</code> 的权重 <code>{0.384397341753f, 0.307801329123f}</code> 对应半径 1 的 3×3 核。</p>
+<p><b>改进建议:</b>把 <code>kWindowTaps</code> 改成模板参数,补一条 3×3 vs 5×5 vs 7×7 vs 11×11 的单独消融(测 LPIPS 与耗时)。若 5×5 能以极小耗时换回 LPIPS,那就是一个免费的改进点。</p>
+
+<h3>15.5 [中优先级] <code>--compact_box_mult</code> 逐数据集手调,与"跨数据集同一配置"的表述冲突</h3>
+<p><b>问题:</b>§4.1 明确说 "we use the same configuration across datasets except for the D-SSIM weight λ"。但 <code>full_eval.py:13-16</code> 给 M360/DB 传 0.25、给 T&amp;T 传 <b>0.7</b>,而这个参数<b>在论文正文与表 6 里完全没有出现</b>。</p>
+<p><b>代码佐证:</b><code>rasterizer/forward.cu:80-86</code> 的 <code>offGridBounds</code> 把它乘到 <code>kOffGridExtent = 11.1</code> 上得到 <code>tmax_rotation</code> / <code>tmax_covariance</code>,用于判定"投影中心落在 tile 网格外的近平面高斯是否真的完全不可见";<code>:88-115</code> 的 <code>offTileGridForAnyRotation</code> 与 <code>:119-129</code> 的 <code>offTileGridForCovariance</code> 是两个判定路径。</p>
+<p><b>改进建议:</b>论文应把该参数补进表 6,并说明为什么 T&amp;T 需要更宽松的包围盒(<span class="uncertain">⚠️【推测】</span>T&amp;T 的 truck/train 场景有大量贴近相机的大高斯,0.25 的紧致盒可能误剔可见高斯)。同时可考虑按场景几何自动推导该系数,而不是手调。</p>
+
+<h3>15.6 [中优先级] 单 GPU 架构验证 + 显存完全未报告</h3>
+<p><b>问题:</b>① 全部实验在单张 RTX 5090,论文 Limitations 自陈"limited to a single GPU platform";② <b>显存占用一个数字都没有</b>,而代码明明记录了 <code>peak_memory_bytes</code>(<code>train.py:47-49</code>)。</p>
+<p><b>代码佐证:</b>源码依赖 FP8($\text{e4m3}$)转换(<code>quantization.cuh:94-97,174</code> 的 <code>__nv_cvt_fp8x2_to_halfraw2</code> / <code>__nv_cvt_float2_to_fp8x2</code>)与 <code>half2</code> 打包指令。README 只要求 CC ≥ 8.0,但 FP8 硬件指令是 sm_89(Ada)才有的 —— <b>在 Ampere(CC 8.0/8.6)上会走软件路径</b>。</p>
+<p><b>改进建议:</b>① 论文应报告 <code>results.json</code> 里已有的 <code>peak_memory_bytes</code>,这是零成本的补充;② 补一组 4090 / 3090 / A100 上的数字,特别是 FP8 路径在 Ampere 上的退化幅度。KIRI 的 4090 实测(0.7 s)已经部分回答了这个问题,但需要更系统的评测。</p>
+
+<h3>15.7 [中优先级] 评测战场与前馈高斯完全不重叠</h3>
+<p><b>问题:</b>InstantGS 只在 Mip-NeRF360 / T&amp;T / Deep Blending 三个<b>传统 per-scene benchmark</b> 上验证,而前馈高斯的主战场是 <b>DL3DV / RealEstate10K</b>。两派在对方的战场上都没有数据,导致"谁更强"只能靠间接推断。</p>
+<p><b>改进建议:</b>在 DL3DV 上跑一组 InstantGS(它同样需要 COLMAP 位姿,DL3DV 自带),与 ReSplat(0.8 s / 27.70)、ZipSplat 直接同协议对比。这会是本领域很有价值的一组数字。<span class="uncertain">⚠️【待核实】</span>InstantGS 在 DL3DV 这类 forward-facing 室内场景上的表现完全未知。</p>
+
+<h3>15.8 [低优先级] 无人体 / 人脸 / 动态场景的专门验证</h3>
+<p><b>问题:</b>13 个场景全是静态建筑/物件/室内。没有人体、人脸、手部这类<b>非刚性、细节密集</b>的场景,也没有动态场景的质量细节(§4.6 只报了 MoRGS-s 的 PSNR/SSIM/LPIPS 三个聚合数字)。</p>
+<p><b>改进建议:</b>在 DNA-Rendering / THuman2.0 这类人体数据集上测一组,特别是"人脸区域需要多少步才能收敛"。对本库读者的直接价值:这决定了它能不能进 vggt_human 的 head_gs 环节。</p>
+
+<h3>15.9 优先级总览</h3>
+<table>
+<tr><th>优先级</th><th>问题</th><th>核心证据</th><th>改进成本</th></tr>
+<tr class="fail"><td><b>[高]</b></td><td>计时口径不含 SfM</td><td><code>train.py:29-36</code>;KIRI 实测 3.6 s vs 0.7 s</td><td>低(补一条端到端时间线)</td></tr>
+<tr class="fail"><td><b>[高]</b></td><td>一阶项被丢弃但未收敛</td><td>式(1)(2) vs §4.2 自陈</td><td>低(Adam 一阶矩 $m_i$ 可用,零额外成本)</td></tr>
+<tr class="fail"><td><b>[高]</b></td><td>$o_i\to 1$ 时无法剪枝</td><td>式(2) 分母;<code>prune_select.cuh</code> 无额外判据</td><td>中(需 KNN 冗余判据,<code>knn.cu</code> 已有)</td></tr>
+<tr><td>[中]</td><td>3×3 SSIM 窗口的 LPIPS 代价未分离</td><td>表 2 LPIPS 一致变差;<code>loss.cu:19</code></td><td>低(模板化 + 一条消融)</td></tr>
+<tr><td>[中]</td><td><code>compact_box_mult</code> 未入表且逐数据集手调</td><td><code>full_eval.py:13-16</code> vs 表 6</td><td>低(补进表 6 + 说明理由)</td></tr>
+<tr><td>[中]</td><td>单 GPU 验证 + 显存未报告</td><td>Limitations;<code>train.py:47</code> 已记录却未引用</td><td>低(引用已有字段)</td></tr>
+<tr><td>[中]</td><td>未在 DL3DV/RE10K 上与前馈对比</td><td>§4.1 数据集清单</td><td>中(需跑一组实验)</td></tr>
+<tr><td>[低]</td><td>无人体/人脸/动态场景验证</td><td>13 场景清单</td><td>中</td></tr>
+</table>
+<div class="callout key"><b>个人认为最关键的三点:</b><br>
+<b>① 计时口径。</b>这是唯一会让人"误用数字"的问题。0.60 s 是真的,但它的前置条件(COLMAP 位姿 + 稀疏点云就绪)在传播中几乎总是被省略。<br>
+<b>② 收敛假设与 1000 步的矛盾。</b>式(2) 的数学基础是"近驻点",而快速档明确没收敛 —— 这不是致命错误(附录 B 的实测显示剪枝分数确实有效),但它意味着<b>当前的剪枝是"碰巧好用"而非"理论正确"</b>,改进空间可能很大,而修复成本几乎为零(用 Adam 的一阶矩补回一阶项)。<br>
+<b>③ 贡献结构要说清。</b>唯一的算法创新(密度控制)只贡献 1.2×,4.3× 来自光栅化与损失的实现。这不影响论文的价值 —— 系统论文本该如此 —— 但读者不该把它当成"新算法让 3DGS 快了 1000 倍"。</div>
+</section>
+
+<section class="section" id="s16">
+<h2><span class="num">16</span>总结与演进定位</h2>
+<h3>16.1 三句话总结</h3>
+<ol>
+<li><b>它做到了什么:</b>在不使用任何预训练模型的前提下,把三个标准 benchmark 的平均 per-scene 训练时间压到 0.31–0.60 s,相对原版 3DGS 加速 960–2900×、相对此前最快的 LiteGS 加速 49–66×,SSIM 在三个数据集上全部最优,渲染帧率提升 25–50×。</li>
+<li><b>它靠什么做到:</b>算法侧只有一条 —— 用 27 点探针晶格做选择性加密 + 用 Adam 二阶矩估计删除代价(合计 1.2× 加速、高斯减少 25–28%);其余全部是系统重实现:开销消除(1.8×)、存储与更新(1.6×)、光栅化与损失(4.3×)、训练 recipe(3.0×)。</li>
+<li><b>它没做到什么:</b>没有触碰 SfM(0.60 s 从 COLMAP 就绪起算)、快速档在高斯位置上未完全收敛(PSNR 在 M360/T&amp;T 低于 baseline)、只在单张 RTX 5090 上验证、显存占用完全未报告。</li>
+</ol>
+<h3>16.2 在领域脉络里的位置</h3>
+<div class="mermaid">
+flowchart LR
+    G1["3DGS 2023<br/>30000 步 / ~14 min<br/>奠定显式高斯 + 可微光栅化"] --> G2["算法侧加速 2024-2025<br/>Taming / Shorter / Dash / FastGS / Speedy / SAD-GS<br/>压到 30-160 s"]
+    G2 --> G3["系统侧加速 2024-2025<br/>ARC / Faster-GS / LiteGS / gsplat / VkSplat<br/>压到 20-35 s"]
+    G3 --> G4["<b>InstantGS 2026-12</b><br/><b>算法+系统协同重设计</b><br/><b>0.31-0.60 s · 1000 步</b>"]
+    F1["前馈路线 2023-2026<br/>LRM / GS-LRM / pixelSplat / MVSplat<br/>AnySplat / ZipSplat / DensiTok"] --> F2["混合范式 2025-2026<br/>ReSplat 0.8 s + 1400 FPS<br/>前馈 + 循环精修"]
+    F1 -.->|"共享同一个目标:<br/>把重建从分钟级压到秒级"| G4
+    F2 -.->|"共享同一个目标"| G4
+    G4 --> N1["未来方向 A:<br/>自适应优化预算<br/>(论文 Limitations)"]
+    G4 --> N2["未来方向 B:<br/>跨 GPU 架构的 kernel 与精度策略<br/>(论文 Limitations)"]
+    G4 --> N3["本笔记推测的方向 C:<br/>前馈出位姿 + InstantGS 做精修<br/>⚠️ 论文未验证"]
+    style G4 fill:#dcfce7,stroke:#22c55e,color:#14532d
+    style F1 fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style F2 fill:#dbeafe,stroke:#3b82f6,color:#1e3a5f
+    style N3 fill:#fef3c7,stroke:#f59e0b,color:#78350f
+</div>
+<h3>16.3 对知识库的价值</h3>
+<div class="grid-2">
+<div class="card"><h4>补上了哪块空白</h4><p>库内此前的高斯笔记覆盖了<b>表示</b>(2DGS / GOF / 4DGS)、<b>前馈预测</b>(ZipSplat / LocusGS / DensiTok / FineSplat)、<b>鲁棒性</b>(PDF-GS / DeSplat)、<b>在线</b>(Stipple),但<b>没有一篇专讲"per-scene 优化本身的工程加速"</b>。InstantGS 补的正是这块 —— 它是"优化派"在 2026 年底的最强答卷。</p></div>
+<div class="card"><h4>对已有结论的修正</h4><p><a href="3D-20260814-三维重建质量速度Pareto全谱调研.html">Pareto 全谱调研</a>(2026-08)判断"15–42 min 优化甜点区仍是工程落地最优解,亚分钟混合方法正在侵蚀它"。<b>InstantGS 在四个月后把优化甜点区压到 0.6 s</b>,侵蚀速度远超该笔记的预期。那篇笔记的"洞察 1:质量-速度曲线正在整体外推"仍然成立,但归因需要更新 —— <b>推动曲线外推的不只是前馈+精修混合范式,还有"算法+系统协同重设计"这条纯优化派路线</b>。</p></div>
+</div>
+</section>
+
+<section class="section" id="s17">
+<h2><span class="num">17</span>👥 研究团队 + 🔗 资源链接</h2>
+<h3>17.1 团队</h3>
+<table>
+<tr><th>作者</th><th>机构</th><th>主页</th></tr>
+<tr><td>Jongyoon Kim</td><td>首尔大学 (Seoul National University)</td><td><a href="https://jonggul2.github.io/" target="_blank">jonggul2.github.io</a>(邮箱 jongyoon@imo.snu.ac.kr,论文 HTML 原文)</td></tr>
+<tr><td>Jungdam Won</td><td>首尔大学 (Seoul National University)</td><td><a href="https://sites.google.com/view/jungdam" target="_blank">sites.google.com/view/jungdam</a></td></tr>
+</table>
+<p class="note">两位作者均属首尔大学。论文的 LLM Usage Statement 声明:写作辅助、文献检索、编码与实验使用了 <b>Claude Code 与 Codex</b>,作者"directed these tools, verified all outputs, and take full responsibility for the content"(§LLM Usage Statement)。</p>
+<h3>17.2 资源链接</h3>
+<ul>
+<li>📄 <b>arXiv abs</b>:<a href="https://arxiv.org/abs/2612.29510" target="_blank">arxiv.org/abs/2612.29510</a>(v1,2026-12-17 提交;comments 字段:14 pages, 7 figures, 13 tables;subjects cs.CV + cs.GR)<b>—— 无会议信息,按本库规范不加会议 badge</b></li>
+<li>🌐 <b>arXiv HTML 全文</b>:<a href="https://arxiv.org/html/2612.29510v1" target="_blank">arxiv.org/html/2612.29510v1</a>(含补充材料:表 6 超参、附录 B 附加消融、附录 C 逐场景表 8–13)</li>
+<li>📥 <b>PDF</b>:<a href="https://arxiv.org/pdf/2612.29510" target="_blank">arxiv.org/pdf/2612.29510</a></li>
+<li>💻 <b>GitHub</b>:<a href="https://github.com/jonggul2/InstantGS" target="_blank">github.com/jonggul2/InstantGS</a> —— <b>Apache-2.0</b>,165 个文件,含 Vulkan viewer;README 致谢 3DGS 与 SAD-GS</li>
+<li>🌐 <b>项目主页</b>:<a href="https://jonggul2.github.io/instantgs/" target="_blank">jonggul2.github.io/instantgs</a> —— 含 12 场景训练时间条形图、在线重建与流式 4D 的交互演示、训练 profile</li>
+<li>🔬 <b>第三方复现</b>:<a href="https://www.kiriengine.app/blog/instantgs-trains-a-3dgs-scene-in-under-1-second" target="_blank">KIRI Engine 博客(2026-12-24)</a> —— RTX 4090 上 0.7 s / 44 万高斯 / 命令到 PLY 3.6 s</li>
+</ul>
+<h3>17.3 本笔记引用的源码文件清单</h3>
+<p class="note">全部来自 <code>github.com/jonggul2/InstantGS</code> 的 main 分支(2026-12-24 下载的 zip)。引用格式为 <code>路径:行号</code>。</p>
+<div class="tbl-scroll"><table>
+<tr><th>文件</th><th>本笔记引用的内容</th></tr>
+<tr><td><code>README.md</code></td><td>安装要求(Linux / CC ≥ 8.0 / driver ≥ 575)、数据集下载、benchmark flag 表、结果表</td></tr>
+<tr><td><code>environment.yml</code></td><td>Python 3.11 / CUDA 12.9 / PyTorch 2.8 / gcc 11 / glfw / glslang / vulkan / libjpeg-turbo / libdeflate</td></tr>
+<tr><td><code>setup.py</code></td><td>CC 校验、MAX_JOBS 自动计算(0.93 GiB/单元)、viewer 链接与着色器编译</td></tr>
+<tr><td><code>train.py</code></td><td>计时口径(<code>:36</code> 起表 / <code>:45</code> 止表)、主循环结构、<code>peak_memory_bytes</code>(<code>:47</code>)</td></tr>
+<tr><td><code>render.py</code></td><td>逐帧 sync 计时(<code>:35-39</code>)、跳过前 5 帧算 FPS(<code>:73-81</code>)</td></tr>
+<tr><td><code>full_eval.py</code></td><td>各数据集 flag(<code>:13-16</code>)、Quality preset 参数组(<code>:18-28</code>)、迭代数 1000/1600(<code>:37</code>)</td></tr>
+<tr><td><code>arguments/__init__.py</code></td><td>全部超参默认值(<code>:32-110</code>)、<code>MAX_BATCH_SIZE=8</code>(<code>:10</code>)、参数校验(<code>:147-202</code>)</td></tr>
+<tr><td><code>arguments/schedule.py</code></td><td>训练 schedule 编译、密度控制事件、scale 正则的生效区间(<code>:87</code>)</td></tr>
+<tr><td><code>scene/dataset_readers.py</code></td><td>COLMAP 读取、holdout <code>rows[::8]</code>(<code>:31</code>)、点云依赖(<code>:38-53</code>)、相机模型限制(<code>:81-86</code>)、文件名唯一性检查(<code>:92-94</code>)</td></tr>
+<tr><td><code>instantgs/__init__.py</code></td><td>SSIM 常数 <code>C1/C2</code>(<code>:9-10</code>)、training/render state 准备</td></tr>
+<tr><td><code>instantgs/common/formats.h</code></td><td>量化类型(<code>:9-14</code>)、块大小 32(<code>:23</code>)、SH 布局(<code>:25-37</code>)、tile 16×8(<code>:81-83</code>)、pair key 位预算(<code>:67-69</code>)</td></tr>
+<tr><td><code>instantgs/common/quantization.cuh</code></td><td>FP8 解量化(<code>:92-102</code>)、INT8 SH 量化(<code>:149-152</code>)、随机舍入(<code>:114-118</code>)</td></tr>
+<tr><td><code>instantgs/common/batch.h</code></td><td><code>kMaxBatchViews = 8</code>(<code>:5</code>)</td></tr>
+<tr><td><code>instantgs/common/launch_graph.h</code></td><td>CUDA Graph 构建与 kernel 参数热更新</td></tr>
+<tr><td><code>instantgs/training/loss.cu</code></td><td>SSIM 窗口 3×3 断言(<code>:19</code>)、窗口权重(<code>:23</code>)、融合 loss 梯度 kernel</td></tr>
+<tr><td><code>instantgs/training/densification/statistics_kernels.h</code></td><td>探针晶格常量 <code>kProbeCells = 27</code>(<code>:13-15</code>)、索引分解(<code>:17-19</code>)</td></tr>
+<tr><td><code>instantgs/training/densification/densification_kernels.cu</code></td><td><code>probeKeepBits</code> 掩码生成(<code>:160-199</code>)、子高斯索引映射(<code>:285-318</code>)</td></tr>
+<tr><td><code>instantgs/training/densification/prune_select.cuh</code></td><td>GPU 基数选择剪枝(<code>:159-186,197-226,242-253</code>)</td></tr>
+<tr><td><code>instantgs/training/storage/storage.cpp</code></td><td>存储布局与量化 dtype(<code>:103-149</code>)、探针统计张量形状(<code>:119-123</code>)、容量对齐(<code>:44-47</code>)</td></tr>
+<tr><td><code>instantgs/rasterizer/forward.cu</code></td><td><code>offGridBounds</code> 与 <code>compact_box_mult</code>(<code>:80-86</code>)、视锥外剔除两条路径(<code>:88-129</code>)</td></tr>
+</table></div>
+<h3>17.4 库内相关笔记</h3>
+<ul>
+<li><a href="3D-20260814-三维重建质量速度Pareto全谱调研.html">三维重建质量速度 Pareto 全谱调研</a> —— 「15–42 min 优化甜点区」的判断需据本文更新</li>
+<li><a href="3D-20260802-Stipple.html">Stipple:实时增量高斯泼溅与视觉惯性跟踪</a> —— 同为"边采边建",但走 SLAM 而非 COLMAP</li>
+<li><a href="3D-20261015-前馈式高斯重建2026下半年调研.html">前馈式高斯重建 2026 下半年调研</a> —— 前馈路线全景,本文的主要对照面</li>
+<li><a href="3D-20251009-ReSplat.html">ReSplat</a> —— 前馈+循环精修,0.8 s / 27.70,与本文速度同量级</li>
+<li><a href="3D-20260603-ZipSplat.html">ZipSplat</a> —— pose-free 前馈,Mip-NeRF360 128v 零样本 25.81(给 GT 相机 28.35)</li>
+<li><a href="3D-20260713-AsySplat.html">AsySplat</a> —— AnySplat 32/64 视角耗时与显存的实测来源</li>
+<li><a href="3D-20261006-DensiTok.html">DensiTok</a> —— 前馈少视角塌陷的机制分析,本文 §1 攻击的正是这条软肋</li>
+<li><a href="3D-20230808-3DGS基础与改进综述.html">3DGS 基础与改进综述</a> —— 原版 3DGS 的自适应密度控制与优化流程</li>
+</ul>
+</section>
+
+<div class="footer">
+📝 阅读笔记 · 生成于 2026-12-25 · 领域: 3D 重建 / 高斯泼溅 / 训练加速<br>
+<span style="font-size:12px">证据来源:arXiv 2612.29510v1 全文(正文 + 补充材料 13 张表)· GitHub <code>jonggul2/InstantGS</code> 源码(165 文件)· 项目主页 · KIRI Engine 第三方复现。全部加速比与差值由本笔记按原始表格手算复核。</span>
+</div>
+</div>
+<script>mermaid.initialize({startOnLoad:true, theme:'default', flowchart:{curve:'basis', useMaxWidth:true}});</script>
+</body>
+</html>
