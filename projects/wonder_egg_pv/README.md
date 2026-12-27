@@ -49,7 +49,7 @@
 | `refs/` | 14 张筛选重命名参考图 + 2 张标注参考板（`refboard_ai_ohto.jpg`、`refboard_others_world.jpg`） |
 | `searched-images_raw/` | 网络搜索原始截图（未筛选） |
 | `*.miora` | WorkBuddy 画布文件 |
-| `ep02/s2/sheets/` | EP02 定妆第一批 D1–D4 正稿（v2 修订：D2 v3 / D3 v2b / D4 v2，PNG 2688×1536）、`D1–D4_prompt.txt`、总览 `D_overview.jpg`；`v1/` 首轮原图与提示词；`alt/` 弃用/备选（D2 v2 试作、D3 v2a 纯墙无人物）；`ep02/s2/preview/` 小图预览 |
+| `ep02/s2/sheets/` | EP02 定妆第一批 D1–D4 正稿（v2 修订：D2 v3 / D3 v2b / D4 v2，PNG 2688×1536）、`D1–D4_prompt.txt`、总览 `D_overview.jpg`；`v1/` 首轮原图与提示词；`alt/` 弃用/备选（D2 v2 试作、D3 v2a 纯墙无人物）；`alt/ab_minimax_h3/` 模型 A/B 试测 2 张（MiniMax H3）；`ep02/s2/preview/` 小图预览 |
 
 ## 主要来源
 
