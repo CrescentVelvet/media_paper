@@ -2,7 +2,7 @@
 
 > 来源 A（初版）：`https://b23.tv/ep374355` 480p 流（852×480 / 23.976 fps / **22:54.85** / 中文硬字幕机翻）。
 > 来源 B（**2027-01-02 起为准**）：BD 1080p 蓝光版 `[Nekomoe kissaten] WONDER EGG PRIORITY [01][BDRip 1080p HEVC-10bit FLAC].mkv`（1920×1080 / 23.976 fps / **22:53.04**，无硬字幕）+ 同组 **ASS 字幕**（`Dial-JPN` 日文原文 + `Dial-CHS` 官方简中，逐句时间码）。原片存 `D:\暂存资源\奇蛋物语\`。
-> 素材归档（不入 git）：`D:\dataset\歌曲动画\wonder_egg_pv\ep01\shotby\` —— `hd/`（BD 抽帧、`cuts_bd.txt` 切点、`subs.txt` 字幕纯文本）、`hd/fight|hammer|hammer2|smash|beat/`（打戏 4–6 fps 序列与联系表）、`scenes.txt`（B 站版切点）。
+> 素材归档（不入 git）：`D:\dataset\歌曲动画\wonder_egg_anime\ep01\shotby\` —— `hd/`（BD 抽帧、`cuts_bd.txt` 切点、`subs.txt` 字幕纯文本）、`hd/fight|hammer|hammer2|smash|beat/`（打戏 4–6 fps 序列与联系表）、`scenes.txt`（B 站版切点）。
 > 方法：`ffmpeg` 场景切换检测 `select=gt(scene,0.35)` → 按切点取每镜中帧 → 0.5s / 0.25s / 0.125s 粒度补抽关键段 → 亮度逐帧统计（找闪白）→ ASS 字幕逐句对齐。
 > 目的：峰哥定「先做 EP01、尽可能贴近原作打戏，把第 1 集打磨成规范样板」。本文是**规范依据**，回贴 `ep01_孩子的领域.md` §3 分镜表与 §8–§13 定妆提示词。
 > ⚠️ 凡属推断一律标 `【推测】`；目视无法确认的一律标 `【待核实】`。时间码为实测（默认 BD 时间轴），精度 ±0.2s。

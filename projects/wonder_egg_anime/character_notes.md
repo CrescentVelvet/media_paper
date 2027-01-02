@@ -1,7 +1,7 @@
 # 《奇蛋物语》第 1–3 集 人设/场景核对笔记（2026-12-27）
 
 > 初版核对笔记，结论已并入 `character_bible.md`（以该文为准）。
-> 素材不入仓库：原始搜索截图在 `D:\dataset\歌曲动画\wonder_egg_pv\searched-images_raw\`，筛选重命名后的参考图在 `D:\dataset\歌曲动画\wonder_egg_pv\refs\`。下文 `searched-images/...` 文件名即 `searched-images_raw/` 下的原始文件名。
+> 素材不入仓库：原始搜索截图在 `D:\dataset\歌曲动画\wonder_egg_anime\searched-images_raw\`，筛选重命名后的参考图在 `D:\dataset\歌曲动画\wonder_egg_anime\refs\`。下文 `searched-images/...` 文件名即 `searched-images_raw/` 下的原始文件名。
 
 ## 一、大户爱（大戸アイ / Ai Ohto，14 岁）—— 主角
 依据：官方设定稿（©WEP PROJECT，MyAnimeList 专题图）、百度百科图册全身设定、B 站动画截图、巴哈姆特/网易/轻微课试片截图。
