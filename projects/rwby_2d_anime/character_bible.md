@@ -35,11 +35,12 @@
 | 角色 | 官方立绘要点（Ice Queendom 版） | 武器 | 战斗驱动 |
 |---|---|---|---|
 | Ruby | 黑短发（长度到下巴、发尾带红）、银灰瞳、**红色大兜帽斗篷**（银色十字扣）、高领黑连衣裙+红边、红色系带腰封、**红系带黑靴**、袜在膝下由黑渐红、玫瑰徽章腰扣 | 新月玫瑰（狙击镰刀） | 后坐力当推进器 |
-| Weiss | 白长发偏侧马尾 + 银白小冠饰、淡蓝眼、**白色露肩连衣裙**（红领结、裙边白蕾丝）、白长靴；**左眼至左颊一道陈年竖向疤痕**（峰哥 2027-01-02 确认保留，已画进两版人设页） | Myrtenaster 细剑（六槽尘晶） | 符文反弹 + 击剑芭蕾 |
+| Weiss | 白长发偏侧马尾 + 银白小冠饰、淡蓝眼、**白色露肩连衣裙**（红领结、裙边白蕾丝）、白长靴；**不画脸疤**（决定见「2.1」） | Myrtenaster 细剑（六槽尘晶） | 符文反弹 + 击剑芭蕾 |
 | Blake | 黑长发、琥珀眼、**头戴黑蝴蝶结（藏猫耳）**、黑色挂脖短衫 + 白色马甲、黑紫长袜、黑短靴 | Gambol Shroud（大鞘 + 短刀枪） | 残像骗招、闪避后反击 |
 | Yang | 金长发、紫眼、橙围巾、棕色短外套、黑短裤、橙袜 + 紫腿巾、棕长靴、**黄色拳套式护甲（Ember Celica）** | Ember Celica 双拳套 | 受击蓄能双倍返还 |
 
-- 注：Weiss 的疤此前在官方立绘上未画出、标为【待核实】；峰哥已定「保留，左眼、从上往下划过、淡淡一道」→ 已落实。
+- ~~注：Weiss 的疤此前在官方立绘上未画出、标为【待核实】；峰哥已定「保留，左眼、从上往下划过、淡淡一道」→ 已落实。~~
+  **2027-01-02 更新：这道疤最终决定放弃。** 原因：① 官方 Ice Queendom 重绘立绘本来就没画（疤是 3D 原版 White Trailer 的设定）；② 疤要求「细、淡、只有半只眼睛长」，在 480p 草稿和远景里会糊成杂线；③ 同人辨识点是白发侧马尾+白裙+红领结，疤属硬核考据细节。两版人设页已回退为无疤版，带疤版移入 `_deprecated/`。
 
 ## 3. 产物清单（`D:\dataset\歌曲动画\rwby_2d_anime\`）
 
@@ -53,8 +54,8 @@
 | 文件 | 形态 | 状态 |
 |---|---|---|
 | `CHAR_ruby_sheet_nowpn_v1.png` | 不持武器：正/侧/背 + 3 表情 | ✅ |
-| `CHAR_weiss_sheet_v2_scar.png` | 不持武器：白裙 + **左眼向下疤痕** | ✅ 2027-01-02 补疤 |
-| `CHAR_weiss_sheet_wpn_v2_scar.png` | 持 Myrtenaster + **左眼向下疤痕** | ✅ 2027-01-02 补疤 |
+| `CHAR_weiss_sheet_v1.png` | 不持武器：白裙（**无疤版，最终采用**） | ✅ |
+| `CHAR_weiss_sheet_wpn_v1.png` | 持 Myrtenaster（**无疤版，最终采用**） | ✅ |
 | `CHAR_blake_sheet_v1.png` / `_wpn_v1` | 不持武器 / 持 Gambol Shroud | ✅ |
 | `CHAR_yang_sheet_v1.png` | 不持武器 | ✅ |
 | `CHAR_yang_sheet_wpn_v2.png` | 持 Ember Celica（**拳套形态 v2**） | ✅ 2027-01-02 重出 |
@@ -70,7 +71,7 @@
 
 ### 参考板 / 归档
 - `refs/refboard_*_char_weapon.jpg` / `refboard_ember_celica.jpg`：角色立绘、武器并排参考板（供后续出图复用）；Yang 专用 `refboard_yang_char_weapon_v2.jpg`（拳套 v2）。
-- `_deprecated/`：作废稿（`CHAR_weiss_sheet_v1.png`、`CHAR_weiss_sheet_wpn_v1.png`、`CHAR_yang_sheet_wpn_v1.png`、`WPN_ember_celica_v1.png`、`CHAR_ruby_sheet_v1.png`、`WPN_crescent_rose_v1.png` 等）。
+- `_deprecated/`：作废稿（`CHAR_weiss_sheet_v2_scar.png`、`CHAR_weiss_sheet_wpn_v2_scar.png`（带疤版，2027-01-02 弃用）、`CHAR_yang_sheet_wpn_v1.png`、`WPN_ember_celica_v1.png`、`CHAR_ruby_sheet_v1.png`、`WPN_crescent_rose_v1.png` 等）。
 
 ## 4. 待办
 
@@ -82,7 +83,7 @@
 
 - **武器不像的根因**：第一版无武器参考图。补官方武器 render 后，新月玫瑰结构才对齐（红黑弯月刃 + 银白刃口 + 转轴 + 对侧小钩 + 黑杆红轨 + 尾部配重）；**还需镜像校正**（生成结果与官方左右相反）。
 - **Ember Celica 是拳套不是护腕**（2027-01-02 返工）：v1 画成了带炮筒的前臂护甲 → 峰哥指出。官方词条改写：`a pair of Dual Ranged Shotgun Gauntlets`，激活时覆盖手与手背并延伸成护甲；**银白枪管藏在食指与中指指节之间**（`aligned between the knuckles of the index and middle finger`），金色拳套 + 黑色手套 + 红色弹仓/扳手。重画 v2 时把 **官方 fandom 武器渲染图拼成参考板**喂给 ImageGen，才定下拳套形态；`CHAR_yang_sheet_wpn_v2.png` 同步重出。
-- **Weiss 补疤可无痕改图**：拿原人设页压成 1400px jpg 做 image 1、提示词写「只加一道疤，其余完全不变」，可保住三视图与表情不走样（正面+侧面都要检查是否画到）。
+- **Weiss 疤的三次反复（2027-01-02）**：① 官方立绘没画 → 标注【待核实】；② 峰哥一度决定保留 → 加了疤（v2_scar）；③ 峰哥复核后嫌「太长、太明显」，最终**放弃这道疤**，回退到无疤的 v1。教训：**细节是否进最终版要看它在目标分辨率下是否成立**——480p 草稿里半只眼睛长的淡疤只会糊成杂线，不值得为它反复出图。带疤版留 `_deprecated/` 备查。
 - **两张参考图报错**：改为「立绘 + 武器」拼成一张参考板（image 1）后成功。
 - **大参考图报错**：4MB+ PNG 直接当参考会 `Maximum call stack size exceeded`，先压 ≤1MB jpg。
 - 归档目录命名：`rwby_2d_anime`（下划线 + anime 结尾，与既有项目对齐）。
